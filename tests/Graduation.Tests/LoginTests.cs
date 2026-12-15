@@ -17,13 +17,13 @@ if (args is ["--batch-sql", var batchSecretPath])
     return;
 }
 
-if (args is ["--sql", var secretPath])
+if (args is [var command, var secretPath] && command is "--sql" or "--password-sql" or "--first-password-sql")
 {
-    await AuthSqlHttpTests.RunAsync(secretPath);
+    await AuthSqlHttpTests.RunAsync(secretPath, command);
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql <本机秘密文件路径>。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {

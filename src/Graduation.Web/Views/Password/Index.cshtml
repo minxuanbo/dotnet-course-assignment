@@ -1,5 +1,31 @@
 
+@using Graduation.Application.Authentication
+@model Graduation.Web.Models.ChangePasswordInput
+
 <section class="login-panel" aria-labelledby="password-title">
     <h1 id="password-title">修改密码</h1>
-    <p>修改密码功能暂未开放。你可以退出登录。</p>
+    @if (Context.Features.Get<AccountSession>() is { MustChangePassword: true })
+    {
+        <p>首次登录请先修改临时密码。</p>
+    }
+    <p>新密码须为 @AccountPasswords.MinimumLength–@AccountPasswords.MaximumLength 个字符。保存后，所有会话将退出，请用新密码重新登录。</p>
+    <form method="post" asp-antiforgery="true" id="change-password">
+        <div class="field">
+            <label for="CurrentPassword">旧密码 <span aria-hidden="true">*</span></label>
+            <input asp-for="CurrentPassword" type="password" autocomplete="current-password" aria-describedby="current-password-error" required>
+            <span asp-validation-for="CurrentPassword" id="current-password-error" class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="field">
+            <label for="NewPassword">新密码 <span aria-hidden="true">*</span></label>
+            <input asp-for="NewPassword" type="password" autocomplete="new-password" aria-describedby="new-password-error" required>
+            <span asp-validation-for="NewPassword" id="new-password-error" class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="field">
+            <label for="ConfirmPassword">确认新密码 <span aria-hidden="true">*</span></label>
+            <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" aria-describedby="confirm-password-error" required>
+            <span asp-validation-for="ConfirmPassword" id="confirm-password-error" class="field-error" aria-live="polite"></span>
+        </div>
+        <button type="submit">保存密码</button>
+    </form>
 </section>
+<script src="~/js/change-password.js" defer></script>

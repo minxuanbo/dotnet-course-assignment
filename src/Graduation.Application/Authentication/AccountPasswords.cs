@@ -9,6 +9,8 @@ public static class AccountPasswords
     public const int MinimumLength = 10;
     public const int MaximumLength = 128;
 
+    public const string LengthError = "密码长度应为 10–128 个字符。";
+
     private static readonly PasswordHasher<Account> Hasher = new();
     private static readonly Account UnknownAccount = new(0, "");
     private static readonly string UnknownHash = Hasher.HashPassword(UnknownAccount, Guid.NewGuid().ToString());
@@ -18,7 +20,7 @@ public static class AccountPasswords
     public static string Hash(Account account, string password)
     {
         if (!HasValidLength(password))
-            throw new ArgumentException("密码长度应为 10–128 个字符。");
+            throw new ArgumentException(LengthError, nameof(password));
         return Hasher.HashPassword(account, password);
     }
 
