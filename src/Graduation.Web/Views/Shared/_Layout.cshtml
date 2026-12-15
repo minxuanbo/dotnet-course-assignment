@@ -24,6 +24,10 @@
                 {
                     <a href="@CookieSessionEvents.PasswordPath">账号</a>
                 }
+                @if (!session.MustChangePassword && session.Permissions.Contains("batch.manage"))
+                {
+                    <a asp-controller="Batches" asp-action="Index">批次管理</a>
+                }
                 <form method="post" asp-controller="Workspace" asp-action="Logout">
                     <button type="submit">退出登录</button>
                 </form>

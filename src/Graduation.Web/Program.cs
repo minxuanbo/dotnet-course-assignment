@@ -41,6 +41,7 @@ public static class Program
             options.EventsType = typeof(CookieSessionEvents);
         });
 
+        builder.Services.AddBatchManagement(sql);
         var app = builder.Build();
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));
