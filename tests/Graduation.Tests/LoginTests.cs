@@ -1,8 +1,23 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Logging;
+using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
+
+if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, .. var flags]
+    && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
+{
+    await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1);
+    return;
+}
+
+if (args is ["--sql", var secretPath])
+{
+    await AuthSqlHttpTests.RunAsync(secretPath);
+    return;
+}
+if (args.Length != 0)
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql <本机秘密文件路径>。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -15,13 +30,13 @@ await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
 await app.StartAsync();
 
-using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
-using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.Single()) };
+using var client = Create(new Uri(app.Urls.Single()));
 
 await LoginPageShowsChineseFormWithLabeledFields();
 await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
 await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
+await AnonymousWorkspaceRequiresLogin();
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {
@@ -38,7 +53,7 @@ async Task LoginPageShowsChineseFormWithLabeledFields()
 
 async Task EmptyPasswordReturnsFieldErrorAndKeepsAccount()
 {
-    using var response = await PostLogin("student-example", "");
+    using var response = await SignInAsync(client, "student-example", "");
 
     Require(response.StatusCode == HttpStatusCode.BadRequest, $"空密码应返回 400，实际为 {(int)response.StatusCode}。");
     var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
@@ -50,7 +65,7 @@ async Task EmptyPasswordReturnsFieldErrorAndKeepsAccount()
 async Task LoginUnavailableDoesNotStartSession()
 {
     const string syntheticPassword = "synthetic-form-value";
-    using var response = await PostLogin("student-example", syntheticPassword);
+    using var response = await SignInAsync(client, "student-example", syntheticPassword);
 
     Require(response.StatusCode == HttpStatusCode.ServiceUnavailable, $"登录服务不可用应返回 503，实际为 {(int)response.StatusCode}。");
     Require(response.Headers.Location is null && !response.Headers.Contains("Set-Cookie"), "不可用时不应重定向或发放会话。");
@@ -75,27 +90,12 @@ async Task LoginWithoutAntiforgeryTokenIsRejected()
     Console.WriteLine("PASS POST /login 缺少防伪令牌时拒绝提交");
 }
 
-async Task<HttpResponseMessage> PostLogin(string account, string password)
+async Task AnonymousWorkspaceRequiresLogin()
 {
-    using var page = await client.GetAsync("/login");
-    page.EnsureSuccessStatusCode();
-    var html = await page.Content.ReadAsStringAsync();
-    var token = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
-    Require(token.Success, "登录表单缺少防伪令牌。");
-
-    using var form = new FormUrlEncodedContent(new Dictionary<string, string>
-    {
-        ["Account"] = account,
-        ["Password"] = password,
-        ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
-    });
-    return await client.PostAsync("/login", form);
-}
-
-static void Require(bool condition, string message)
-{
-    if (!condition)
-    {
-        throw new InvalidOperationException(message);
-    }
+    using var page = await client.GetAsync("/workspace");
+    Require(page.StatusCode == HttpStatusCode.Redirect && page.Headers.Location?.OriginalString.Contains("/login") == true,
+        "匿名访问工作区应回到登录页。");
+    using var logout = await client.PostAsync("/logout", null);
+    Require(logout.StatusCode == HttpStatusCode.Unauthorized, "匿名登出请求应返回 401。");
+    Console.WriteLine("PASS 匿名读取工作区跳转登录，匿名写请求返回 401");
 }
