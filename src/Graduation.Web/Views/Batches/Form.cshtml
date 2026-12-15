@@ -1,0 +1,70 @@
+@using Graduation.Web.Models
+@model BatchForm
+@{
+    var editing = Model.Id.HasValue;
+}
+
+<link rel="stylesheet" href="~/css/batches.css">
+
+<section class="batch-panel batch-editor" aria-labelledby="batch-title">
+    <a asp-action="Index">返回批次列表</a>
+    <h1 id="batch-title">@(editing ? "编辑批次" : "新增批次")</h1>
+    <form method="post" asp-action="@(editing ? "Update" : "Create")" asp-route-id="@Model.Id" id="batch-form">
+        <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
+        @if (editing)
+        {
+            <input asp-for="Version" type="hidden">
+        }
+        <div class="batch-fields">
+            <div class="field">
+                <label asp-for="SchoolYear">学年起始年 <span aria-hidden="true">*</span></label>
+                <input asp-for="SchoolYear" type="number" min="1" max="9998" required aria-describedby="school-year-error">
+                <span asp-validation-for="SchoolYear" id="school-year-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="WishLimit">志愿数 L <span aria-hidden="true">*</span></label>
+                <input asp-for="WishLimit" type="number" min="1" max="2147483647" required aria-describedby="wish-capacity wish-limit-error">
+                <span asp-validation-for="WishLimit" id="wish-limit-error" class="field-error"></span>
+                <output id="wish-capacity" for="WishLimit" aria-live="polite">实际可报 @(Model.WishLimit is > 0 ? (Model.WishLimit - 1).ToString() : "—") 份</output>
+            </div>
+        </div>
+        <div id="zero-wishes">
+            <label class="batch-check"><input asp-for="ConfirmZero" aria-describedby="confirm-zero-error"> 确认将实际可报份数设为 0</label>
+            <span asp-validation-for="ConfirmZero" id="confirm-zero-error" class="field-error"></span>
+        </div>
+        <fieldset class="batch-fields">
+            <legend>报名时段（北京时间）</legend>
+            <div class="field">
+                <label asp-for="RegStart">报名开始 <span aria-hidden="true">*</span></label>
+                <input asp-for="RegStart" type="datetime-local" required max="9999-12-31T23:59" min="0001-01-01T08:00" aria-describedby="reg-start-error">
+                <span asp-validation-for="RegStart" id="reg-start-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="RegEnd">报名结束 <span aria-hidden="true">*</span></label>
+                <input asp-for="RegEnd" type="datetime-local" required max="9999-12-31T23:59" min="0001-01-01T08:00" aria-describedby="reg-end-error">
+                <span asp-validation-for="RegEnd" id="reg-end-error" class="field-error"></span>
+            </div>
+        </fieldset>
+        <fieldset class="batch-fields">
+            <legend>审核时段（北京时间）</legend>
+            <div class="field">
+                <label asp-for="ReviewStart">审核开始 <span aria-hidden="true">*</span></label>
+                <input asp-for="ReviewStart" type="datetime-local" required max="9999-12-31T23:59" min="0001-01-01T08:00" aria-describedby="review-start-error">
+                <span asp-validation-for="ReviewStart" id="review-start-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="ReviewEnd">审核结束 <span aria-hidden="true">*</span></label>
+                <input asp-for="ReviewEnd" type="datetime-local" required max="9999-12-31T23:59" min="0001-01-01T08:00" aria-describedby="review-end-error">
+                <span asp-validation-for="ReviewEnd" id="review-end-error" class="field-error"></span>
+            </div>
+        </fieldset>
+        <div class="batch-actions">
+            <button type="submit">保存批次</button>
+            @if (editing && !ViewData.ModelState.IsValid)
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id">重新打开批次</a>
+            }
+        </div>
+    </form>
+</section>
+<script src="~/js/batches.js" defer></script>

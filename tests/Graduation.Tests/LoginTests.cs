@@ -11,6 +11,12 @@ if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, ..
     return;
 }
 
+if (args is ["--batch-sql", var batchSecretPath])
+{
+    await BatchHttpTests.RunSqlAsync(batchSecretPath);
+    return;
+}
+
 if (args is ["--sql", var secretPath])
 {
     await AuthSqlHttpTests.RunAsync(secretPath);
@@ -37,6 +43,7 @@ await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
 await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
+await BatchHttpTests.AnonymousRequiresLoginAsync(client);
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {

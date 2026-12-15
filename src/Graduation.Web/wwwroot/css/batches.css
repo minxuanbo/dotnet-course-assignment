@@ -1,0 +1,122 @@
+.batch-panel {
+    align-self: start;
+    width: min(100%, 1060px);
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.batch-panel a {
+    color: var(--primary);
+}
+
+.batch-editor {
+    width: min(100%, 720px);
+}
+
+.batch-editor h1 {
+    margin-top: 16px;
+}
+
+.batch-filters,
+.batch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.batch-filters {
+    align-items: end;
+    margin-bottom: 24px;
+}
+
+.batch-filters input {
+    width: 130px;
+}
+
+.batch-filters select,
+.batch-primary {
+    height: 36px;
+    border-radius: 6px;
+    padding: 0 12px;
+    font: inherit;
+}
+
+.batch-filters select {
+    color: var(--text);
+    border: 1px solid #8b9ab0;
+    background: var(--surface);
+}
+
+.batch-actions button,
+.batch-filters button,
+.batch-check input {
+    width: auto;
+}
+
+.batch-panel a.batch-primary {
+    display: inline-flex;
+    align-items: center;
+    background: var(--primary);
+    color: var(--surface);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.batch-table {
+    overflow-x: auto;
+    margin-block: 16px;
+}
+
+.batch-table table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.batch-table th,
+.batch-table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.batch-table thead th {
+    background: var(--page);
+}
+
+.batch-time {
+    display: block;
+    white-space: nowrap;
+}
+
+.batch-switch,
+.batch-time,
+.batch-panel output {
+    color: var(--muted);
+}
+
+.batch-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
+}
+
+fieldset.batch-fields {
+    padding: 12px;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.batch-editor input[type="checkbox"] {
+    height: auto;
+}
+
+.batch-check {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+}
