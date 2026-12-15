@@ -4,6 +4,12 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
+if (args is ["--roles-http"] or ["--roles-sql", _])
+{
+    await RoleHttpTests.RunAsync(args.ElementAtOrDefault(1));
+    return;
+}
+
 if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, .. var flags]
     && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
 {

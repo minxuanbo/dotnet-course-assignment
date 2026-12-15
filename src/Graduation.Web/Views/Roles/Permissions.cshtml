@@ -1,0 +1,28 @@
+@model Graduation.Application.Roles.RoleDetails
+
+<link rel="stylesheet" href="~/css/roles.css">
+<section class="login-panel roles-panel" aria-labelledby="permissions-title">
+    <h1 id="permissions-title">配置角色权限</h1>
+    <p><a href="/roles">返回角色列表</a></p>
+    <p>
+        @Model.Role.Name · @(Model.Role.Enabled ? "启用" : "停用") · 已分配给 @Model.AssignedAccounts 个账号
+    </p>
+
+    <form method="post" asp-action="SavePermissions" asp-route-id="@Model.Role.Id" data-role-editor>
+        <input type="hidden" name="Version" value="@Convert.ToHexString(Model.Version)">
+        <fieldset aria-describedby="permission-impact">
+            <legend>现有权限点</legend>
+            <p id="permission-impact">保存会替换整套权限。全部取消勾选后保存即可清空。启用角色的权限变更从下次请求生效。</p>
+            @for (var i = 0; i < Model.Permissions.Count; i++)
+            {
+                var permission = Model.Permissions[i];
+                <div class="permission-choice">
+                    <input id="permission-@i" type="checkbox" name="Permissions" value="@permission.Code" checked="@permission.Selected">
+                    <label for="permission-@i">@permission.Label <code>@permission.Code</code></label>
+                </div>
+            }
+        </fieldset>
+        <button type="submit">保存权限</button>
+    </form>
+</section>
+<script src="~/js/roles.js" defer></script>

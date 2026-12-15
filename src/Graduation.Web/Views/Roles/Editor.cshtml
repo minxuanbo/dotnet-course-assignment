@@ -1,0 +1,41 @@
+@model Graduation.Web.Roles.RoleEditor
+@{
+    var editing = Model.Id is not null;
+    var action = editing ? "Edit" : "Create";
+}
+<link rel="stylesheet" href="~/css/roles.css">
+<section class="login-panel roles-panel" aria-labelledby="role-title">
+    <h1 id="role-title">@(editing ? "编辑角色" : "新增角色")</h1>
+    <p><a href="/roles">返回角色列表</a></p>
+
+    <form method="post" asp-action="@action" asp-route-id="@Model.Id" data-role-editor>
+        <label for="Name">角色名称 *</label>
+        @Html.TextBox("Name", Model.Input.Name, new { required = "required", maxlength = 64, aria_describedby = "role-name-error" })
+        <div id="role-name-error">@Html.ValidationMessage("Name")</div>
+
+        @if (editing)
+        {
+            @Html.Hidden("Version", Model.Input.Version)
+            <label for="Enabled">状态 *</label>
+            <select id="Enabled" name="Enabled" required aria-describedby="role-disable-help role-state-error">
+                <option value="true" selected="@(Model.Input.Enabled == true)">启用</option>
+                <option value="false" selected="@(Model.Input.Enabled == false)">停用</option>
+                @if (Model.Input.Enabled is null)
+                {
+                    <option value="" selected>请选择</option>
+                }
+            </select>
+            <p id="role-disable-help">
+                @if (Model.AssignedAccounts is int accounts)
+                {
+                    <span>已分配给 @accounts 个账号。</span>
+                }
+                停用后，相关账号将失去由此角色授予的权限。
+            </p>
+            <div id="role-state-error">@Html.ValidationMessage("Enabled")</div>
+        }
+
+        <button type="submit">保存角色</button>
+    </form>
+</section>
+<script src="~/js/roles.js" defer></script>
