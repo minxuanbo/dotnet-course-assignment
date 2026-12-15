@@ -1,0 +1,93 @@
+
+using System.Data;
+using System.Text.RegularExpressions;
+using Graduation.Application.Authentication;
+using Graduation.Domain;
+using Graduation.Infrastructure.Authentication;
+using Microsoft.Data.SqlClient;
+
+internal static class AuthDatabaseDeployment
+{
+    private static readonly string[] Accounts = ["admin", "T01", "T02", "T03", "S01", "S02", "S03", "S04", "S05"];
+
+    public static async Task RunAsync(string directory, string deploymentSecretPath, string appSecretPath, bool readyTestAccounts)
+    {
+        var deployment = GraduationSqlConnection.ForCourseDatabase(AuthSecrets.Read(deploymentSecretPath, allowStandardInput: true).ConnectionString);
+        var appSecrets = AuthSecrets.Read(appSecretPath);
+        var app = GraduationSqlConnection.ForCourseDatabase(appSecrets.ConnectionString);
+
+        if (app.InitialCatalog != deployment.InitialCatalog
+            || !string.Equals(app.DataSource, deployment.DataSource, StringComparison.OrdinalIgnoreCase)
+            || app.IntegratedSecurity || string.IsNullOrWhiteSpace(app.UserID)
+            || (readyTestAccounts && app.InitialCatalog != "Graduation_Test"))
+            throw new InvalidOperationException("部署和应用必须匹配同一作业库。预完成改密仅允许用于 Graduation_Test。");
+
+        string stage = "验证输入";
+        var hashes = new Dictionary<string, string>();
+        foreach (var login in Accounts)
+        {
+            if (!appSecrets.Passwords.TryGetValue(login, out var password) || !AccountPasswords.HasValidLength(password))
+                throw new InvalidOperationException("种子配置必须为全部九个账号提供有效密码。");
+            hashes[login] = AccountPasswords.Hash(new Account(0, login), password);
+        }
+
+        try
+        {
+            stage = "连接目标库";
+            await using var connection = new SqlConnection(deployment.ConnectionString);
+            await connection.OpenAsync();
+            if (connection.Database != app.InitialCatalog)
+                throw new InvalidOperationException("连接实际到达的数据库与目标不一致。");
+
+            await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+            await using (var gate = new SqlCommand("""
+                SET XACT_ABORT ON;
+                DECLARE @Result int;
+                EXEC @Result = sys.sp_getapplock
+                    @Resource = 'Graduation.Write.v1', @LockMode = 'Exclusive',
+                    @LockOwner = 'Transaction', @DbPrincipal = 'public', @LockTimeout = 3000;
+                IF @Result < 0 THROW 51001, 'Graduation write lock unavailable.', 1;
+                """, connection, transaction))
+                await gate.ExecuteNonQueryAsync();
+
+            foreach (var script in new[] { "001-auth-schema.sql", "002-auth-procedures.sql", "003-auth-seed.sql", "Grant-AppPermissions.sql" })
+            {
+                stage = script;
+                var scriptText = File.ReadAllText(Path.Combine(directory, script));
+                foreach (var batch in Regex.Split(scriptText, @"^\s*GO[\t ]*\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
+                {
+                    await using var command = new SqlCommand(batch, connection, transaction);
+                    if (script == "003-auth-seed.sql")
+                    {
+                        foreach (var (login, hash) in hashes)
+                            command.Parameters.Add("@" + login, SqlDbType.NVarChar, 512).Value = hash;
+                        command.Parameters.Add("@ReadyTestAccounts", SqlDbType.Bit).Value = readyTestAccounts;
+                    }
+                    if (script == "Grant-AppPermissions.sql")
+                        command.Parameters.Add("@AppLogin", SqlDbType.NVarChar, 128).Value = app.UserID;
+
+                    await command.ExecuteNonQueryAsync();
+                }
+            }
+
+            stage = "查验种子";
+            await using var counts = new SqlCommand("""
+                SELECT (SELECT COUNT(*) FROM dbo.Role), (SELECT COUNT(*) FROM dbo.Permission),
+                       (SELECT COUNT(*) FROM dbo.Account), (SELECT COUNT(*) FROM dbo.Teacher),
+                       (SELECT COUNT(*) FROM dbo.Student), (SELECT COUNT(*) FROM dbo.Major),
+                       (SELECT COUNT(DISTINCT PasswordHash COLLATE Latin1_General_100_BIN2) FROM dbo.Account);
+                """, connection, transaction);
+            await using var reader = await counts.ExecuteReaderAsync();
+            await reader.ReadAsync();
+            var summary = $"角色={reader.GetInt32(0)} 权限={reader.GetInt32(1)} 账号={reader.GetInt32(2)} "
+                + $"教师={reader.GetInt32(3)} 学生={reader.GetInt32(4)} 专业={reader.GetInt32(5)} 不同散列={reader.GetInt32(6)}";
+            await reader.CloseAsync();
+            await transaction.CommitAsync();
+            Console.WriteLine($"{app.InitialCatalog} 认证迁移完成。{summary}");
+        }
+        catch (SqlException error)
+        {
+            throw new InvalidOperationException($"认证部署在 {stage} 失败（SQL 错误 {error.Number}，行 {error.LineNumber}）。");
+        }
+    }
+}

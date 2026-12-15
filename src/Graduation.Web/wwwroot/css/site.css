@@ -126,3 +126,20 @@ button:hover {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
+
+.account-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+}
+
+.account-nav a {
+    color: var(--primary);
+}
+
+.account-nav button {
+    width: auto;
+    color: var(--primary);
+    background: transparent;
+}

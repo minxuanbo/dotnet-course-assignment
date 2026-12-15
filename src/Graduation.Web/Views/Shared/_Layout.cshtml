@@ -1,13 +1,35 @@
+
+@using Graduation.Application.Authentication
+@using Graduation.Web.Authentication
+@{
+    var session = Context.Features.Get<AccountSession>();
+}
+
 <!doctype html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>登录 · 毕设报名管理系统</title>
+    <title>毕设报名管理系统</title>
     <link rel="stylesheet" href="~/css/site.css">
 </head>
 <body>
-    <header class="site-header">毕设报名管理系统</header>
+    <header class="site-header">
+        <span>毕设报名管理系统</span>
+        @if (session is not null)
+        {
+            <div class="account-nav">
+                <span>@session.DisplayName</span>
+                @if (!session.MustChangePassword && session.Permissions.Contains("account.self"))
+                {
+                    <a href="@CookieSessionEvents.PasswordPath">账号</a>
+                }
+                <form method="post" asp-controller="Workspace" asp-action="Logout">
+                    <button type="submit">退出登录</button>
+                </form>
+            </div>
+        }
+    </header>
     <main>
         @RenderBody()
     </main>
