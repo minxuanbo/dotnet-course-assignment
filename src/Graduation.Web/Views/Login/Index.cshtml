@@ -1,0 +1,20 @@
+@model Graduation.Web.Models.LoginInput
+
+<section class="login-panel" aria-labelledby="login-title">
+    <h1 id="login-title">登录</h1>
+    <form method="post" asp-antiforgery="true">
+        <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
+        <div class="field">
+            <label for="Account">账号 <span aria-hidden="true">*</span></label>
+            <input asp-for="Account" autocomplete="username" aria-describedby="account-error" required>
+            <span asp-validation-for="Account" id="account-error" class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="field">
+            <label for="Password">密码 <span aria-hidden="true">*</span></label>
+            <input asp-for="Password" type="password" autocomplete="current-password" aria-describedby="password-error" required>
+            <span asp-validation-for="Password" id="password-error" class="field-error" aria-live="polite"></span>
+        </div>
+        <button type="submit">登录</button>
+    </form>
+</section>
+<script src="~/js/login.js" defer></script>

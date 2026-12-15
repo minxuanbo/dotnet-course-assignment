@@ -1,0 +1,101 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Logging;
+using WebProgram = Graduation.Web.Program;
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
+    EnvironmentName = "Production"
+});
+builder.Logging.ClearProviders();
+
+await using var app = WebProgram.Build(builder);
+app.Urls.Add("http://127.0.0.1:0");
+await app.StartAsync();
+
+using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
+using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.Single()) };
+
+await LoginPageShowsChineseFormWithLabeledFields();
+await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
+await LoginUnavailableDoesNotStartSession();
+await LoginWithoutAntiforgeryTokenIsRejected();
+
+async Task LoginPageShowsChineseFormWithLabeledFields()
+{
+    using var response = await client.GetAsync("/login");
+
+    Require(response.StatusCode == HttpStatusCode.OK, $"GET /login 应返回 200，实际为 {(int)response.StatusCode}。");
+    var html = await response.Content.ReadAsStringAsync();
+    Require(html.Contains("毕设报名管理系统"), "缺少中文系统标题。");
+    Require(html.Contains("<label for=\"Account\">账号"), "缺少关联账号输入框的标签。");
+    Require(html.Contains("<label for=\"Password\">密码"), "缺少关联密码输入框的标签。");
+    Require(html.Contains("type=\"password\""), "密码输入框应隐藏输入。");
+    Console.WriteLine("PASS GET /login 显示中文登录表单");
+}
+
+async Task EmptyPasswordReturnsFieldErrorAndKeepsAccount()
+{
+    using var response = await PostLogin("student-example", "");
+
+    Require(response.StatusCode == HttpStatusCode.BadRequest, $"空密码应返回 400，实际为 {(int)response.StatusCode}。");
+    var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+    Require(html.Contains("请输入密码"), "缺少密码必填错误。");
+    Require(html.Contains("value=\"student-example\""), "提交失败应保留已输入的账号。");
+    Console.WriteLine("PASS POST /login 缺少密码时返回字段错误并保留账号");
+}
+
+async Task LoginUnavailableDoesNotStartSession()
+{
+    const string syntheticPassword = "synthetic-form-value";
+    using var response = await PostLogin("student-example", syntheticPassword);
+
+    Require(response.StatusCode == HttpStatusCode.ServiceUnavailable, $"登录服务不可用应返回 503，实际为 {(int)response.StatusCode}。");
+    Require(response.Headers.Location is null && !response.Headers.Contains("Set-Cookie"), "不可用时不应重定向或发放会话。");
+    var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+    Require(html.Contains("登录服务暂不可用，请稍后重试。"), "缺少可读的登录服务提示。");
+    Require(!html.Contains(syntheticPassword), "响应不应回显密码。");
+    Console.WriteLine("PASS POST /login 服务不可用时返回 503 且不建立会话");
+}
+
+async Task LoginWithoutAntiforgeryTokenIsRejected()
+{
+    using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+    {
+        ["Account"] = "student-example",
+        ["Password"] = "synthetic-form-value"
+    });
+    using var response = await client.PostAsync("/login", form);
+
+    Require(response.StatusCode == HttpStatusCode.BadRequest, "缺少防伪令牌的提交应返回 400。");
+    var message = await response.Content.ReadAsStringAsync();
+    Require(message.Contains("请求未完成，请刷新页面后重试。"), "防伪校验失败应提供可读提示。");
+    Console.WriteLine("PASS POST /login 缺少防伪令牌时拒绝提交");
+}
+
+async Task<HttpResponseMessage> PostLogin(string account, string password)
+{
+    using var page = await client.GetAsync("/login");
+    page.EnsureSuccessStatusCode();
+    var html = await page.Content.ReadAsStringAsync();
+    var token = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
+    Require(token.Success, "登录表单缺少防伪令牌。");
+
+    using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+    {
+        ["Account"] = account,
+        ["Password"] = password,
+        ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+    });
+    return await client.PostAsync("/login", form);
+}
+
+static void Require(bool condition, string message)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException(message);
+    }
+}
