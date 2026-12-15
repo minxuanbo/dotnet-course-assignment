@@ -19,6 +19,7 @@ public static class Program
         if (requireHttps)
             builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         builder.Services.AddSingleton<IAccountAuthStore>(new SqlAccountAuthStore(sql));
+        builder.Services.AddRoleManagement(sql);
         builder.Services.AddScoped<PasswordSignIn>();
         builder.Services.AddScoped<CookieSessionEvents>();
         builder.Services.AddSingleton<LoginRateLimit>();

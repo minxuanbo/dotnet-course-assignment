@@ -1,4 +1,9 @@
-
+@using Graduation.Application.Authentication
 <section class="login-panel" aria-labelledby="workspace-title">
     <h1 id="workspace-title">工作区</h1>
+    @if (Context.Features.Get<AccountSession>() is { } session
+        && (session.Permissions.Contains("role.manage") || session.Permissions.Contains("role.grant")))
+    {
+        <p><a href="/roles">角色管理</a></p>
+    }
 </section>

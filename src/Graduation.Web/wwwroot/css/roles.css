@@ -1,0 +1,68 @@
+.roles-panel {
+    align-self: start;
+    width: min(100%, 760px);
+}
+
+.roles-panel table {
+    width: 100%;
+    margin-block: 16px;
+    border-collapse: collapse;
+    text-align: start;
+}
+
+.roles-panel th,
+.roles-panel td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.roles-panel .role-search {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.roles-panel .role-search button,
+.roles-panel [data-role-editor] button {
+    width: auto;
+    justify-self: start;
+}
+
+.roles-panel select {
+    min-height: 36px;
+    padding-inline: 8px;
+    border: 1px solid #8b9ab0;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.roles-panel fieldset {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+}
+
+.roles-panel .permission-choice {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-block: 6px;
+}
+
+.roles-panel input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    margin: 0;
+}
+
+.roles-panel [data-role-editor] {
+    gap: 8px;
+}
+
+.roles-panel .field-validation-error {
+    color: var(--danger);
+}

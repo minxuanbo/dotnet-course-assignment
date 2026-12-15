@@ -1,0 +1,79 @@
+@model Graduation.Web.Roles.RolesIndex
+@{
+    var lastPage = Model.Result.Total == 0 ? 1 : 1 + (Model.Result.Total - 1) / Model.PageSize;
+}
+<link rel="stylesheet" href="~/css/roles.css">
+<section class="login-panel roles-panel" aria-labelledby="roles-title">
+    <h1 id="roles-title">角色管理</h1>
+    <p><a href="/workspace">返回工作区</a></p>
+
+    <form action="/roles" method="get" role="search" class="role-search">
+        <label for="q">角色名称</label>
+        <input id="q" name="q" value="@Model.Search" maxlength="64" type="search">
+        <label for="pageSize">每页条数</label>
+        <select id="pageSize" name="pageSize">
+            @foreach (var size in new[] { 10, 20, 50 })
+            {
+                <option value="@size" selected="@(size == Model.PageSize)">@size</option>
+            }
+        </select>
+        <button type="submit">查询</button>
+        <a href="/roles">重置</a>
+    </form>
+
+    @if (Model.CanManage)
+    {
+        <p><a href="/roles/new">新增角色</a></p>
+    }
+
+    @if (Model.Result.Roles.Count == 0)
+    {
+        @if (Model.Search.Length == 0)
+        {
+            <p>暂无角色。</p>
+        }
+        else
+        {
+            <p>没有符合条件的记录。<a href="/roles">清空搜索</a></p>
+        }
+    }
+    else
+    {
+        <table>
+            <thead><tr><th scope="col">角色名称</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+            <tbody>
+                @foreach (var role in Model.Result.Roles)
+                {
+                    <tr>
+                        <th scope="row">@role.Name</th>
+                        <td>@(role.Enabled ? "启用" : "停用")</td>
+                        <td>
+                            @if (Model.CanManage)
+                            {
+                                <a asp-action="Edit" asp-route-id="@role.Id">编辑</a>
+                            }
+                            @if (Model.CanGrant)
+                            {
+                                <a asp-action="Permissions" asp-route-id="@role.Id">配置权限</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <nav aria-label="角色列表分页">
+        <p>共 @Model.Result.Total 条 · 第 @Model.Result.Page 页，共 @lastPage 页</p>
+        @if (Model.Result.Page > 1)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Search" asp-route-pageSize="@Model.PageSize"
+               asp-route-page="@(Model.Result.Page - 1)">上一页</a>
+        }
+        @if (Model.Result.Page < lastPage)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Search" asp-route-pageSize="@Model.PageSize"
+               asp-route-page="@(Model.Result.Page + 1)">下一页</a>
+        }
+    </nav>
+</section>
