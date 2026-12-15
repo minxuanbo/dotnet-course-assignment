@@ -1,5 +1,7 @@
 
+using System.Collections.Concurrent;
 using System.Net;
+using Graduation.Application.Authentication;
 using Graduation.Infrastructure.Authentication;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -15,7 +17,7 @@ internal static class AuthSqlHttpTests
     private const string CookieName = "__Host-Graduation";
     private const string Workspace = "/workspace";
 
-    public static async Task RunAsync(string secretPath)
+    public static async Task RunAsync(string secretPath, string command)
     {
         var secrets = AuthSecrets.Read(secretPath);
         var sql = GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString);
@@ -31,6 +33,9 @@ internal static class AuthSqlHttpTests
         builder.Services.PostConfigure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme,
             options => options.TimeProvider = clock);
         builder.Logging.ClearProviders();
+        var logs = new PasswordTestLogs();
+        if (command != "--sql")
+            builder.Logging.AddProvider(logs);
 
         await using var app = WebProgram.Build(builder);
         var permissions = new[] { "batch.manage", "topic.publish", "application.submit", "account.self", "unknown.permission" };
@@ -45,6 +50,20 @@ internal static class AuthSqlHttpTests
         await app.StartAsync();
 
         var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+        if (command != "--sql")
+        {
+            var account = command == "--first-password-sql" ? "S05" : "S04";
+            var passwords = await PasswordChangeAsync(
+                address, app.Services.GetRequiredService<IAccountAuthStore>(), account, secrets.Passwords[account]);
+            CheckIndependentSalts();
+            var settings = app.Configuration.AsEnumerable().Select(entry => entry.Value ?? "");
+            Require(!logs.Messages.IsEmpty && passwords.All(password =>
+                !logs.Messages.Concat(settings).Any(value => value.Contains(password, StringComparison.Ordinal))),
+                "采集的服务日志及应用配置不应包含口令。");
+            Console.WriteLine("PASS 已采集服务日志，日志和应用配置均无本次表单密码。");
+            return;
+        }
+
         foreach (var (login, name, grantedPermission) in new[]
         {
             ("admin", "系统管理员", "batch.manage"),
@@ -125,6 +144,149 @@ internal static class AuthSqlHttpTests
         Console.WriteLine("PASS 活跃请求续期，续期后空闲超过 30 分钟的旧票据被拒绝");
     }
 
+    private static async Task<string[]> PasswordChangeAsync(Uri address, IAccountAuthStore store, string account, string original)
+    {
+        const string changePath = "/account/password";
+        var start = await store.FindLoginAsync(account, default);
+        var first = account == "S05";
+        Require(start is { Enabled: true } && start.MustChangePassword == first && AccountPasswords.Verify(start, original),
+            $"{account} 口令或首次改密状态与测试前提不符。");
+        var landing = first ? changePath : Workspace;
+        using var client = Create(address);
+        using var device = Create(address);
+        using var login = await SignInAsync(client, account, original);
+        IsSeeOther(login, landing, $"{account} 登录");
+        using var deviceLogin = await SignInAsync(device, account, original);
+        IsSeeOther(deviceLogin, landing, $"{account} 第二会话登录");
+
+        using var form = await client.GetAsync(changePath);
+        var markup = await HtmlAsync(form);
+        Require(form.StatusCode == HttpStatusCode.OK && markup.Contains("data-val-length-min=\"10\"")
+            && markup.Contains("data-val-length-max=\"128\"") && markup.Contains("data-val-equalto-other=\"*.NewPassword\"")
+            && markup.Contains("/js/change-password.js"), "改密表单应将长度、确认密码及即时校验脚本交给浏览器。");
+
+        using var shortResult = await SubmitPasswordChangeAsync(client, original, "short-123", "short-123");
+        await CheckFieldErrorAsync(shortResult, "新密码长度应为 10–128 个字符。", original, "short-123");
+
+        var longPassword = new string('z', 129);
+        using var longResult = await SubmitPasswordChangeAsync(client, original, longPassword, longPassword);
+        await CheckFieldErrorAsync(longResult, "新密码长度应为 10–128 个字符。", original, longPassword);
+
+        var candidate = Guid.NewGuid().ToString("N");
+        using var mismatch = await SubmitPasswordChangeAsync(client, original, candidate, "mismatch-confirmation");
+        await CheckFieldErrorAsync(mismatch, "两次输入的新密码不一致。", original, candidate, "mismatch-confirmation");
+
+        var wrong = Guid.NewGuid().ToString("N");
+        using var badCurrentPassword = await SubmitPasswordChangeAsync(client, wrong, candidate, candidate);
+        await CheckFieldErrorAsync(badCurrentPassword, "旧密码不正确。", wrong, candidate);
+
+        using var reuse = await SubmitPasswordChangeAsync(client, original, original, original);
+        await CheckFieldErrorAsync(reuse, "新密码须与旧密码不同。", original);
+
+        using var missingToken = await client.PostAsync(changePath, null);
+        Require(missingToken.StatusCode == HttpStatusCode.BadRequest, "改密提交缺少防伪令牌应返回 400。");
+        using var deviceAfterInvalid = await device.GetAsync(landing);
+        Require(deviceAfterInvalid.StatusCode == HttpStatusCode.OK, "改密失败应保留原会话。");
+
+        var next = candidate[..10];
+        var maximum = string.Concat(Enumerable.Range(0, 4).Select(_ => Guid.NewGuid().ToString("N")));
+        var activePassword = original;
+        var canRestoreFromClient = false;
+        try
+        {
+            using var changed = await SubmitPasswordChangeAsync(client, activePassword, next, next);
+            if (changed.StatusCode == HttpStatusCode.SeeOther)
+                activePassword = next;
+            IsSeeOther(changed, "/login", "改密");
+            Require(AuthCookie(changed).StartsWith(CookieName + "=;", StringComparison.Ordinal), "改密应清除提交端的 Cookie。");
+
+            using var replayed = await ReplayAsync(address, AuthCookie(login));
+            RequireLoginRedirect(replayed, "改密提交端签发的旧票据应失效。");
+            using var remote = await device.GetAsync(Workspace);
+            RequireLoginRedirect(remote, "改密前的另一会话应失效。");
+
+            using var oldLogin = await SignInAsync(client, account, original);
+            Require(oldLogin.StatusCode == HttpStatusCode.Unauthorized, "原密码应无法重新登录。");
+            using var newLogin = await SignInAsync(client, account, activePassword);
+            IsSeeOther(newLogin, Workspace, "以 10 字符新密码登录");
+            canRestoreFromClient = true;
+            using var workspace = await client.GetAsync(Workspace);
+            Require(workspace.StatusCode == HttpStatusCode.OK, "以新密码重新登录后能访问工作区。");
+
+            using var changedAgain = await SubmitPasswordChangeAsync(client, activePassword, maximum, maximum);
+            if (changedAgain.StatusCode == HttpStatusCode.SeeOther)
+            {
+                activePassword = maximum;
+                canRestoreFromClient = false;
+            }
+            IsSeeOther(changedAgain, "/login", "设置 128 字符新密码");
+            using var maximumLogin = await SignInAsync(client, account, activePassword);
+            IsSeeOther(maximumLogin, Workspace, "以 128 字符新密码登录");
+            canRestoreFromClient = true;
+        }
+        finally
+        {
+            if (activePassword != original)
+            {
+                using var restoreClient = Create(address);
+                if (!canRestoreFromClient)
+                {
+                    using var restoreLogin = await SignInAsync(restoreClient, account, activePassword);
+                    IsSeeOther(restoreLogin, Workspace, $"{account} 恢复前登录");
+                }
+
+                using var restored = await SubmitPasswordChangeAsync(
+                    canRestoreFromClient ? client : restoreClient, activePassword, original, original);
+                IsSeeOther(restored, "/login", $"{account} 恢复原密码");
+                var restoredAccount = await store.FindLoginAsync(account, default);
+                Require(restoredAccount is { MustChangePassword: false }
+                    && restoredAccount.SessionVersion > start!.SessionVersion
+                    && restoredAccount.PasswordHash != start.PasswordHash
+                    && AccountPasswords.Verify(restoredAccount, original),
+                    "恢复相同口令应生成不同散列并提升安全版本。");
+                if (first)
+                    Console.WriteLine($"S05 原口令已验证。请由部署代理按安全版本 {restoredAccount!.SessionVersion} 恢复首次改密标记。");
+            }
+        }
+
+        Console.WriteLine($"PASS {account} 拒绝 9/129 字符及错误提交，接受 10/128 字符，双客户端旧会话失效，原口令散列已恢复验证。");
+        return [original, "short-123", longPassword, candidate, "mismatch-confirmation", wrong, next, maximum];
+    }
+
+    private static void CheckIndependentSalts()
+    {
+        var testPassword = Guid.NewGuid().ToString("N");
+        var accounts = new[] { new Graduation.Domain.Account(1, "salt-test-one"), new Graduation.Domain.Account(2, "salt-test-two") };
+        var credentials = accounts.Select(account =>
+            new LoginAccount(account, AccountPasswords.Hash(account, testPassword), true, false, 1)).ToArray();
+        Require(credentials[0].PasswordHash != credentials[1].PasswordHash
+            && credentials.All(account => AccountPasswords.Verify(account, testPassword)),
+            "两个测试身份使用相同口令时应有不同且均有效的散列。");
+    }
+
+    private static async Task CheckFieldErrorAsync(HttpResponseMessage response, string message, params string[] passwords)
+    {
+        var html = await HtmlAsync(response);
+        Require(response.StatusCode == HttpStatusCode.BadRequest && html.Contains(message)
+            && passwords.All(password => !html.Contains(password, StringComparison.Ordinal)),
+            $"无效的改密应返回字段错误并清空密码。期望提示为 {message}");
+    }
+
+    private static async Task<HttpResponseMessage> SubmitPasswordChangeAsync(
+        HttpClient client, string currentPassword, string newPassword, string confirmation)
+    {
+        using var page = await client.GetAsync("/account/password");
+        page.EnsureSuccessStatusCode();
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["CurrentPassword"] = currentPassword,
+            ["NewPassword"] = newPassword,
+            ["ConfirmPassword"] = confirmation,
+            ["__RequestVerificationToken"] = await TokenAsync(page)
+        });
+        return await client.PostAsync("/account/password", form);
+    }
+
     private static async Task LoginFailuresAsync(Uri address, string correctPassword)
     {
         const string invalid = "账号或密码不正确。";
@@ -185,6 +347,20 @@ internal static class AuthSqlHttpTests
 
     private static void RequireLoginRedirect(HttpResponseMessage response, string message) =>
         Require(response.StatusCode == HttpStatusCode.Redirect && response.Headers.Location?.AbsolutePath == "/login", message);
+
+    private sealed class PasswordTestLogs : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Enqueue(formatter(state, exception));
+
+        public void Dispose() { }
+    }
 
     private sealed class TestClock : TimeProvider
     {
