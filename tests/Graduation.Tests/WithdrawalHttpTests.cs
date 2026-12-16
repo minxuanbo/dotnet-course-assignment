@@ -155,7 +155,7 @@ internal static class WithdrawalHttpTests
         Console.WriteLine("PASS 撤回过程拒绝无效会话");
     }
 
-    private static (string Url, string Version) WithdrawalForm(string html)
+    internal static (string Url, string Version) WithdrawalForm(string html)
     {
         var url = Regex.Match(html, "action=\"(/me/applications/[0-9]+/withdraw[^\"]*)\"").Groups[1].Value;
         var version = Regex.Match(html, "name=\"version\" value=\"([^\"]+)\"").Groups[1].Value;
@@ -163,7 +163,7 @@ internal static class WithdrawalHttpTests
         return (url, version);
     }
 
-    private static async Task<HttpResponseMessage> Withdraw(HttpClient client, string url, string? token, string version,
+    internal static async Task<HttpResponseMessage> Withdraw(HttpClient client, string url, string? token, string version,
         bool confirmed = true)
     {
         var fields = new Dictionary<string, string> { ["version"] = version,

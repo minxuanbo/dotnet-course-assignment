@@ -57,15 +57,9 @@ if (args is ["--apply-sql", var applyPath])
     return;
 }
 
-if (args is ["--user-roles-sql", var grantSecrets])
+if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" or "--user-roles-sql" or "--access-sql")
 {
-    await UserHttpTests.RunAsync(grantSecrets, testRoles: true);
-    return;
-}
-
-if (args is ["--users-sql", var userSecrets])
-{
-    await UserHttpTests.RunAsync(userSecrets);
+    await UserHttpTests.RunAsync(userSecrets, userCommand);
     return;
 }
 
@@ -146,7 +140,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -243,5 +237,6 @@ async Task AnonymousWorkspaceRequiresLogin()
         "匿名访问工作区应回到登录页。");
     using var logout = await client.PostAsync("/logout", null);
     Require(logout.StatusCode == HttpStatusCode.Unauthorized, "匿名登出请求应返回 401。");
+    Require((await HtmlAsync(logout)).Contains("请重新登录"), "401 应明确提示重新登录。");
     Console.WriteLine("PASS 匿名读取工作区跳转登录，匿名写请求返回 401");
 }
