@@ -20,14 +20,14 @@ try {
         if (!(Test-Path (Join-Path $project.DirectoryName 'packages.lock.json'))) { throw "缺少锁文件 $project" }
     }
     dotnet restore Graduation.sln --locked-mode
-    dotnet build Graduation.sln -c Release --no-restore
+    dotnet build Graduation.sln -c Release --no-restore -p:DebugType=None
     dotnet run --project tests/Graduation.Tests -c Release --no-build
     dotnet run --project tests/Graduation.Tests -c Release --no-build -- --roles-http
     dotnet run --project tests/Graduation.Tests -c Release --no-build -- --menu-http
     ./tests/Test-DeploymentPlan.ps1
     ./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Demo
-    dotnet publish src/Graduation.Web -c Release --no-build -p:CopyOutputSymbolsToPublishDirectory=false -o "$package/web"
-    if (Test-Path "$package/web/Graduation.Tests*") { throw '发布目录不得包含测试宿主。' }
+    dotnet publish src/Graduation.Web -c Release --no-build -p:DebugType=None -o "$package/web"
+    if (Get-ChildItem "$package/web" -Recurse -Include '*.pdb','Graduation.Tests*') { throw '发布目录不得包含调试符号或测试宿主。' }
     $commit | Set-Content "$package/COMMIT.txt"
     [IO.Compression.ZipFile]::CreateFromDirectory($package, $zip)
     Get-FileHash -LiteralPath $zip | Format-List Path,Hash
