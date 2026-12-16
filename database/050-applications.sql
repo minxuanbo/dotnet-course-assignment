@@ -97,7 +97,7 @@ BEGIN
         LEFT JOIN dbo.Application a ON a.TopicId = t.Id AND a.StudentId = @UserId
         CROSS APPLY dbo.BatchWindowState(@Now,b.RegistrationEnabled,b.RegStart,b.RegEnd,b.ReviewStart,b.ReviewEnd) w
         WHERE a.Id IS NOT NULL OR (t.State = 'Published' AND w.RegistrationState = 2)
-        GROUP BY b.SchoolYear, b.WishLimit, w.RegistrationState
+        GROUP BY b.Id, b.SchoolYear, b.WishLimit, w.RegistrationState
         ORDER BY b.SchoolYear DESC;
 
         SELECT a.Id, b.SchoolYear, t.Title,
