@@ -308,7 +308,7 @@ internal static class AuthSqlHttpTests
         Console.WriteLine("PASS 账号和密码错误同提示，连续五次尝试后限流");
     }
 
-    private static async Task LogoutAndReplayAsync(HttpClient client, Uri address, string allowed, string ticket)
+    internal static async Task LogoutAndReplayAsync(HttpClient client, Uri address, string allowed, string ticket)
     {
         using var missingToken = await client.PostAsync("/logout", null);
         Require(missingToken.StatusCode == HttpStatusCode.BadRequest, "缺防伪令牌的登出应返回 400。");
@@ -327,7 +327,7 @@ internal static class AuthSqlHttpTests
         RequireLoginRedirect(replayed, "登出前发放的票据重放应被拒绝。");
     }
 
-    private static async Task<HttpResponseMessage> ReplayAsync(Uri address, string ticket)
+    internal static async Task<HttpResponseMessage> ReplayAsync(Uri address, string ticket)
     {
         using var client = Create(address, useCookies: false);
         using var request = new HttpRequestMessage(HttpMethod.Get, Workspace);
@@ -335,7 +335,7 @@ internal static class AuthSqlHttpTests
         return await client.SendAsync(request);
     }
 
-    private static string AuthCookie(HttpResponseMessage response)
+    internal static string AuthCookie(HttpResponseMessage response)
     {
         Require(response.Headers.TryGetValues("Set-Cookie", out var cookies), "响应缺少认证 Cookie。");
         return cookies!.Single(header => header.StartsWith(CookieName + "=", StringComparison.Ordinal));

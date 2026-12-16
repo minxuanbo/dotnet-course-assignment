@@ -56,7 +56,17 @@ public static class Program
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));
         app.UseHttpsRedirection();
-        app.UseStatusCodePages("text/plain; charset=utf-8", "请求未完成，请刷新页面后重试。");
+        app.UseStatusCodePages(context =>
+        {
+            var response = context.HttpContext.Response;
+            response.ContentType = "text/plain; charset=utf-8";
+            return response.WriteAsync(response.StatusCode switch
+            {
+                StatusCodes.Status401Unauthorized => "登录状态已失效，请重新登录。",
+                StatusCodes.Status403Forbidden => "当前账号无权访问该资源。",
+                _ => "请求未完成，请刷新页面后重试。"
+            });
+        });
         app.Use(async (context, next) =>
         {
             if (requireHttps && !context.Request.IsHttps)

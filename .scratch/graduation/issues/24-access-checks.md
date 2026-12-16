@@ -37,3 +37,7 @@
 基线 9d84e68，六张依赖均 done。部署顺序为 Graduation_Test 已有 001–085 及对应应用执行权 → 部署身份单次执行 `tests/Graduation.Tests/Sql/AccessFixture.sql`。唯一参数 `@FixtureHashes nvarchar(max)` 为 JSON 数组，按 #19 约定从受限配置 T01 同一测试口令独立加盐生成 **7** 个不同 Identity 哈希（下标 0–6）。不需 DDL、新权限或重跑种子。保留 2224 学年、fixture24-0…6、边界甲乙两专业两题，甲主指导 0、乙主指导 1、甲已接受 2、待响应 3，学生 4 甲待审、5 甲通过、6 乙通过。验收前后可核对该批 2 题、2 邀请、3 报名 RV。另由页面新建本轮账号与角色，结束后停用。尚未连接 TEST，等待主会话放行。
 
 N03 补充核对：请主会话协调部署者在夹具提交后和 #24 释放后各执行一次只读 `tests/Graduation.Tests/Sql/AccessSnapshot.sql`（无参数，无 DDL，不需额外授权），比较三组数量及 RV 摘要。验收程序本身通过 HTTPS 比对真实表单 RV。
+
+### 2026-12-16 · 离线检查
+
+Windows、SDK 10.0.401。无参匿名 POST /logout 首测 401 提示刷新，临时测试路由触发框架 Forbid 同样只提示刷新。统一状态页按 401 提示重新登录、403 提示无权访问，两个断言分别由失败转为通过。移除临时路由，保留无参 401 和真实业务 403 用例。`dotnet build Graduation.sln -c Release` 0 警告 0 错误，`dotnet run -c Release --project tests/Graduation.Tests --no-build` 的 17 项和追加 `-- --roles-http` 均通过。尚无 TEST 结果。
