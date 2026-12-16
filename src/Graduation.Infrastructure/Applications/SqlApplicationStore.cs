@@ -54,6 +54,10 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
         command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
     }
 
+    public Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed,
+        string reason, CancellationToken token) =>
+        ReviewAsync("dbo.RecordExit", actor, topicId, applicationId, version, reason, token, confirmed);
+
     public Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token) =>
         ReviewAsync("dbo.ReviewApprove", actor, topicId, applicationId, version, null, token);
 
@@ -62,12 +66,13 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
         ReviewAsync("dbo.ReviewReject", actor, topicId, applicationId, version, reason, token);
 
     private Task ReviewAsync(string procedure, SessionKey actor, long topicId, long applicationId, byte[] version,
-        string? reason, CancellationToken token) =>
+        string? reason, CancellationToken token, bool? confirmed = null) =>
         ExecuteAsync(procedure, actor, command =>
         {
             command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
             command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
             command.Parameters.Add("@Version", SqlDbType.VarBinary, 8).Value = version;
+            if (confirmed.HasValue) command.Parameters.Add("@Confirmed", SqlDbType.Bit).Value = confirmed.Value;
             if (reason != null) command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = reason;
             return command.ExecuteNonQueryAsync(token);
         }, token);
@@ -87,7 +92,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             while (await reader.ReadAsync(token))
                 roster.Rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7),
-                    Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16)));
+                    Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16), reader.GetBoolean(17)));
             return roster;
         }, token);
 
