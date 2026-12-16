@@ -4,6 +4,23 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
+if (args is ["--race-sql", var racePath, var suite, var output] && suite is "rounds" or "edges")
+{
+    try { await TransactionRaceTests.RunAsync(racePath,suite,output); }
+    catch (Microsoft.Data.SqlClient.SqlException e)
+    {
+        Console.Error.WriteLine($"SQL {e.Number}，行 {e.LineNumber}");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
+if (args is ["--race-check"])
+{
+    TransactionRaceTests.CheckEvidence();
+    return;
+}
+
 if (args is ["--result-sql", var resultPath])
 {
     await ResultHttpTests.RunSqlAsync(resultPath);
