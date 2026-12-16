@@ -348,7 +348,7 @@ internal static class AuthSqlHttpTests
     private static void RequireLoginRedirect(HttpResponseMessage response, string message) =>
         Require(response.StatusCode == HttpStatusCode.Redirect && response.Headers.Location?.AbsolutePath == "/login", message);
 
-    private sealed class PasswordTestLogs : ILoggerProvider, ILogger
+    internal sealed class PasswordTestLogs : ILoggerProvider, ILogger
     {
         public ConcurrentQueue<string> Messages { get; } = new();
 

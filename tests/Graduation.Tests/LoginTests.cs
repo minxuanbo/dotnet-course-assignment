@@ -4,6 +4,12 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
+if (args is ["--users-sql", var userSecrets])
+{
+    await UserHttpTests.RunAsync(userSecrets);
+    return;
+}
+
 if (args is ["--roles-http"] or ["--roles-sql", _])
 {
     await RoleHttpTests.RunAsync(args.ElementAtOrDefault(1));
@@ -35,7 +41,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -57,6 +63,7 @@ await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
 await TopicHttpTests.AnonymousRequiresLoginAsync(client);
+await UserHttpTests.AnonymousRequiresLoginAsync(client);
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {

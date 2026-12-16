@@ -1,0 +1,12 @@
+@using Graduation.Application.Authentication
+@model string
+<section class="login-panel">
+    <h1>临时密码已生成</h1>
+    <p>请通过安全渠道交给账号本人。密码仅显示一次，首次登录须改密。</p>
+    <p><code>@Model</code></p>
+    @if (Context.Features.Get<AccountSession>()!.Permissions.Contains("user.read"))
+    {
+        <a href="/users">返回用户列表</a>
+    }
+    <a href="/workspace">返回工作区</a>
+</section>

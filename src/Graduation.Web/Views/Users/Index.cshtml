@@ -1,0 +1,106 @@
+@using Graduation.Application.Authentication
+@model Graduation.Application.Users.UserPage
+@{
+    var permissions = Context.Features.Get<AccountSession>()!.Permissions;
+    string? PageUrl(int page) => Url.Action("Index", new { q = Model.Search, Model.Enabled, page, Model.PageSize });
+}
+<link rel="stylesheet" href="~/css/users.css">
+<section class="login-panel users" aria-labelledby="users-title">
+    <h1 id="users-title">用户管理</h1>
+    <form method="get" action="/users" class="filters">
+        <div class="field">
+            <label for="q">登录名或姓名</label>
+            <input id="q" name="q" maxlength="80" value="@Model.Search">
+        </div>
+        <div class="field">
+            <label for="enabled">状态</label>
+            <select id="enabled" name="enabled">
+                <option value="">全部状态</option>
+                <option value="true" selected="@(Model.Enabled == true)">启用</option>
+                <option value="false" selected="@(Model.Enabled == false)">停用</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="pageSize">每页条数</label>
+            <select id="pageSize" name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option selected="@(size == Model.PageSize)">@size</option>
+                }
+            </select>
+        </div>
+        <button>查询</button>
+        <a href="/users">重置</a>
+    </form>
+    <div class="summary">
+        <span>共 @Model.Total 条</span>
+        @if (permissions.Contains("user.create"))
+        {
+            <a href="/users/new">新建用户</a>
+        }
+    </div>
+    <div role="status" hidden>正在加载…</div>
+    @if (Model.Total == 0)
+    {
+        @if (Model.Search.Length > 0 || Model.Enabled.HasValue)
+        {
+            <p>没有符合条件的记录。<a href="/users">清空筛选</a></p>
+        }
+        else
+        {
+            <p>暂无用户</p>
+        }
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>登录名</th><th>姓名</th><th>学号</th><th>专业</th><th>工号</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Users)
+                {
+                    <tr>
+                        <td>@row.Login</td><td>@row.DisplayName</td>
+                        <td>@(row.StudentNo ?? "—")</td><td>@(row.Major ?? "—")</td><td>@(row.EmployeeNo ?? "—")</td>
+                        <td>@(row.Enabled ? "启用" : "停用")</td>
+                        <td>
+                            <div class="actions">
+                                @if (row.Enabled && permissions.Contains("user.disable"))
+                                {
+                                    var impact = row.LeadTopics == null ? "" : $" 主指导课题包括 {row.LeadTopics}。";
+                                    <form action="/users/@row.Id/disable" method="post" asp-antiforgery="true"
+                                          data-confirm="确认停用 @row.DisplayName（@row.Login）？现有会话将失效，身份和历史保留。@impact">
+                                        <input type="hidden" name="version" value="@row.Version">
+                                        <button class="danger">停用</button>
+                                    </form>
+                                }
+                                @if (row.Enabled && permissions.Contains("user.reset"))
+                                {
+                                    <form action="/users/@row.Id/reset" method="post" asp-antiforgery="true"
+                                          data-confirm="确认重置 @row.DisplayName（@row.Login）的密码？旧密码和现有会话将失效。">
+                                        <input type="hidden" name="version" value="@row.Version">
+                                        <button>重置密码</button>
+                                    </form>
+                                }
+                                @if (!row.Enabled && permissions.Contains("user.enable"))
+                                {
+                                    <form action="/users/@row.Id/enable" method="post" asp-antiforgery="true">
+                                        <input type="hidden" name="version" value="@row.Version">
+                                        <button>恢复启用</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <nav aria-label="用户分页">
+            <a href="@(Model.Page > 1 ? PageUrl(Model.Page - 1) : null)">上一页</a>
+            <span>第 @Model.Page 页</span>
+            <a href="@((long)Model.Page * Model.PageSize < Model.Total ? PageUrl(Model.Page + 1) : null)">下一页</a>
+        </nav>
+    }
+</section>
+<script src="~/js/users.js" defer></script>
