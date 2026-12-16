@@ -242,7 +242,7 @@ internal static partial class UserHttpTests
         return await client.PostAsync(route, form);
     }
 
-    private static async Task<string> ChangePasswordAsync(HttpClient client, string current)
+    internal static async Task<string> ChangePasswordAsync(HttpClient client, string current)
     {
         var password = Guid.NewGuid().ToString("N");
         using var page = await client.GetAsync("/account/password");
