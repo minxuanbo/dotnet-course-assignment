@@ -117,6 +117,10 @@ internal static class AuditLogHttpTests
         await apps.WithdrawAsync(student, withdrawal.Application, withdrawalRow.Version, default);
         await CheckLog("application.submit", "application", withdrawal.Application, "fixture41-student");
         await CheckLog("application.withdraw", "application", withdrawal.Application, "fixture41-student");
+        var withdrawn = (await apps.MineAsync(student, new Graduation.Application.Applications.ApplicationFilter(PageSize: 10), default))
+            .Rows.Single(row => row.Id == withdrawal.Application);
+        Require(withdrawn.State == "Withdrawn" && withdrawn.HandledAt is not null,
+            "原有撤回时间字段未保留。");
         var rollbackTopic = await topicStore.PublishAsync(teacher, batchId,
             new(marker + "-rollback", "fixture", "fixture", 3, [majorId]), default);
         var beforeRollback = await logStore.ListAsync(await Actor("fixture41-reader"),
@@ -147,6 +151,9 @@ internal static class AuditLogHttpTests
         var approved = (await apps.RosterAsync(teacher, approval.Topic, new(PageSize: 10), default)).Rows.Single();
         await apps.RecordExitAsync(teacher, approval.Topic, approval.Application, approved.Version, true, "fixture41", default);
         await CheckLog("application.exit", "application", approval.Application, "fixture41-teacher");
+        var exited = (await apps.RosterAsync(teacher, approval.Topic, new(PageSize: 10), default)).Rows.Single();
+        Require(exited.State == "Exited" && exited.ExitedAt is not null && exited.ExitReason == "fixture41",
+            "原有退出时间或原因字段未保留。");
 
         await using (var connection = new SqlConnection(secrets.ConnectionString))
         {
@@ -156,12 +163,19 @@ internal static class AuditLogHttpTests
             badSession.Parameters.AddWithValue("@Version", -1);
             try { await badSession.ExecuteNonQueryAsync(); throw new InvalidOperationException("坏会话未被 SQL 拒绝。"); }
             catch (SqlException error) when (error.Number == 51070) { }
-            await using var metadata = new SqlCommand("SELECT COL_LENGTH('dbo.AuditLog','Password'),COL_LENGTH('dbo.AuditLog','Token'),COL_LENGTH('dbo.AuditLog','Statement'),COL_LENGTH('dbo.Application','ExitedAt'),COL_LENGTH('dbo.Topic','WithdrawnAt')", connection);
-            await using var metadataRow = await metadata.ExecuteReaderAsync();
-            Require(await metadataRow.ReadAsync() && metadataRow.IsDBNull(0) && metadataRow.IsDBNull(1) && metadataRow.IsDBNull(2)
-                && !metadataRow.IsDBNull(3) && !metadataRow.IsDBNull(4), "日志敏感字段或原有退出/撤题字段检查失败。");
+            var readerActor = await Actor("fixture41-reader");
+            await using var metadata = new SqlCommand("dbo.AuditLogList", connection) { CommandType = System.Data.CommandType.StoredProcedure };
+            metadata.Parameters.AddWithValue("@UserId", readerActor.UserId);
+            metadata.Parameters.AddWithValue("@SessionVersion", readerActor.Version);
+            metadata.Parameters.AddWithValue("@Page", 1);
+            metadata.Parameters.AddWithValue("@PageSize", 10);
+            await using var metadataReader = await metadata.ExecuteReaderAsync();
+            Require(await metadataReader.ReadAsync() && await metadataReader.NextResultAsync(), "操作日志查询结果缺失。");
+            var columns = Enumerable.Range(0, metadataReader.FieldCount).Select(metadataReader.GetName).ToArray();
+            Require(columns.SequenceEqual(["OccurredAt", "Login", "DisplayName", "ActionCode", "ObjectType", "ObjectId"]),
+                "操作日志返回字段包含意外敏感列。");
         }
-        Console.WriteLine("PASS #41 TEST SQL 实际角色、课题、报名、审核、退出写入及日志对应；回滚、拒绝、元数据和旧字段检查通过。");
+        Console.WriteLine("PASS #41 TEST SQL 实际角色、课题、报名、审核、退出写入及日志对应；回滚、拒绝、返回字段和旧字段检查通过。");
     }
 
     public static async Task RunOfflineAsync()

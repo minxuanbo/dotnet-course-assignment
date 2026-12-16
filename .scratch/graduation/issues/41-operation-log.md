@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** in-progress · offline implementation complete, TEST verification pending
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　A7 · T2 · T3  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 成功变更与业务记录可对应，事务回滚不能形成虚假成功记录。列表支持分页与空态。
-- [ ] 仅有查询权限者可读。日志不含密码、令牌或陈述全文。原有课题撤回与退出留痕独立可用。
+- [x] 成功变更与业务记录可对应，事务回滚不能形成虚假成功记录。列表支持分页与空态。
+- [x] 仅有查询权限者可读。日志不含密码、令牌或陈述全文。原有课题撤回与退出留痕独立可用。
 
 ## 交接
 
@@ -68,3 +68,10 @@
 - 修复 `AuditLogHttpTests` 中 `roles.SaveAsync` 的重载歧义（原调用会命中权限保存重载并产生 CS8625），改为命名参数调用角色保存重载。
 - Windows / .NET SDK `10.0.401`：`dotnet build Graduation.sln -c Release` 成功，6 个项目、0 错误、0 警告；无参数离线套件通过；单独 `--audit-log-http`、`--remove-joint-check`、`--correction-http`、`--favorites-http`、`--exit-history-http`、`--menu-http`、`--catalog-http`、`--roles-http` 均通过；`./tests/Test-DeploymentPlan.ps1` 通过；`--deployment-plan database Graduation_Test` 离线生成 35 个脚本；`git diff --check` 通过。
 - 部署计划中 `050-applications.sql` 仍排在 `096-t36-application-pdf.sql` 之前；若目标库尚未具备 #36 的 `Application.PdfKey`，主代理需确认先补列或按既有 #36 迁移顺序处理。本次未连接或修改任何数据库；TEST 部署与 `--audit-log-sql` 真实验收仍待主代理执行，两项验收框保持未勾选。
+
+### 2026-12-16 · 真实 TEST 验收完成
+
+- 在 `Graduation_Test` 按部署计划部署 `001-auth-schema.sql`、`101-audit-log.sql`、`010/015/025/050/055/060/065/070/075/096/098`，并在 `098` 之后以 self-managed 模式补部署 `099-admission-correction.sql`，恢复 `ApplicationRoster` 的更正与 PDF 返回列。
+- 夹具首次执行暴露 `@People.Login` 与 `Role.Name` 的数据库排序规则冲突，已为临时表及角色连接补齐显式排序规则；验收入口改用受限应用可调用的 `AuditLogList` 返回列验证脱敏字段，并用真实撤回/退出结果核对原有 `WithdrawnAt`、`ExitedAt`、`ExitReason` 字段。数据库只读查询确认 `AuditLog` 实际列为 `Id/OperatorId/OccurredAt/ActionCode/ObjectType/ObjectId`，不含 `Password/Token/Statement`，`Application.ExitedAt` 与 `Topic.WithdrawnAt` 均存在。
+- 重新装夹具后执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --audit-log-sql <本机秘密文件>` 通过：`PASS #41 TEST SQL 实际角色、课题、报名、审核、退出写入及日志对应；回滚、拒绝、返回字段和旧字段检查通过。` 覆盖真实角色/权限、课题发布/编辑/撤回、报名提交/撤回、审核通过/不通过、办理退出，以及 `SubmitApplication` 外层回滚不产生成功日志。
+- 验收后执行 `AuditLogFixtureCleanup.sql`，`inspect` 核对 `other_sessions=0 other_transactions=0 other_open_tran=0`，计数恢复为 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。本次证据来自真实 `Graduation_Test`，未写入凭据。

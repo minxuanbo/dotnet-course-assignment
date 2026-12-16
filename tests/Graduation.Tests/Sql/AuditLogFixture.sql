@@ -16,7 +16,7 @@ BEGIN TRY
     DECLARE @Lock int;
     EXEC @Lock=sys.sp_getapplock @Resource='Graduation.Write.v1',@LockMode='Exclusive',@LockOwner='Transaction',@DbPrincipal='public',@LockTimeout=3000;
     IF @Lock<0 THROW 51001,'Graduation write lock unavailable.',1;
-    DECLARE @People table(N int PRIMARY KEY,Login nvarchar(64),Id bigint);
+    DECLARE @People table(N int PRIMARY KEY,Login nvarchar(64) COLLATE Latin1_General_100_CI_AS,Id bigint);
     INSERT @People(N,Login) SELECT CONVERT(int,[key]),CONCAT(N'fixture41-',CHOOSE(CONVERT(int,[key])+1,N'reader',N'business',N'admin',N'teacher',N'student')) FROM OPENJSON(@FixtureHashes);
     INSERT dbo.Account(Login,DisplayName,PasswordHash,MustChangePassword)
       SELECT p.Login,CHOOSE(p.N+1,N'审计只读验收',N'审计业务权限验收',N'审计管理员验收',N'审计教师验收',N'审计学生验收'),j.value,0
@@ -34,7 +34,8 @@ BEGIN TRY
        (r.Name=N'fixture41-teacher' AND p.Code IN ('topic.publish','topic.participating','topic.edit','topic.withdraw','roster.read','review.reject','review.approve','exit.record')) OR
        (r.Name=N'fixture41-student' AND p.Code IN ('topic.catalog','application.mine','application.submit','application.withdraw'));
     INSERT dbo.UserRole(UserId,RoleId)
-      SELECT x.Id,r.Id FROM @People x JOIN dbo.Role r ON r.Name=x.Login WHERE x.N<>2;
+      SELECT x.Id,r.Id FROM @People x JOIN dbo.Role r
+        ON r.Name COLLATE Latin1_General_100_CI_AS=x.Login WHERE x.N<>2;
     INSERT dbo.UserRole(UserId,RoleId)
       SELECT p.Id,r.Id FROM @People p CROSS JOIN dbo.Role r WHERE p.N=2 AND r.Name=N'管理员';
     INSERT dbo.Batch(SchoolYear,RegStart,RegEnd,ReviewStart,ReviewEnd,RegistrationEnabled,WishLimit)
