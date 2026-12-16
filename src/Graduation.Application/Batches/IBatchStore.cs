@@ -18,9 +18,10 @@ public interface IBatchStore
         CancellationToken cancellationToken);
     Task<int> SaveAsync(SessionKey actor, long? id, byte[]? version, BatchSettings settings, CancellationToken cancellationToken);
     Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open, CancellationToken cancellationToken);
+    Task DeleteAsync(SessionKey actor, long id, byte[] version, CancellationToken cancellationToken);
 }
 
-public enum BatchFailure { Forbidden, Missing, Stale, Invalid, DuplicateYear, ReviewOrder, Unavailable }
+public enum BatchFailure { Forbidden, Missing, Stale, Invalid, DuplicateYear, ReviewOrder, NotClosed, InUse, Unavailable }
 
 public sealed class BatchException(BatchFailure failure) : Exception
 {
