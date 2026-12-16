@@ -28,6 +28,12 @@
 
 - 2026-12-16：新增 [105-remove-joint.sql](../../../database/105-remove-joint.sql)、主指导邀请进度的移除表单及专用 `dbo.RemoveJoint`。过程在 `Graduation.Write.v1` 锁内复核会话、`invite.send`、主指导身份和 `TopicScope`；按邀请 ID 与 RV 只结束本题 `Accepted` 关系，保留 `HandledAt` 和结束人/原因/时间，并拒绝将主指导本人作为对象。重放同一主指导已完成的移除成功返回且不再写行；其他状态或陈旧 RV 返回 51801。所有既有参与范围与指导组查询继续以 `Accepted` 判定，权限和展示立即随状态变化。Windows、SDK 10.0.401；Release 构建与离线测试通过，SQL 仅做离线部署计划和静态契约检查，未连接数据库。实际数据库部署与端到端行为仍待 TEST 验收，故本票验收框保持未勾选。
 
+### 2026-12-16 · #47 TEST 端到端入口
+
+- 新增 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --remove-joint-sql <本机应用秘密配置路径>`。入口先强制检查数据库名为 `Graduation_Test`，以 HTTPS 启动应用并用 `T01` 口令登录 `fixture47-0..5`；覆盖主指导移除、联指/无关教师/无权限教师/学生/本人关系拒绝、陈旧 RV/非 Accepted 拒绝、失效会话 SQL 拒绝、历史字段与幂等重放，以及学生结果、指导名单、目录和另一课题关系。
+- TEST 准备顺序：部署至 `105-remove-joint.sql`；在 `tests/Graduation.Tests/Sql/RemoveJointFixture.sql` 将六个占位值替换为六个不同的 ASP.NET Identity 哈希（对应同一个本机 `T01` 密码），并只在 `Graduation_Test` 执行该夹具；把该库的连接串和 `T01` 密码放入本机秘密配置后执行上述入口。入口不打印秘密。验收失败会保留夹具，便于定位；确认后在同一库执行 `RemoveJointFixtureCleanup.sql` 清理。清理仅匹配 `fixture47-*`、保留学年及专用课题/专业/角色标记，若年份混入其他课题或标记专业/账号已被外部关系引用则停止。
+- 本地验证：Release 构建、默认无参数离线测试、`--remove-joint-check` 和 `git diff --check` 通过。未读取本机秘密、未连接或改动数据库，因此 TEST 实际部署和端到端执行待负责人运行；验收框保持未勾选。
+
 ### 2026-12-16 · 合并 #49 后的 #47 离线复核
 
 - 将 `codex/graduation-integration`（`0cb7a7a0540c32f23adc7d1025a7698119b16f73`）合并到 `codex/graduation-47`，Git 自动合并，无冲突；保留 #47 移除联指流程与 #49 统计功能。
