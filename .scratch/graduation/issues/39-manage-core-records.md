@@ -24,4 +24,28 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 冲突收敛与离线验证（待 TEST 验收）
+
+从集成 `181b89b` 接续，解决 `IBatchStore`、`SqlBatchStore`、`Batches/Index.cshtml`、`LoginTests` 及 `BatchHttpTests` 的合并冲突，同时保留 #37 的先后时间窗逻辑、#35/#40 的集成新增功能和 #39 的批次删除逻辑。实现提交 `48b7e5f66b3f02b8cb2abce5f1111f438e22355b`；合并检查时 `codex/graduation-integration` 仍为 `181b89b`，执行 `git merge` 返回 `Already up to date.`。两项验收均待在 `Graduation_Test` 实测，未勾选。
+
+**实现范围**
+
+- 批次列表仅对已关闭报名的批次显示带确认的删除入口；`POST /batches/{id}/delete` 校验防伪令牌、确认值和 8 字节版本，服务端将无权限、缺失、旧版本、未关闭、已有课题或报名分别映射为 403、404、409、409、409、409。批次新增、查询、修改、打开和关闭沿用现有入口。
+- [097-t39-manage-core-records.sql](../../../database/097-t39-manage-core-records.sql) 以 `CREATE OR ALTER PROCEDURE` 定义 `dbo.BatchDelete`，沿用 `Graduation.Write.v1` 事务级写锁，锁内复核启用账号、当前会话和 `batch.manage`，再校验版本、报名开关及 `Topic`/`Application` 关联。只有无关联的关闭批次会从 `dbo.Batch` 删除，过程末尾批次绑定 `@AppLogin` 并授予受限应用用户 `EXECUTE`。
+- 课题和报名保持业务撤回，不提供硬删除路由；`CoreRecordsHttpTests` 覆盖批次新增查改开闭删，课题发布查改撤回，报名提交查改陈述撤回，以及关闭批次有关联、越权、旧版本、重复删除和并发发布课题等路径。
+
+**已验证（Windows、.NET SDK 10.0.401）**
+
+- `dotnet build Graduation.sln -c Release --no-restore`：0 个警告、0 个错误。
+- `dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`：无参数 26 项通过；追加 `--roles-http` 1 项、`--menu-http` 3 项、`--catalog-http` 2 项、`--race-check` 1 项均通过。其中无参数套件执行 #39 无库 HTTP 用例，覆盖删除入口确认、版本、权限、冲突映射及成功后回读。
+- `tools/Test-DeploymentPlan.ps1` 通过；`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll --deployment-plan database Graduation_Test` 输出末段 `097-t39-manage-core-records.sql @AppLogin=3`，确认只有末尾授权批次绑定登录参数。
+- `node --check` 检查 `batches.js`、`site.js` 通过。脚本 SHA-256 为 `EF0B3E579C4816111B4AF3BA2C1ECC4A10554DBE977A9B0FF2CA57C4C174E6C1`。
+
+**待 TEST 验收与凭据路径**
+
+本工作树未连接数据库。请由有权限的 db agent 在独占的 `Graduation_Test` 上先核对凭据文件指向该库及脚本哈希，再部署并复跑。
+
+- 受本机 ACL 保护的 `$deploymentSecretPath`（`deployment.json`）和 `$appPath`（`app.json`）由 [New-AuthSecretDirectory.ps1](../../../tools/New-AuthSecretDirectory.ps1) 生成；均为本机临时目录下的绝对路径，秘密不进入仓库或工单。`$appPath` 须包含已启用且已完成首次改密的 `admin`、`T01`、`S01` 测试口令。
+- 部署命令：`./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentSecretPath -AppSecretPath $appPath`。部署后确认重复执行该脚本成功、末段已授予 `dbo.BatchDelete` 的 `EXECUTE`、无效会话返回 SQL 51200、无权限账号返回 SQL 51200。
+- 验收命令：`dotnet run --project tests/Graduation.Tests -c Release --no-build -- --manage-sql $appPath`。需确认开放批次拒绝删除、旧版本和不存在的批次被拒、关闭但存在课题或历史报名时拒绝且记录保留、关闭空批次删除成功且重放返回 404，以及多轮“删除批次 / 新增课题”并发测试恰有一方成功。
+- 待上述真实数据库结果与脚本重复部署结果回传后，再勾选本票两项验收并更新状态。
