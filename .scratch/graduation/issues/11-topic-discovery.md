@@ -31,3 +31,14 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 040 就绪，交主会话部署
+
+- 仅 Graduation_Test，#03、020、030 及 #17 的 035 已提交，启用 SNAPSHOT。部署者在同一连接、同一事务依 GO 顺序执行 [040-topic-discovery.sql](../../../database/040-topic-discovery.sql) 五批，仅末批绑定 `@AppLogin nvarchar(128)` 为现有受限数据库用户。只授 dbo.TopicDiscovery 的 EXECUTE。不创建 Invitation。
+- 为 #12 建 dbo.Application 及 §6 约束、三项索引。dbo.TopicScope(@TeacherId) 返回参与课题 Id，dbo.TopicCounts 仅聚合待审和已通过。请主会话核对筛选唯一索引及冲突回滚。独立夹具另行提交，勿运行其他票的种子。
+
+- 独立夹具已就绪。040 提交后单独执行 [TopicDiscoveryFixture.sql](../../../tests/Graduation.Tests/Sql/TopicDiscoveryFixture.sql)，单批自管事务，参数 `@FixtureHashes nvarchar(max)` 是 JSON 字符串数组，使用本机 Test 的 T01 测试口令独立生成 **9** 个带随机盐的 Identity 哈希，按脚本 @People 下标 0–8 排列。仅需初始化一次，保留 2211、2212 学年共 15 题、6 份报名、6 份邀请，不修改任何种子。后续受限入口 `--discovery-sql`。
+
+### 2026-12-16 · 夹具排序规则已修正，可重跑
+
+主会话确认 040 五批已提交，筛选唯一索引与 EXECUTE 已验证。首次夹具 SQL 468 state 9，登录名拼接比较时 @People.Suffix 继承库默认排序规则，与 001 的 Account.Login 不同。Suffix 已显式采用 Latin1_General_100_CI_AS，@Titles.Title 显式采用 DATABASE_DEFAULT，匹配 030 的 Topic.Title。请仅重跑单批夹具，参数不变。

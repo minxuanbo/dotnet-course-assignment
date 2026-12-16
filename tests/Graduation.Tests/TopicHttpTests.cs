@@ -27,26 +27,8 @@ internal static class TopicHttpTests
 
     public static async Task RunSqlAsync(string secretPath)
     {
-        var secrets = AuthSecrets.Read(secretPath);
-        Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
-            "课题 HTTP 验收只使用 Graduation_Test。");
-
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
-            EnvironmentName = "Production"
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Graduation"] = secrets.ConnectionString
-        });
-        builder.Logging.ClearProviders();
-        await using var app = WebProgram.Build(builder);
-        app.Urls.Add("https://127.0.0.1:0");
-        await app.StartAsync();
-
-        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
-        var password = secrets.Passwords["T01"];
+        var (server, address, password) = await StartTopicServerAsync(secretPath);
+        await using var app = server;
         using var lead = Create(address);
         using var other = Create(address);
         await SignInFixtureAsync(lead, "lead", password);
@@ -120,6 +102,31 @@ internal static class TopicHttpTests
             "其他有发布权限的教师不可读该课题的发布确认。");
 
         Console.WriteLine($"PASS 发布 HTTP 校验、回显、权限、防伪、主指导、专业关联及并发。验收批次标记 {marker}");
+    }
+
+    internal static async Task<(WebApplication App, Uri Address, string Password)> StartTopicServerAsync(string secretPath)
+    {
+        var secrets = AuthSecrets.Read(secretPath);
+        Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
+            "课题 HTTP 验收只使用 Graduation_Test。");
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
+            EnvironmentName = "Production"
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Graduation"] = secrets.ConnectionString
+        });
+        builder.Logging.ClearProviders();
+        var app = WebProgram.Build(builder);
+        app.Urls.Add("https://127.0.0.1:0");
+        await app.StartAsync();
+
+        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+        var password = secrets.Passwords["T01"];
+        return (app, address, password);
     }
 
     private static async Task SignInFixtureAsync(HttpClient client, string suffix, string password)

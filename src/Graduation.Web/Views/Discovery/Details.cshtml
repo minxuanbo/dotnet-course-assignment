@@ -1,0 +1,30 @@
+@model Graduation.Application.Topics.TopicDetails
+@{
+    var topic = Model.Topic;
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<section class="topic-panel" aria-labelledby="detail-title">
+    <h1 id="detail-title">课题详情 / @topic.Title</h1>
+    <p><strong>@topic.Status</strong> · 已报名 @topic.Registered 人 · 已通过 @topic.Approved / @topic.Quota · 剩余 @topic.Remaining 人</p>
+    <dl>
+        <dt>学年</dt><dd>@topic.Year–@(topic.Year + 1) 学年</dd>
+        <dt>主指导</dt><dd>@topic.Lead</dd>
+        <dt>联合指导</dt><dd>@(Model.Joint ?? "—")</dd>
+        <dt>面向专业</dt><dd>@topic.Majors</dd>
+        <dt>简介</dt><dd>@Model.Summary</dd>
+        <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
+        <dt>报名（北京时间）</dt><dd>@Beijing(Model.RegStart) 至 @Beijing(Model.RegEnd)</dd>
+        <dt>审核（北京时间）</dt><dd>@Beijing(Model.ReviewStart) 至 @Beijing(Model.ReviewEnd)</dd>
+    </dl>
+    @if (Model.Mismatch)
+    {
+        <p>专业不匹配，仅作提醒，允许跨专业报名。</p>
+    }
+    @if (Model.Restriction is not null)
+    {
+        <p>@Model.Restriction。</p>
+    }
+    <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+</section>
