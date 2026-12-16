@@ -13,9 +13,7 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
     [RequiresPermission("application.mine")]
     public async Task<IActionResult> Index([FromQuery] ApplicationFilter filter, CancellationToken token)
     {
-        if (!ModelState.IsValid || filter.Year is < 1 or > 9998 || filter.Q?.Length > 120
-            || filter.State is not null && !ApplicationList.States.ContainsKey(filter.State)
-            || filter.Page < 1 || filter.PageSize is not (10 or 20 or 50))
+        if (!ModelState.IsValid || !filter.IsValid)
             return BadRequest("请检查报名筛选条件和分页。");
         try
         {

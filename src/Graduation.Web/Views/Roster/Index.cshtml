@@ -1,0 +1,106 @@
+@using Graduation.Application.Applications
+@model Roster
+@{
+    var f = Model.Filter;
+    var canReject = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("review.reject");
+    var path = $"/topics/{Model.TopicId}/applications";
+    string? PageUrl(int page) => Url.Action("Index", new { Model.TopicId, f.State, f.Q, page, f.PageSize });
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/applications.css">
+<section class="topic-panel catalog">
+    <h1>报名名单 / @Model.Title</h1>
+    <p>已通过 @Model.Approved / @Model.Quota · 剩余 @(Model.Quota - Model.Approved) 人 ·
+        @(Model.TopicState != "Published" ? "课题已撤回" : Model.ReviewState switch { 1 => "审核未开始", 2 => "审核中", _ => "审核已结束" })
+    </p>
+    @if (TempData["ReviewMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
+    <form method="get" action="@path" class="catalog-filters">
+        <label class="field">学号、姓名或专业
+            <input name="q" type="search" value="@f.Q" maxlength="120">
+        </label>
+        <label class="field">状态
+            <select name="state">
+                <option value="">全部状态</option>
+                @foreach (var (state, label) in ApplicationList.States)
+                {
+                    <option value="@state" selected="@(state == f.State)">@label</option>
+                }
+            </select>
+        </label>
+        <label class="field">每页条数
+            <select name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="@path">重置</a>
+        </div>
+    </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(f.Q == null && f.State == null && f.Page == 1 ? "暂无报名" : "没有符合条件的记录")
+            <a href="@path">清空筛选</a></p>
+    }
+    @foreach (var row in Model.Rows)
+    {
+        <article class="application">
+            <h2>@row.Name <span class="@row.State">@ApplicationList.States[row.State]</span></h2>
+            <p>@row.StudentNo · @row.Major · 提交于 @Beijing(row.SubmittedAt)（北京时间）</p>
+            <dl>
+                <dt>个人陈述</dt><dd>@row.Statement</dd>
+                @if (row.ReviewedAt is DateTime review)
+                {
+                    <dt>审核记录</dt><dd>@row.Reviewer · @Beijing(review)（北京时间）</dd>
+                    @if (row.State == "Rejected")
+                    {
+                        <dt>不通过理由</dt><dd>@(string.IsNullOrWhiteSpace(row.RejectReason) ? "未填写理由" : row.RejectReason)</dd>
+                    }
+                }
+                @if (row.WithdrawnAt is DateTime withdrawn)
+                {
+                    <dt>本人撤回</dt><dd>@Beijing(withdrawn)（北京时间）</dd>
+                }
+                @if (row.ClosedAt is DateTime closed)
+                {
+                    <dt>失效记录</dt><dd>@row.CloseReason · @Beijing(closed)（北京时间）</dd>
+                }
+                @if (row.ExitedAt is DateTime exit)
+                {
+                    <dt>退出记录</dt><dd>@row.ExitTeacher · @Beijing(exit)（北京时间） · @row.ExitReason</dd>
+                }
+            </dl>
+            @if (row.State == "Pending" && Model.CanReview)
+            {
+                @if (canReject)
+                {
+                    <form method="post" data-review asp-action="Reject" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
+                          asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize">
+                        <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
+                        <label class="field" for="reason-@row.Id">不通过理由（选填，最多 500 字）
+                            <textarea id="reason-@row.Id" name="Reason" rows="2" maxlength="500"></textarea>
+                        </label>
+                        <div class="topic-actions"><button type="submit">审核不通过</button></div>
+                    </form>
+                }
+            }
+        </article>
+    }
+    <nav class="topic-actions" aria-label="报名名单分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1) { <a href="@PageUrl(f.Page - 1)">上一页</a> }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total) { <a href="@PageUrl(f.Page + 1)">下一页</a> }
+        <a href="/topics/@Model.TopicId">返回课题详情</a>
+    </nav>
+</section>
+<script src="~/js/catalog.js" defer></script>

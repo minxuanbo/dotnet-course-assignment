@@ -32,3 +32,17 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 060 名单查询部分就绪
+
+主会话在 Graduation_Test 的 050 后部署 [060-roster-reject.sql](../../../database/060-roster-reject.sql)。第一批 dbo.ApplicationRoster 无部署参数。请等完整脚本与独立夹具就绪后统一部署，末批绑定 @AppLogin nvarchar(128)，不重跑种子。
+
+### 2026-12-16 · 060 完整脚本就绪，请主会话部署
+
+仅 Graduation_Test，050 后即可部署，不依赖 055。将 [060-roster-reject.sql](../../../database/060-roster-reject.sql) 按 GO 分成 4 批，在同一事务顺序执行。前 3 批 dbo.ApplicationRoster、dbo.ReviewTarget、dbo.ReviewReject 不带部署参数。第 4 批绑定 @AppLogin nvarchar(128) 为现有 #03 应用数据库用户，仅授予两个过程 EXECUTE，不对内部函数和表授权。独立测试夹具随后提供，与 060 分开执行。
+
+#15 可在统一写锁内调用 dbo.ReviewTarget(@UserId,@SessionVersion,@TopicId,@ApplicationId,'review.approve')。无行即 403，有行返回 StudentId、State、RV、TopicState、Quota、ReviewStart、ReviewEnd。仍须按设计复核状态、版本、时间和录取条件。
+
+### 2026-12-16 · #14 夹具已就绪，请主会话一并部署
+
+060 SHA256 前缀 4824FB1DF44F。其后在 Graduation_Test 单独执行 [RosterFixture.sql](../../../tests/Graduation.Tests/Sql/RosterFixture.sql) 一次，单批自带事务。唯一参数 @FixtureHashes nvarchar(max)，沿用 #12 的 JSON 数组做法，用同一受限测试配置的 T01 测试口令生成 **15** 个独立随机盐 Identity 哈希。仅新增 fixture14-0 至 14、2214 和 2314 学年及其配套独立记录，不重跑原种子。
