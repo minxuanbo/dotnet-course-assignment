@@ -24,6 +24,15 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token) =>
+        ExecuteAsync<MyResult?>("dbo.MyResult", actor, async command =>
+        {
+            using var reader = await command.ExecuteReaderAsync(token);
+            if (!await reader.ReadAsync(token)) return null;
+            string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+            return new(reader.GetString(0), Text(1), Text(2), Text(3));
+        }, token);
+
     public Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token) =>
         ExecuteAsync<ApplicationList>("dbo.MyApplications", actor, async command =>
         {
