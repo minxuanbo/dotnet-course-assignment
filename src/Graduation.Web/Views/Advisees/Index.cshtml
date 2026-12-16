@@ -1,0 +1,95 @@
+@using Graduation.Application.Applications
+@model AdviseeList
+@{
+    var f = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", "Advisees", f with { Page = page });
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<section class="topic-panel catalog">
+    <h1>我指导的学生</h1>
+    <form action="/me/advisees" method="get" class="catalog-filters" data-disable-on-submit>
+        <label class="field" for="year">学年
+            <select id="year" name="year">
+                <option value="">全部学年</option>
+                @foreach (var year in Model.Topics.Select(t => t.Year).Distinct())
+                {
+                    <option value="@year" selected="@(year == f.Year)">@year–@(year + 1) 学年</option>
+                }
+            </select>
+        </label>
+        <label class="field" for="topicId">课题
+            <select id="topicId" name="topicId">
+                <option value="">全部课题</option>
+                @foreach (var topic in Model.Topics)
+                {
+                    <option value="@topic.Id" selected="@(topic.Id == f.TopicId)">@topic.Year–@(topic.Year + 1) · @topic.Title</option>
+                }
+            </select>
+        </label>
+        <label class="field" for="isLead">本人身份
+            <select id="isLead" name="isLead">
+                <option value="">全部身份</option>
+                <option value="true" selected="@(f.IsLead == true)">主指导</option>
+                <option value="false" selected="@(f.IsLead == false)">联合指导</option>
+            </select>
+        </label>
+        <label class="field" for="q">学号或姓名
+            <input id="q" type="search" name="q" maxlength="120" value="@f.Q">
+        </label>
+        <label class="field" for="pageSize">每页条数
+            <select id="pageSize" name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="/me/advisees">重置</a>
+        </div>
+    </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(f.Year == null && f.TopicId == null && f.IsLead == null && f.Q == null && f.Page == 1
+              ? "暂无指导的学生" : "没有符合条件的记录")
+            <a href="/me/advisees">清空筛选</a></p>
+    }
+    else
+    {
+        <div class="catalog-table">
+            <table aria-label="当前已通过的学生">
+                <thead>
+                    <tr>
+                        <th>课题</th><th>本人身份</th><th>姓名</th><th>学号</th>
+                        <th>专业</th><th>学年</th><th>通过时间（北京时间）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td>@row.Title</td>
+                            <td>@(row.IsLead ? "主指导" : "联合指导")</td>
+                            <td>@row.Name</td>
+                            <td>@row.StudentNo</td>
+                            <td>@row.Major</td>
+                            <td>@row.Year–@(row.Year + 1)</td>
+                            <td>@row.ApprovedAt.AddHours(8).ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <nav class="topic-actions" aria-label="指导名单分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1) { <a href="@PageUrl(f.Page - 1)">上一页</a> }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total) { <a href="@PageUrl(f.Page + 1)">下一页</a> }
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>
+<script src="~/js/catalog.js" defer></script>

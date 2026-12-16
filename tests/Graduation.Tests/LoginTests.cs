@@ -22,6 +22,12 @@ if (args is ["--approve-sql", var approvalPath, .. var options] && options is []
     return;
 }
 
+if (args is ["--advisees-sql", var adviseesPath])
+{
+    await AdviseesHttpTests.RunSqlAsync(adviseesPath);
+    return;
+}
+
 if (args is ["--roster-sql", var rosterPath])
 {
     await RosterHttpTests.RunSqlAsync(rosterPath);
@@ -113,7 +119,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -144,6 +150,10 @@ await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
+using var advisees = await client.GetAsync("/me/advisees");
+Require(advisees.StatusCode == HttpStatusCode.Redirect && advisees.Headers.Location?.AbsolutePath == "/login",
+    $"匿名访问我指导的学生应跳转登录，实际 {(int)advisees.StatusCode}。");
+Console.WriteLine("PASS 匿名访问我指导的学生跳转登录");
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {

@@ -41,6 +41,20 @@ public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title
     public bool CanReview => TopicState == "Published" && ReviewState == 2;
 }
 
+public sealed record AdviseeFilter(short? Year = null, long? TopicId = null, bool? IsLead = null,
+    string? Q = null, int Page = 1, int PageSize = 20)
+{
+    public bool IsValid => Year is not (< 1 or > 9998) && Q?.Length is not > 120
+        && Page > 0 && PageSize is 10 or 20 or 50;
+}
+
+public sealed record AdviseeTopic(long Id, string Title, short Year);
+
+public sealed record AdviseeRow(short Year, string Title, bool IsLead, string StudentNo, string Name,
+    string Major, DateTime ApprovedAt);
+
+public sealed record AdviseeList(AdviseeFilter Filter, List<AdviseeTopic> Topics, int Total, List<AdviseeRow> Rows);
+
 public interface IApplicationStore
 {
     Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed, string reason,
@@ -51,6 +65,7 @@ public interface IApplicationStore
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token);
+    Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token);
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
 }
 
