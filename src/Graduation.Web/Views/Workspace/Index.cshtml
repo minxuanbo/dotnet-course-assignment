@@ -10,6 +10,10 @@
     {
         <p><a href="/me/applications">我的报名</a></p>
     }
+    @if (permissions.Contains("result.advisees"))
+    {
+        <p><a href="/me/advisees">我指导的学生</a></p>
+    }
     @if (permissions.Contains("role.manage") || permissions.Contains("role.grant"))
     {
         <p><a href="/roles">角色管理</a></p>

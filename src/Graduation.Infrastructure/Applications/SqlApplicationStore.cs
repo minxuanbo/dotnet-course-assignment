@@ -49,10 +49,37 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
     private static void AddFilter(SqlCommand command, ApplicationFilter filter)
     {
         command.Parameters.Add("@State", SqlDbType.VarChar, 16).Value = (object?)filter.State ?? DBNull.Value;
-        command.Parameters.Add("@Q", SqlDbType.NVarChar, 120).Value = (object?)filter.Q?.Trim() ?? DBNull.Value;
-        command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
-        command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+        AddSearch(command, filter.Q, filter.Page, filter.PageSize);
     }
+
+    private static void AddSearch(SqlCommand command, string? query, int page, int size)
+    {
+        command.Parameters.Add("@Q", SqlDbType.NVarChar, 120).Value = (object?)query?.Trim() ?? DBNull.Value;
+        command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(page - 1) * size;
+        command.Parameters.Add("@PageSize", SqlDbType.Int).Value = size;
+    }
+
+    public Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token) =>
+        ExecuteAsync<AdviseeList>("dbo.MyAdvisees", actor, async command =>
+        {
+            command.Parameters.Add("@Year", SqlDbType.SmallInt).Value = (object?)filter.Year ?? DBNull.Value;
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = (object?)filter.TopicId ?? DBNull.Value;
+            command.Parameters.Add("@IsLead", SqlDbType.Bit).Value = (object?)filter.IsLead ?? DBNull.Value;
+            AddSearch(command, filter.Q, filter.Page, filter.PageSize);
+            using var reader = await command.ExecuteReaderAsync(token);
+            var topics = new List<AdviseeTopic>();
+            while (await reader.ReadAsync(token))
+                topics.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetInt16(2)));
+            await reader.NextResultAsync(token);
+            await reader.ReadAsync(token);
+            var total = reader.GetInt32(0);
+            await reader.NextResultAsync(token);
+            var rows = new List<AdviseeRow>();
+            while (await reader.ReadAsync(token))
+                rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetBoolean(2), reader.GetString(3),
+                    reader.GetString(4), reader.GetString(5), reader.GetDateTime(6)));
+            return new(filter, topics, total, rows);
+        }, token);
 
     public Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed,
         string reason, CancellationToken token) =>
