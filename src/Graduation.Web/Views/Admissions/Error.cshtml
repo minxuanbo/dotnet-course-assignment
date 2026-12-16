@@ -1,0 +1,13 @@
+@using Graduation.Application.Applications
+@model ApplicationFailure
+<link rel="stylesheet" href="~/css/topics.css">
+<section class="topic-panel">
+    <h1>请核对录取更正</h1>
+    <p role="alert">@(Model switch
+    {
+        ApplicationFailure.Invalid => "请填写 1 至 500 字的更正理由，并确认已核对当前有效录取。",
+        ApplicationFailure.Unavailable => "服务暂不可用，请先刷新页面核实结果。",
+        _ => "该录取状态已变化、已更正或不再有效，请刷新页面。"
+    })</p>
+    <a href="/admissions">刷新当前有效录取</a>
+</section>

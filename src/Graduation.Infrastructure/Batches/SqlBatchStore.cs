@@ -22,6 +22,7 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
             SqlParameter? conflictYear = null;
             if (requireSequentialWindows && id is null)
             {
+                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
                 conflictYear = command.Parameters.Add("@ConflictYear", SqlDbType.SmallInt);
                 conflictYear.Direction = ParameterDirection.Output;
             }
@@ -61,6 +62,15 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
         WriteAsync(actor, id, version, command => command.Parameters.Add("@Open", SqlDbType.Bit).Value = open,
             cancellationToken);
 
+    public Task DeleteAsync(SessionKey actor, long id, byte[] version, CancellationToken cancellationToken) =>
+        ExecuteAsync("dbo.BatchDelete", actor, async command =>
+        {
+            command.Parameters.Add("@Id", SqlDbType.BigInt).Value = id;
+            command.Parameters.Add("@RV", SqlDbType.VarBinary, 8).Value = version;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
+
     private Task<int> WriteAsync(SessionKey actor, long? id, byte[]? version, Action<SqlCommand> bind,
         CancellationToken cancellationToken) =>
         ExecuteAsync("dbo.BatchSave", actor, async command =>
@@ -68,6 +78,8 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
             command.Parameters.Add("@Id", SqlDbType.BigInt).Value = (object?)id ?? DBNull.Value;
             command.Parameters.Add("@RV", SqlDbType.VarBinary, 8).Value = (object?)version ?? DBNull.Value;
             bind(command);
+            if (requireSequentialWindows)
+                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
             return (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }, cancellationToken);
 
@@ -84,8 +96,6 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
             await using var command = new SqlCommand(procedure, connection) { CommandType = CommandType.StoredProcedure };
             command.Parameters.Add("@UserId", SqlDbType.BigInt).Value = actor.UserId;
             command.Parameters.Add("@SessionVersion", SqlDbType.Int).Value = actor.Version;
-            if (requireSequentialWindows)
-                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
             return await execute(command);
         }
         catch (SqlException error)
@@ -98,6 +108,8 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
                 51203 => BatchFailure.Invalid,
                 51204 => BatchFailure.DuplicateYear,
                 51206 => BatchFailure.ReviewOrder,
+                51207 => BatchFailure.NotClosed,
+                51208 => BatchFailure.InUse,
                 _ => BatchFailure.Unavailable
             });
         }

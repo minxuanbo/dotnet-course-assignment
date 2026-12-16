@@ -60,3 +60,11 @@
 - Windows / .NET SDK 10.0.401：`dotnet build Graduation.sln -c Release --no-restore` 成功，6 项目、0 警告/错误；Release 测试宿主无参数、`--roles-http`、`--menu-http`、`--catalog-http`、`--exit-history-http`、`--audit-log-http` 及 `./tests/Test-DeploymentPlan.ps1` 全部通过。没有连接数据库。
 
 **TEST 部署与真实验收仍待数据库代理完成；验收项不勾选。** 在授权的 `Graduation_Test` 按顺序部署并检查：先 `database/001-auth-schema.sql`（创建 AuditLog 表及索引），再部署 `database/101-audit-log.sql`，随后重部署 `010-role-permissions.sql`、`015-user-management.sql`、`025-user-roles.sql`、`050-applications.sql`、`055-withdraw-application.sql`、`060-roster-reject.sql`、`065-review-approve.sql`、`070-record-exit.sql`、`075-topic-change.sql`，以及最终覆盖报名过程的 `096-t36-application-pdf.sql`、`098-t42-close-topic.sql`。需按部署器要求对每个脚本分 GO 批、同脚本事务执行；101 末批绑定受限应用登录。部署前使用 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 核对计划；执行前由数据库代理确认目标及独占窗口。尚未交付 `--audit-log-sql`、独立 `AuditLogFixture.sql` 与清理脚本，真实业务动作覆盖、回滚实测和清理验证均未完成，不能据此勾选验收。
+
+### 2026-12-16 · 合并 3e7784b 与冲突后离线验证
+
+- 将 `codex/graduation-integration` tip `3e7784b`（含 #44 结果公布/PDF、#39 核心对象维护、#47 移除联指）合入本分支原 tip `356359b`。`Program.cs` 同时保留 Audit/Results 的 using 和 Store 注册；`LoginTests.cs` 同时保留 #41 审计与 #44 结果公布的离线调用。
+- 自动合并后的 `096-t36-application-pdf.sql` 中 `SubmitApplication` 丢失了 `application.submit` 审计写入；已在 `Application` 插入后、`COMMIT` 前恢复，并扩展 `AuditLogHttpTests` 检查 `050`、`096`、`098` 三份 `SubmitApplication` 定义。核对 `098` 同时保留 #42 提前关闭、#44 结果隐藏、#47 隐藏主指导及 #41 审计；`099` 最终 `MyApplications` 同时保留 #43 `Corrected` 与 #44 待公布/禁报逻辑；`001` 的 AuditLog 幂等建表与 `101` 的授权/查询职责未变。
+- 修复 `AuditLogHttpTests` 中 `roles.SaveAsync` 的重载歧义（原调用会命中权限保存重载并产生 CS8625），改为命名参数调用角色保存重载。
+- Windows / .NET SDK `10.0.401`：`dotnet build Graduation.sln -c Release` 成功，6 个项目、0 错误、0 警告；无参数离线套件通过；单独 `--audit-log-http`、`--remove-joint-check`、`--correction-http`、`--favorites-http`、`--exit-history-http`、`--menu-http`、`--catalog-http`、`--roles-http` 均通过；`./tests/Test-DeploymentPlan.ps1` 通过；`--deployment-plan database Graduation_Test` 离线生成 35 个脚本；`git diff --check` 通过。
+- 部署计划中 `050-applications.sql` 仍排在 `096-t36-application-pdf.sql` 之前；若目标库尚未具备 #36 的 `Application.PdfKey`，主代理需确认先补列或按既有 #36 迁移顺序处理。本次未连接或修改任何数据库；TEST 部署与 `--audit-log-sql` 真实验收仍待主代理执行，两项验收框保持未勾选。

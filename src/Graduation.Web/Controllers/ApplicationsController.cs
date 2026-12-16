@@ -160,6 +160,7 @@ public sealed class ApplicationsController(IApplicationStore store, ApplicationP
                     ApplicationFailure.Duplicate => "已报过该课题，不能重复报名。",
                     ApplicationFailure.Limit => "本批次待审志愿已达上限。",
                     ApplicationFailure.Full => "课题名额已满。",
+                    ApplicationFailure.Unpublished => "结果尚未公布，暂不能再次报名。",
                     ApplicationFailure.TopicClosed => "本题已提前停止受理，不能提交新报名。",
                     _ => "暂时无法确认提交结果，请先刷新我的报名，再决定是否重试。"
                 };

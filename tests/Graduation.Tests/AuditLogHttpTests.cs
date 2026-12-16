@@ -79,7 +79,7 @@ internal static class AuditLogHttpTests
         }
         var roles = new SqlRoleStore(secrets.ConnectionString);
         var createdRole = "fixture41-run-" + Guid.NewGuid().ToString("N");
-        await roles.SaveAsync(admin, createdRole, null, true, null, default);
+        await roles.SaveAsync(admin, createdRole, id: null, enabled: true, version: null, cancellationToken: default);
         var rolePage = await roles.ListAsync(admin, createdRole, 1, 10, default);
         var role = rolePage.Roles.Single(item => item.Name == createdRole);
         await CheckLog("role.create", "role", role.Id, "fixture41-admin");
@@ -240,11 +240,17 @@ internal static class AuditLogHttpTests
         Require(!migration.Contains("CREATE TABLE dbo.AuditLog", StringComparison.Ordinal)
             && !migration.Contains("CREATE INDEX IX_AuditLog_", StringComparison.Ordinal),
             "101 只能配置权限、查询过程和授权，不能重复创建审计表结构。");
-        var finalSubmit = File.ReadAllText(Path.Combine(rootPath, "database", "098-t42-close-topic.sql"));
-        var submit = finalSubmit[finalSubmit.IndexOf("CREATE OR ALTER PROCEDURE dbo.SubmitApplication", StringComparison.Ordinal)..];
-        submit = submit[..submit.IndexOf("GO", StringComparison.Ordinal)];
-        Require(submit.Contains("INSERT dbo.AuditLog", StringComparison.Ordinal),
-            "最终部署的 SubmitApplication 覆盖定义必须保留真实报名审计。");
+        foreach (var file in new[] { "050-applications.sql", "096-t36-application-pdf.sql", "098-t42-close-topic.sql" })
+        {
+            var sql = File.ReadAllText(Path.Combine(rootPath, "database", file));
+            var submit = sql[sql.IndexOf("CREATE OR ALTER PROCEDURE dbo.SubmitApplication", StringComparison.Ordinal)..];
+            submit = submit[..submit.IndexOf("GO", StringComparison.Ordinal)];
+            var applicationInsert = submit.IndexOf("INSERT dbo.Application", StringComparison.Ordinal);
+            var auditInsert = submit.IndexOf("INSERT dbo.AuditLog", StringComparison.Ordinal);
+            var commit = submit.IndexOf("COMMIT TRANSACTION;", StringComparison.Ordinal);
+            Require(applicationInsert >= 0 && auditInsert > applicationInsert && auditInsert < commit,
+                $"{file} 的 SubmitApplication 必须在业务写入后、提交前保留真实报名审计。");
+        }
         var expected = new Dictionary<string, string[]>
         {
             ["015-user-management.sql"] = ["account.create", "CONCAT('account.'"],

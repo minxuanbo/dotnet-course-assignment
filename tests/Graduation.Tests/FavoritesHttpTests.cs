@@ -527,6 +527,7 @@ internal static class FavoritesHttpTests
 
         public Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token) => throw new NotSupportedException();
         public Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
+        public Task RemoveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) => throw new NotSupportedException();
         public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token) => throw new NotSupportedException();
         public Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token) => throw new NotSupportedException();

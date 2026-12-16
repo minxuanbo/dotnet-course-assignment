@@ -5,6 +5,8 @@
 .application h2 .Approved { color: #166534; }
 .application h2 .Rejected { color: var(--danger); }
 .application h2 .Invalidated { color: #92400e; }
+.application h2 .Exited { color: var(--muted); }
+.application h2 .Corrected { color: #6d28d9; }
 .application p { color: var(--muted); }
 .application button { width: auto; margin-bottom: 16px; }
 .application form[data-confirm] button { background: var(--danger); }
