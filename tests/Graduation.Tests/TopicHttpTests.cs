@@ -25,7 +25,7 @@ internal static class TopicHttpTests
         Console.WriteLine("PASS 匿名访问发布页及确认页需登录，匿名发布返回 401");
     }
 
-    public static async Task RunSqlAsync(string secretPath)
+    public static async Task<(WebApplication, Uri, string)> StartAsync(string secretPath)
     {
         var secrets = AuthSecrets.Read(secretPath);
         Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
@@ -41,12 +41,19 @@ internal static class TopicHttpTests
             ["ConnectionStrings:Graduation"] = secrets.ConnectionString
         });
         builder.Logging.ClearProviders();
-        await using var app = WebProgram.Build(builder);
+        var app = WebProgram.Build(builder);
         app.Urls.Add("https://127.0.0.1:0");
         await app.StartAsync();
 
         var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
         var password = secrets.Passwords["T01"];
+        return (app, address, password);
+    }
+
+    public static async Task RunSqlAsync(string secretPath)
+    {
+        var (host, address, password) = await StartAsync(secretPath);
+        await using var app = host;
         using var lead = Create(address);
         using var other = Create(address);
         await SignInFixtureAsync(lead, "lead", password);
@@ -128,7 +135,7 @@ internal static class TopicHttpTests
         Require(login.StatusCode == HttpStatusCode.SeeOther, $"验收账号 {suffix} 登录返回 {(int)login.StatusCode}，预期 303。");
     }
 
-    private static string OptionId(string html, string label)
+    public static string OptionId(string html, string label)
     {
         var option = Regex.Match(html, $"<option[^>]*value=\"([0-9]+)\"[^>]*>{Regex.Escape(label)}</option>");
         Require(option.Success, $"发布表单缺少验收选项 {label}。");

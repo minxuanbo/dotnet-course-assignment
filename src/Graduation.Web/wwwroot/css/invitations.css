@@ -1,0 +1,28 @@
+#invitations {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#invitations h2 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+}
+
+#invitations input {
+    width: min(240px, 100%);
+}
+
+#invitations button,
+#invitations td {
+    white-space: nowrap;
+}
+
+#invitations button:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+#invitations [role=status] {
+    color: var(--primary);
+}
