@@ -530,7 +530,7 @@ internal static class ResultReleaseHttpTests
         using var resultPage = await adminHttp.GetAsync("/results");
         var resultToken = await TokenAsync(resultPage);
         var resultHtml = await HtmlAsync(resultPage);
-        Require(resultHtml.Contains($"action=\"/results/{afterReviewBatch.Id}/publish\"")
+        Require(Regex.IsMatch(resultHtml, $"action=\"/results/{afterReviewBatch.Id}/publish(?:\\?[^\"]*)?\"")
             && resultHtml.Contains("待公布，可立即统一公布"), "审核结束后应出现统一公布入口。");
         using var tokenPage2 = await adminHttp2.GetAsync("/results");
         var resultToken2 = await TokenAsync(tokenPage2);

@@ -238,7 +238,7 @@ internal static class BatchHttpTests
         var listing = await HtmlAsync(listed);
         Require(listed.IsSuccessStatusCode && listing.Contains("北京时间") && listing.Contains("2000-01-02 08:30")
             && listing.Contains("已关闭") && listing.Contains("可审核"), "新批次关闭报名，审核独立，并显示北京时间。");
-        var edit = Regex.Match(listing, "href=\"(/batches/([0-9]+)/edit)\"");
+        var edit = Regex.Match(listing, "href=\"(/batches/([0-9]+)/edit)(?:\\?[^\"]*)?\"");
         Require(edit.Success, "列表必须提供编辑入口。");
         var basePath = "/batches/" + edit.Groups[2].Value;
         using var editPage = await admin.GetAsync(edit.Groups[1].Value);
@@ -259,7 +259,7 @@ internal static class BatchHttpTests
         Require(opened.StatusCode == HttpStatusCode.SeeOther, "当前版本可以打开报名。");
         using var openPage = await admin.GetAsync($"/batches?year={year}");
         var openHtml = await HtmlAsync(openPage);
-        Require(openHtml.Contains("开放中") && openHtml.Contains("可审核"), "当前时间内打开报名生效，审核保持开放。");
+        Require(openHtml.Contains("已截止") && openHtml.Contains("可审核"), "历史报名窗打开开关后显示已截止，审核保持可审核。");
         using var closed = await PostAsync(admin, basePath + "/close", formToken, new() { ["Version"] = Version(openHtml) });
         Require(closed.StatusCode == HttpStatusCode.SeeOther, "当前版本可以关闭报名。");
         using var closedPage = await admin.GetAsync($"/batches?year={year}");

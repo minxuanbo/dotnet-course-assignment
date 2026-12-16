@@ -29,6 +29,7 @@ DELETE dbo.Invitation WHERE TopicId IN (@TopicA,@TopicB);
 DELETE dbo.TopicMajor WHERE TopicId IN (@TopicA,@TopicB);
 DELETE dbo.Topic WHERE Id IN (@TopicA,@TopicB);
 DELETE dbo.Batch WHERE Id=@Batch;
+DELETE l FROM dbo.AuditLog l JOIN dbo.Account a ON a.Id=l.OperatorId WHERE a.Login LIKE N'fixture47-%';
 DELETE s FROM dbo.Student s JOIN dbo.Account a ON a.Id=s.UserId WHERE a.Login LIKE N'fixture47-%';
 DELETE ur FROM dbo.UserRole ur JOIN dbo.Account a ON a.Id=ur.UserId WHERE a.Login LIKE N'fixture47-%';
 DELETE t FROM dbo.Teacher t JOIN dbo.Account a ON a.Id=t.UserId WHERE a.Login LIKE N'fixture47-%';

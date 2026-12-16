@@ -154,19 +154,9 @@ internal static class RemoveJointTests
         Require(otherRoster.IsSuccessStatusCode, "其他题的有效参与范围应继续允许联指读取名单。");
         Console.WriteLine("PASS 学生结果/指导组、教师目录/参与范围更新，乙题两条关系保持 Accepted");
 
-        await using var db = new SqlConnection(config.ConnectionString);
-        await db.OpenAsync();
-        await using (var withdraw = db.CreateCommand())
-        {
-            withdraw.CommandText = """
-                UPDATE dbo.Topic SET State = 'Withdrawn', WithdrawnBy = @Lead, WithdrawnAt = SYSUTCDATETIME(),
-                    WithdrawReason = N'撤回后拒绝移除验收'
-                WHERE Id = @Topic AND State = 'Published';
-                """;
-            withdraw.Parameters.Add("@Lead", SqlDbType.BigInt).Value = otherJointAccount.Account.Id;
-            withdraw.Parameters.Add("@Topic", SqlDbType.BigInt).Value = topicB.Id;
-            Require(await withdraw.ExecuteNonQueryAsync() == 1, "撤回乙题夹具更新失败。");
-        }
+        var otherJointKey = new SessionKey(otherJointAccount.Account.Id, otherJointAccount.SessionVersion);
+        var bEdit = await store.ReadEditAsync(otherJointKey, topicB.Id, default);
+        await store.WithdrawAsync(otherJointKey, topicB.Id, bEdit.Version, "撤回后拒绝移除验收", default);
         var deniedSql = await CallRemoveAsync(config.ConnectionString, otherJointAccount.Account.Id,
             otherJointAccount.SessionVersion, otherTopicJoint.Id, otherTopicJoint.Version!);
         using var deniedHttp = await PostAsync(otherJointClient, topicB.Id, otherTopicJoint.Id,
