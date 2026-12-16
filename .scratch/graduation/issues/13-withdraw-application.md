@@ -31,4 +31,8 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 055 就绪，请主会话部署
+
+仅 Graduation_Test，050 已提交后，在同一连接和同一事务中按 GO 顺序执行 [055-withdraw-application.sql](../../../database/055-withdraw-application.sql) 三批。仅末批绑定 `@AppLogin nvarchar(128)` 为 #03 现有受限数据库用户。仅授予 dbo.WithdrawApplication 的 EXECUTE。运行参数依次为 `@UserId bigint, @SessionVersion int, @ApplicationId bigint, @Version binary(8)`。不重建表、不改种子。受限测试部署前返回 SQL 2812。
+
+#13 将经现有接口新建独立批次（2500–2599）、课题和报名，不修改 #12、#14 的报名。#12 原夹具脚本的学生权限未含 application.withdraw，验收复用已获该权限的现有学生。

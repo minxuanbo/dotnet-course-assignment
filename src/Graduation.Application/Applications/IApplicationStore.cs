@@ -11,7 +11,7 @@ public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool O
 }
 
 public sealed record MyApplication(short Year, string Title, string Statement, string State,
-    DateTime SubmittedAt, DateTime? HandledAt, string? Reason);
+    DateTime SubmittedAt, DateTime? HandledAt, string? Reason, long Id, byte[] Version);
 
 public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowance> Batches,
     int Total, List<MyApplication> Rows)
@@ -26,10 +26,11 @@ public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowan
 public interface IApplicationStore
 {
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
+    Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
 }
 
-public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Unavailable }
+public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, Unavailable }
 
 public sealed class RegistrationException(ApplicationFailure failure) : Exception
 {

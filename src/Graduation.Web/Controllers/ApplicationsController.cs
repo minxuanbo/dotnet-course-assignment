@@ -28,6 +28,37 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
         }
     }
 
+    [HttpPost("/me/applications/{id:long}/withdraw")]
+    [RequiresPermission("application.withdraw")]
+    public async Task<IActionResult> Withdraw([FromRoute] long id, [FromForm] byte[]? version,
+        [FromForm] bool confirmed, CancellationToken token)
+    {
+        if (!confirmed || id <= 0 || version?.Length != 8 || !ModelState.IsValid)
+        {
+            Response.StatusCode = 400;
+            return View();
+        }
+        try
+        {
+            await store.WithdrawAsync(Actor, id, version, token);
+            return BackToList("报名已撤回，不能再次报名该课题。", Request.QueryString);
+        }
+        catch (RegistrationException error)
+        {
+            if (error.Failure == ApplicationFailure.Forbidden) return Forbid();
+            Response.StatusCode = error.Failure == ApplicationFailure.Changed ? 409 : 503;
+            return View();
+        }
+    }
+
+    private IActionResult BackToList(string message, QueryString query = default)
+    {
+        var canRead = HttpContext.Features.Get<AccountSession>()!.Permissions.Contains("application.mine");
+        if (canRead) TempData["ApplicationMessage"] = message;
+        Response.Headers.Location = canRead ? "/me/applications" + query : "/workspace";
+        return StatusCode(303);
+    }
+
     [HttpPost("/topics/{id:long}/applications")]
     [RequiresPermission("application.submit")]
     public async Task<IActionResult> Submit([FromRoute] long id, [FromForm] string? statement, CancellationToken token)
@@ -43,10 +74,7 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
             try
             {
                 await store.SubmitAsync(Actor, id, value, token);
-                var canRead = HttpContext.Features.Get<AccountSession>()!.Permissions.Contains("application.mine");
-                if (canRead) TempData["ApplicationMessage"] = "报名已提交，等待审核。";
-                Response.Headers.Location = canRead ? "/me/applications" : "/workspace";
-                return StatusCode(303);
+                return BackToList("报名已提交，等待审核。");
             }
             catch (RegistrationException error)
             {
