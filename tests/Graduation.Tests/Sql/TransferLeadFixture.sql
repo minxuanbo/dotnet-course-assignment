@@ -1,11 +1,9 @@
 -- Deployer only, once after 107 in Graduation_Test.
--- Inject nine fresh, independently salted Identity hashes for the local T01 password:
---   inspect fixture 9 <appSecret> <this file>
--- Keeping the nine REPLACE-HASH-* placeholders in a JSON array also supports the T01 test pattern directly.
+-- Bind @FixtureHashes as a JSON array of nine fresh, independently salted Identity hashes
+-- for the local T01 password, for example: inspect fixture 9 <appSecret> <this file>.
 SET XACT_ABORT ON;
 SET NOCOUNT ON;
 IF DB_NAME() <> N'Graduation_Test' THROW 52820, 'Transfer-lead fixture requires Graduation_Test.', 1;
-DECLARE @FixtureHashes nvarchar(max) = N'["REPLACE-HASH-0","REPLACE-HASH-1","REPLACE-HASH-2","REPLACE-HASH-3","REPLACE-HASH-4","REPLACE-HASH-5","REPLACE-HASH-6","REPLACE-HASH-7","REPLACE-HASH-8"]';
 IF ISNULL(ISJSON(@FixtureHashes, ARRAY), 0) <> 1
     OR (SELECT COUNT(*) FROM OPENJSON(@FixtureHashes)) <> 9
     OR (SELECT COUNT(DISTINCT value COLLATE Latin1_General_100_BIN2) FROM OPENJSON(@FixtureHashes)) <> 9
