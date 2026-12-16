@@ -66,6 +66,59 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return list;
         }, token);
 
+    public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token) =>
+        ExecuteAsync("dbo.TopicDiscovery", actor, async command =>
+        {
+            command.Parameters.Add("@Year", SqlDbType.SmallInt).Value = (object?)filter.Year ?? DBNull.Value;
+            command.Parameters.Add("@MajorId", SqlDbType.BigInt).Value = (object?)filter.MajorId ?? DBNull.Value;
+            command.Parameters.Add("@TeacherId", SqlDbType.BigInt).Value = (object?)filter.TeacherId ?? DBNull.Value;
+            command.Parameters.Add("@Q", SqlDbType.NVarChar, 2000).Value = (object?)filter.Q ?? DBNull.Value;
+            command.Parameters.Add("@Status", SqlDbType.NVarChar, 8).Value = (object?)filter.Status ?? DBNull.Value;
+            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+
+            await using var reader = await command.ExecuteReaderAsync(token);
+            var years = new List<short>();
+            while (await reader.ReadAsync(token)) years.Add(reader.GetInt16(0));
+            await reader.NextResultAsync(token);
+            var majors = new List<(long, string)>();
+            while (await reader.ReadAsync(token)) majors.Add((reader.GetInt64(0), reader.GetString(1)));
+            await reader.NextResultAsync(token);
+            var teachers = new List<(long, string)>();
+            while (await reader.ReadAsync(token))
+                teachers.Add((reader.GetInt64(0), $"{reader.GetString(1)}（{reader.GetString(2)}）"));
+            await reader.NextResultAsync(token);
+            var statuses = new List<string>();
+            while (await reader.ReadAsync(token)) statuses.Add(reader.GetString(0));
+            await reader.NextResultAsync(token);
+            await reader.ReadAsync(token);
+            var total = reader.GetInt32(0);
+            await reader.NextResultAsync(token);
+            var rows = new List<TopicRow>();
+            while (await reader.ReadAsync(token)) rows.Add(ReadRow(reader));
+            return new TopicCatalog(filter, years, majors, teachers, statuses, total, rows);
+        }, token);
+
+    public Task<TopicDetails> DetailsAsync(SessionKey actor, long id, CancellationToken token) =>
+        ExecuteAsync("dbo.TopicDiscovery", actor, async command =>
+        {
+            command.Parameters.Add("@Id", SqlDbType.BigInt).Value = id;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            if (!await reader.ReadAsync(token))
+                throw new TopicException(TopicFailure.Forbidden);
+            var row = ReadRow(reader);
+            await reader.NextResultAsync(token);
+            await reader.ReadAsync(token);
+            return new TopicDetails(row, reader.GetString(0), reader.GetString(1), reader.GetDateTime(2),
+                reader.GetDateTime(3), reader.GetDateTime(4), reader.GetDateTime(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt32(7) == 1,
+                reader.IsDBNull(8) ? null : reader.GetString(8));
+        }, token);
+
+    private static TopicRow ReadRow(SqlDataReader reader) =>
+        new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+            reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetString(7), reader.GetInt16(8));
+
     public Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token) =>
         ExecuteAsync("dbo.TopicPublishOptions", actor, async command =>
         {
