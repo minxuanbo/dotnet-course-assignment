@@ -1,0 +1,39 @@
+@model Graduation.Web.Roles.PermissionInput
+@{
+    var editing = ViewContext.RouteData.Values["code"] is string;
+}
+<link rel="stylesheet" href="~/css/roles.css">
+<section class="login-panel roles-panel" aria-labelledby="catalog-title">
+    <h1 id="catalog-title">@(editing ? "编辑" : "新增")权限点</h1>
+    <p><a href="/permissions">返回权限点列表</a></p>
+    @if (editing)
+    {
+        <p>已绑定 @(Model.RoleCount?.ToString() ?? "—") 个角色。停用后保留绑定，所有相关账号从下一次请求起失去此能力。重新启用将恢复授权。</p>
+        <p><a asp-action="Edit" asp-route-code="@Model.Code">重新读取当前版本</a></p>
+    }
+    else
+    {
+        <p>新增权限码只登记清单，不会创建业务操作或自动授权。</p>
+    }
+    <form method="post" asp-action="Save" asp-route-code="@(editing ? Model.Code : null)" data-catalog-editor>
+        @if (editing)
+        {
+            <input type="hidden" asp-for="Version">
+        }
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+        <label for="Code">权限码 *</label>
+        <input asp-for="Code" readonly="@editing" required maxlength="64" pattern="[a-z][a-z0-9._\-]{0,63}">
+        <span asp-validation-for="Code"></span>
+        <label for="Label">说明 *</label>
+        <input asp-for="Label" required maxlength="80" pattern=".*\S.*">
+        <span asp-validation-for="Label"></span>
+        <label for="Enabled">状态 *</label>
+        <select asp-for="Enabled" required>
+            <option value="true">启用</option>
+            <option value="false">停用</option>
+        </select>
+        <span asp-validation-for="Enabled"></span>
+        <button type="submit">保存权限点</button>
+    </form>
+</section>
+<script src="~/js/permissions.js" defer></script>
