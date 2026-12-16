@@ -31,7 +31,7 @@ public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowan
 public sealed record RosterRow(long Id, byte[] Version, string StudentNo, string Name, string Major,
     string Statement, string State, DateTime SubmittedAt, string? Reviewer, DateTime? ReviewedAt,
     string? RejectReason, DateTime? WithdrawnAt, DateTime? ClosedAt, string? CloseReason,
-    string? ExitTeacher, DateTime? ExitedAt, string? ExitReason);
+    string? ExitTeacher, DateTime? ExitedAt, string? ExitReason, bool IsSelf);
 
 public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title, int Quota, int Approved,
     string TopicState, int ReviewState, int Total, List<RosterRow> Rows)
@@ -41,6 +41,8 @@ public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title
 
 public interface IApplicationStore
 {
+    Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed, string reason,
+        CancellationToken token);
     Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token);
     Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token);
     Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
