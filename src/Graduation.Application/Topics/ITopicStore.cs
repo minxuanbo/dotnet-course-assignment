@@ -15,10 +15,27 @@ public sealed record InvitationRow(long Id, string Name, string EmployeeNo, stri
 
 public sealed record InvitationList(InvitationQuery Query, string Title, int Total, IReadOnlyList<InvitationRow> Rows);
 
+public sealed record TopicFilter(short? Year = null, long? MajorId = null, long? TeacherId = null,
+    string? Q = null, string? Status = null, int Page = 1, int PageSize = 20);
+
+public sealed record TopicRow(long Id, string Title, string Lead, string Majors, int Registered,
+    int Approved, int Quota, string Status, short Year)
+{
+    public int Remaining => Quota - Approved;
+}
+
+public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(long Id, string Name)> Majors,
+    List<(long Id, string Name)> Teachers, List<string> Statuses, int Total, List<TopicRow> Rows);
+
+public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
+    DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction);
+
 public interface ITopicStore
 {
     Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
+    Task<TopicDetails> DetailsAsync(SessionKey actor, long id, CancellationToken token);
+    Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token);
     Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token);
     Task<long> PublishAsync(SessionKey actor, PublishTopic topic, CancellationToken token);
     Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token);
