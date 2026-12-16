@@ -23,6 +23,12 @@ if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, ..
     return;
 }
 
+if (args is ["--topic-sql", var topicSecretPath])
+{
+    await TopicHttpTests.RunSqlAsync(topicSecretPath);
+    return;
+}
+
 if (args is ["--batch-sql", var batchSecretPath])
 {
     await BatchHttpTests.RunSqlAsync(batchSecretPath);
@@ -35,7 +41,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -56,6 +62,7 @@ await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
+await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {
