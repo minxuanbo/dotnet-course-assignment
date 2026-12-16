@@ -6,7 +6,9 @@
 .application h2 .Rejected { color: var(--danger); }
 .application h2 .Invalidated { color: #92400e; }
 .application p { color: var(--muted); }
-.application button { width: auto; background: var(--danger); margin-bottom: 16px; }
+.application button { width: auto; margin-bottom: 16px; }
+.application form[data-confirm] button { background: var(--danger); }
+.application summary { color: var(--primary); cursor: pointer; margin-bottom: 16px; }
 
 .application dialog {
     width: min(480px, 92vw);
