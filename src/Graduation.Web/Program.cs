@@ -7,6 +7,8 @@ using Graduation.Application.Authentication;
 using Graduation.Application.Topics;
 using Graduation.Infrastructure.Authentication;
 using Graduation.Infrastructure.Topics;
+using Graduation.Application.Audit;
+using Graduation.Infrastructure.Audit;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -27,6 +29,7 @@ public static class Program
         builder.Services.AddSingleton<IAccountAuthStore>(new SqlAccountAuthStore(sql));
         builder.Services.AddRoleManagement(sql);
         builder.Services.AddSingleton<IUserStore>(new SqlUserStore(sql));
+        builder.Services.AddSingleton<IAuditLogStore>(new SqlAuditLogStore(sql));
         builder.Services.AddScoped<PasswordSignIn>();
         builder.Services.AddScoped<CookieSessionEvents>();
         builder.Services.AddSingleton<LoginRateLimit>();

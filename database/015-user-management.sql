@@ -124,6 +124,8 @@ BEGIN
         IF @StudentNo IS NOT NULL INSERT dbo.Student (UserId, StudentNo, MajorId) VALUES (@Id, @StudentNo, @MajorId);
         IF @EmployeeNo IS NOT NULL INSERT dbo.Teacher (UserId, EmployeeNo) VALUES (@Id, @EmployeeNo);
         IF @RoleId IS NOT NULL INSERT dbo.UserRole (UserId, RoleId) VALUES (@Id, @RoleId);
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'account.create', 'account', @Id);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
@@ -168,6 +170,8 @@ BEGIN
         WHERE Id = @TargetId AND RV = @Version AND Enabled = CASE WHEN @Action = 'enable' THEN 0 ELSE 1 END;
         IF @@ROWCOUNT <> 1 THROW 51064, 'Account version or state conflict.', 1;
         IF @Action = 'disable' EXEC dbo.RoleEnsureGrantAccess;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, CONCAT('account.', @Action), 'account', @TargetId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

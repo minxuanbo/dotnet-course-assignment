@@ -90,6 +90,8 @@ BEGIN
         UPDATE dbo.Application SET State = 'Rejected', ReviewedBy = @UserId, ReviewedAt = @Now, RejectReason = @Reason
         WHERE Id = @ApplicationId AND TopicId = @TopicId AND State = 'Pending' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51601, 'Application changed.', 1;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'review.reject', 'application', @ApplicationId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

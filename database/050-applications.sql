@@ -51,6 +51,8 @@ BEGIN
         INSERT dbo.Application (TopicId, StudentId, Statement, State, SubmittedAt)
         VALUES (@TopicId, @UserId, @Statement, 'Pending', @Now);
         IF @@ROWCOUNT <> 1 THROW 51505, 'Application not inserted.', 1;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'application.submit', 'application', SCOPE_IDENTITY());
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

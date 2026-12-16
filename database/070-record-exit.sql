@@ -33,6 +33,8 @@ BEGIN
         SET State = 'Exited', ExitedBy = @UserId, ExitedAt = SYSUTCDATETIME(), ExitReason = @Reason
         WHERE Id = @ApplicationId AND TopicId = @TopicId AND State = 'Approved' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51601, 'Application changed.', 1;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'application.exit', 'application', @ApplicationId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

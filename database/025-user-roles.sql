@@ -61,6 +61,8 @@ BEGIN
         DELETE dbo.UserRole WHERE UserId = @TargetId;
         INSERT dbo.UserRole (UserId, RoleId) SELECT @TargetId, Id FROM @Selected;
         EXEC dbo.RoleEnsureGrantAccess;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'user.roles', 'account', @TargetId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

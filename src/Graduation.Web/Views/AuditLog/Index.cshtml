@@ -1,0 +1,49 @@
+@using System.Globalization
+@using Graduation.Application.Audit
+@model AuditLogPage
+@{
+    var f = Model.Filter;
+    var filtered = f.Operator is not null || f.From is not null || f.To is not null || f.Action is not null || f.Object is not null;
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    static string? LocalInput(DateTime? local) => local?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+    string? PageUrl(int page) => Url.Action("Index", "AuditLog", new
+    {
+        op = f.Operator, from = LocalInput(f.From), to = LocalInput(f.To), action = f.Action,
+        obj = f.Object, page, pageSize = f.PageSize
+    });
+    var actions = new Dictionary<string, string>
+    {
+        ["account.create"] = "新建账号", ["account.disable"] = "停用账号", ["account.enable"] = "启用账号",
+        ["account.reset"] = "重置密码", ["role.create"] = "新建角色", ["role.update"] = "修改角色",
+        ["role.permissions"] = "配置角色权限", ["user.roles"] = "配置用户角色",
+        ["application.submit"] = "提交报名", ["application.withdraw"] = "撤回报名",
+        ["review.approve"] = "审核通过", ["review.reject"] = "审核不通过", ["application.exit"] = "办理退出",
+        ["topic.edit"] = "编辑课题", ["topic.withdraw"] = "撤回课题"
+    };
+    string ActionLabel(string code) => actions.GetValueOrDefault(code, code);
+}
+<link rel="stylesheet" href="~/css/users.css">
+<section class="login-panel users" aria-labelledby="audit-title">
+    <h1 id="audit-title">操作日志</h1>
+    <form method="get" action="/audit-log" class="filters">
+        <div class="field"><label for="op">操作者</label><input id="op" name="op" maxlength="80" value="@f.Operator" placeholder="姓名或账号"></div>
+        <div class="field"><label for="from">开始时间（北京时间）</label><input id="from" type="datetime-local" name="from" value="@LocalInput(f.From)"></div>
+        <div class="field"><label for="to">结束时间（北京时间）</label><input id="to" type="datetime-local" name="to" value="@LocalInput(f.To)"></div>
+        <div class="field"><label for="action">动作</label><select id="action" name="action"><option value="">全部</option>@foreach (var pair in actions){<option value="@pair.Key" selected="@(pair.Key == f.Action)">@pair.Value</option>}</select></div>
+        <div class="field"><label for="obj">对象</label><input id="obj" name="obj" maxlength="80" value="@f.Object" placeholder="类型或编号，如 topic#12"></div>
+        <div class="field"><label for="pageSize">每页条数</label><select id="pageSize" name="pageSize">@foreach (var size in new[] { 10, 20, 50 }){<option value="@size" selected="@(size == f.PageSize)">@size</option>}</select></div>
+        <button type="submit">查询</button><a href="/audit-log">重置</a>
+    </form>
+    <div class="summary"><span>共 @Model.Total 条</span></div>
+    @if (Model.Total == 0)
+    {
+        <p>@(filtered ? "没有符合条件的记录。" : "暂无操作日志。") @if (filtered){<a href="/audit-log">清空筛选</a>}</p>
+    }
+    else
+    {
+        <div class="table-wrap"><table aria-label="操作日志"><thead><tr><th>时间（北京时间）</th><th>操作者</th><th>动作</th><th>对象</th></tr></thead><tbody>
+        @foreach (var row in Model.Rows){<tr><td>@Beijing(row.OccurredAt)</td><td>@row.OperatorName（@row.OperatorLogin）</td><td>@ActionLabel(row.Action)</td><td>@row.ObjectType#@row.ObjectId</td></tr>}
+        </tbody></table></div>
+        <nav aria-label="操作日志分页"><span>共 @Model.Total 条</span>@if (f.Page > 1){<a href="@PageUrl(f.Page - 1)">上一页</a>}<span>第 @f.Page 页</span>@if ((long)f.Page * f.PageSize < Model.Total){<a href="@PageUrl(f.Page + 1)">下一页</a>}<a href="/workspace">返回工作区</a></nav>
+    }
+</section>

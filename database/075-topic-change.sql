@@ -78,6 +78,8 @@ BEGIN
             WHERE TopicId = @TopicId AND State = 'Pending';
             UPDATE dbo.Invitation SET State = 'Cancelled', HandledAt = @Now
             WHERE TopicId = @TopicId AND State = 'Waiting';
+            INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+            VALUES (@UserId, 'topic.withdraw', 'topic', @TopicId);
         END
         ELSE
         BEGIN
@@ -98,6 +100,8 @@ BEGIN
             WHERE Id = @TopicId;
             DELETE dbo.TopicMajor WHERE TopicId = @TopicId;
             INSERT dbo.TopicMajor(TopicId, MajorId) SELECT @TopicId, Id FROM @Picked;
+            INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+            VALUES (@UserId, 'topic.edit', 'topic', @TopicId);
         END;
         COMMIT TRANSACTION;
     END TRY

@@ -236,6 +236,11 @@ if (args is ["--exit-history-http"])
     await ExitHistoryHttpTests.RunOfflineAsync();
     return;
 }
+if (args is ["--audit-log-http"])
+{
+    await AuditLogHttpTests.RunOfflineAsync();
+    return;
+}
 if (args is ["--exit-history-sql", var exitHistoryPath])
 {
     await ExitHistoryHttpTests.RunSqlAsync(exitHistoryPath);
@@ -283,6 +288,7 @@ await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
+await AuditLogHttpTests.RunOfflineAsync();
 using var advisees = await client.GetAsync("/me/advisees");
 Require(advisees.StatusCode == HttpStatusCode.Redirect && advisees.Headers.Location?.AbsolutePath == "/login",
     $"匿名访问我指导的学生应跳转登录，实际 {(int)advisees.StatusCode}。");
