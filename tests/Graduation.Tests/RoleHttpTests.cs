@@ -224,7 +224,7 @@ internal static class RoleHttpTests
         }
     }
 
-    private static async Task<HttpClient> SignInAsync(Uri address, string login, string password)
+    internal static async Task<HttpClient> SignInAsync(Uri address, string login, string password)
     {
         var client = Create(address);
         using var response = await AuthHttpClient.SignInAsync(client, login, password);
