@@ -26,12 +26,12 @@
 
 ### 2026-12-16 · 开发与离线验证
 
-从 #28 已完成的 `d75b37c` 开始，功能提交 `9d04eb5`，在 #40 分支合入集成 `1cde232` 后复用 #33 认证夹具至 `79a1ea2`。
+从 #28 已完成的 `d75b37c` 开始，功能提交 `9d04eb5`，在 #40 分支合入集成 `1cde232` 后复用 #33 认证夹具至 `79a1ea2`。随后以 `f0d5a8b` 合入含 #35 的集成 `189508c`，重新构建并复跑下列全部离线检查。
 
 - [目录入口](../../../src/Graduation.Web/Controllers/PermissionsController.cs) 位于 `/permissions`，按 `permission.manage` 控制菜单、读写请求及存储过程。支持按码或说明搜索、分页、新增和编辑。权限码创建后不改名，新增不绑定角色，不注册动作。停用保留角色绑定，角色配置页标记已停用，重新启用恢复原授权。
 - [增量脚本 092](../../../database/092-t40-permission-catalog.sql) 在基线及种子之后按 GO 分批执行，最后一批绑定 `@AppLogin`。首次为持有 `role.grant` 的管理员种子角色配置目录权限，重跑不重置说明和已撤授权。沿用权限码主键并增加 Enabled 和 RV。写入持有 `Graduation.Write.v1` 后复核权限，按版本更新。停用后调用 `RoleEnsureGrantAccess` 并核对目录维护权限。旧 Cookie 由 `AuthReadSession` 经 `EffectivePermission` 重新计算有效集合。
 - Windows、.NET SDK 10.0.401、Kestrel HTTPS。执行 `dotnet.exe restore Graduation.sln --source third_party -p:NuGetAudit=false` 离线还原成功，`dotnet.exe build Graduation.sln -c Release --no-restore` 为 0 警告、0 错误，`node.exe --check src/Graduation.Web/wwwroot/js/permissions.js` 通过。
-- 运行 `dotnet.exe tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`，无参数 20 项、`--catalog-http` 2 项、`--menu-http` 3 项、`--roles-http` 1 项、`--race-check` 1 项通过。最后一项仅复核既有竞争证据。
+- 运行 `dotnet.exe tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`，无参数 22 项、`--catalog-http` 2 项、`--menu-http` 3 项、`--roles-http` 1 项、`--race-check` 1 项通过。最后一项仅复核既有竞争证据。
 - [目录 HTTP 测试](../../../tests/Graduation.Tests/PermissionCatalogTests.cs) 首轮新增页 404、非法新增 404、列表 GET 405，逐项实现后通过。账号和目录使用内存夹具，实际经过登录、防伪校验、Cookie、MVC 授权和 Razor。验证匿名跳转、非法码与缺版本 400、缺防伪令牌 400、存储不可用 503、筛选及编辑后 303 与回显。已登录管理员移除维护码后，即使持有角色授权和相似权限码，菜单仍隐藏，目录读写和旧表单均返回 403。
 
 ### 待验证
