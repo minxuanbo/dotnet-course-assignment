@@ -2,6 +2,7 @@ const panel = document.querySelector("#invitations");
 const loading = panel.querySelector("[role=status]");
 
 panel.addEventListener("submit", event => {
+    if (event.target.dataset.confirm) return;
     if (loading.textContent) {
         event.preventDefault();
         return;

@@ -1,0 +1,99 @@
+@using System.Globalization
+@model Graduation.Application.Statistics.StatisticsPage
+@{
+    static string RateText(decimal? rate) =>
+        rate is decimal value ? value.ToString("0.##%", CultureInfo.InvariantCulture) : "—";
+}
+
+<link rel="stylesheet" href="~/css/statistics.css">
+
+<section class="statistics-panel" aria-labelledby="statistics-title">
+    <h1 id="statistics-title">全局统计</h1>
+    <form class="statistics-filter" method="get" action="/statistics">
+        <label for="year">学年</label>
+        <select id="year" name="year">
+            <option value="">请选择学年</option>
+            @foreach (var year in Model.Years)
+            {
+                <option value="@year" selected="@(Model.SchoolYear == year)">@year–@(year + 1) 学年</option>
+            }
+        </select>
+        <button type="submit">查看统计</button>
+    </form>
+
+    @if (Model.Years.Count == 0)
+    {
+        <p>暂无批次。</p>
+    }
+    else if (Model.Result is not { } result)
+    {
+        <p>请选择学年查看统计。</p>
+    }
+    else
+    {
+        <p class="statistics-scope">
+            参与学生：启用（Enabled = 1）、具有 Student 资料且通过有效角色获得 application.mine 的账号。
+            各学年使用同一参与范围。当前录取取本批次 Application.State = Approved 的学生人数；已退出（Exited）
+            已释放名额，不计当前录取，但仍计入累计报名份数。
+        </p>
+
+        <dl class="statistics-summary" aria-label="@result.SchoolYear–@(result.SchoolYear + 1) 学年统计">
+            <div class="statistics-card">
+                <dt>课题数</dt>
+                <dd id="stat-topics">@result.TopicCount</dd>
+            </div>
+            <div class="statistics-card">
+                <dt>累计报名份数</dt>
+                <dd id="stat-applications">@result.ApplicationCount</dd>
+            </div>
+            <div class="statistics-card">
+                <dt>当前录取人数</dt>
+                <dd id="stat-admitted">@result.AdmittedCount</dd>
+            </div>
+            <div class="statistics-card">
+                <dt>参与学生人数</dt>
+                <dd id="stat-participants">@result.ParticipatingCount</dd>
+            </div>
+            <div class="statistics-card">
+                <dt>录取率</dt>
+                <dd id="stat-rate">@RateText(result.AdmissionRate)</dd>
+                <small>@result.AdmittedCount / @result.ParticipatingCount</small>
+            </div>
+        </dl>
+
+        <p class="statistics-scope">
+            录取率 = 当前录取人数 ÷ 参与学生人数，分母为 0 时显示“—”。
+            未匹配名单 = 参与学生集合减去当前已录取学生集合。
+        </p>
+
+        <h2>未匹配学生名单</h2>
+        @if (result.Unmatched.Count == 0)
+        {
+            <p>没有未匹配学生。</p>
+        }
+        else
+        {
+            <div class="statistics-table">
+                <table aria-label="未匹配学生名单">
+                    <thead>
+                        <tr>
+                            <th scope="col">学号</th>
+                            <th scope="col">姓名</th>
+                            <th scope="col">专业</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var student in result.Unmatched)
+                        {
+                            <tr>
+                                <td>@student.StudentNo</td>
+                                <td>@student.DisplayName</td>
+                                <td>@student.Major</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</section>
