@@ -4,7 +4,7 @@
 
 **Blocked by:** [#35 开放期内修改本人的待审陈述](35-edit-statement.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　录音补充 · 录音补充 · 基线验收后按需纳入  
 **需求**　S6 · P05 · P08 · P09 · K04  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 逐项验证三类对象的新增、查询、修改和删除或撤回等价动作，包括待审陈述修改。
-- [ ] 服务端只允许删除已关闭、未使用且无课题的批次。有关联、无权限或并发新增课题时安全拒绝，历史报名和课题不能硬删除。
+- [x] 逐项验证三类对象的新增、查询、修改和删除或撤回等价动作，包括待审陈述修改。
+- [x] 服务端只允许删除已关闭、未使用且无课题的批次。有关联、无权限或并发新增课题时安全拒绝，历史报名和课题不能硬删除。
 
 ## 交接
 
@@ -49,3 +49,27 @@
 - 部署命令：`./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentSecretPath -AppSecretPath $appPath`。部署后确认重复执行该脚本成功、末段已授予 `dbo.BatchDelete` 的 `EXECUTE`、无效会话返回 SQL 51200、无权限账号返回 SQL 51200。
 - 验收命令：`dotnet run --project tests/Graduation.Tests -c Release --no-build -- --manage-sql $appPath`。需确认开放批次拒绝删除、旧版本和不存在的批次被拒、关闭但存在课题或历史报名时拒绝且记录保留、关闭空批次删除成功且重放返回 404，以及多轮“删除批次 / 新增课题”并发测试恰有一方成功。
 - 待上述真实数据库结果与脚本重复部署结果回传后，再勾选本票两项验收并更新状态。
+
+### 2026-12-16 真实 TEST 验收与合并收口
+
+已将最新集成分支 `codex/graduation-integration`（`0cf2bc0447909b9c3592fe0338631750910e8f0d`，含 #44 结果公布）合入本分支，解决 `LoginTests.cs` 参数帮助清单冲突（同时保留 `--manage-sql` 与 `--correction-sql`），合并提交 `823ea04`。离线 Release 构建 6 个项目 0 错误、0 警告；默认完整 HTTP harness 全部 PASS；`tests/Test-DeploymentPlan.ps1` 两项 PASS。
+
+在隔离库 `Graduation_Test`（`l.kpoier.com:1344`，凭据仅通过本机秘密文件传入）按顺序重新部署并核对：
+
+```text
+database/030-topics.sql DFCE061A55B94F0EB7D0B47802E8FDC7C741538A3C28A5C55E0C99467177B289
+database/097-t39-manage-core-records.sql EF0B3E579C4816111B4AF3BA2C1ECC4A10554DBE977A9B0FF2CA57C4C174E6C1
+```
+
+随后执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --manage-sql <本机秘密文件>`，八项真实 TEST 检查全部 PASS：
+
+1. `097 BatchDelete` 拒绝无效会话与无权限账号。
+2. 学年 2699 批次新增、查询和修改。
+3. 学年 2699 批次开关、未关闭拒绝、旧版本与越权拒绝。
+4. 学年 2699 课题发布、查询和修改。
+5. 学年 2699 报名提交、查询、待审陈述修改和撤回，历史保留且无硬删除入口。
+6. 学年 2699 关闭后有关联拒绝、课题业务撤回保留历史、批次不删除。
+7. 学年 2698 关闭空批次删除、查询消失及重放 404。
+8. 并发删除批次与新增课题恰一方成功，另一方安全拒绝且无孤儿课题。
+
+测试后执行 `cleanup39.sql` 并核对 `inspect`：`other_sessions=0`、`other_transactions=0`、`other_open_tran=0`，恢复基线 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。本票两项验收已满足。
