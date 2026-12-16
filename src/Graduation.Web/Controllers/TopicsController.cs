@@ -92,6 +92,30 @@ public sealed class TopicsController(ITopicStore store) : Controller
         }
     }
 
+    [HttpPost("{id:long}/close")]
+    [RequiresPermission("topic.edit")]
+    public async Task<IActionResult> Close([FromRoute] long id, [FromForm] string? version,
+        [FromForm] bool confirmed, CancellationToken token)
+    {
+        if (ReadVersion(version) is not { } rv)
+            return BadRequest("版本无效，请刷新课题。");
+        if (!confirmed)
+            return BadRequest("请确认提前停止本题报名。");
+        try
+        {
+            await store.CloseAsync(Actor, id, rv, token);
+            return BackToDetails(id);
+        }
+        catch (TopicException error) when (error.Failure == TopicFailure.Changed)
+        {
+            return Conflict("课题已撤回、已关闭或已变更，请刷新详情。");
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
     private static byte[]? ReadVersion(string? version)
     {
         var bytes = new byte[8];

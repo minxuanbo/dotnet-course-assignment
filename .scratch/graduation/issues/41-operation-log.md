@@ -33,3 +33,9 @@
 - Release 离线回归通过：无参数套件；`--roles-http`、`--menu-http`、`--catalog-http`、`--exit-history-http`。`--deployment-plan database Graduation_Test` 确认扩展序列将 `101-audit-log.sql` 排在 `102-exit-history.sql` 之前，`101` 末批绑定应用登录。没有连接或修改任何数据库。上述测试使用内存认证/查询夹具，SQL 检查是源码顺序检查，不代表 SQL Server 已部署或实测。
 
 **真实 TEST 验收（待数据库代理执行）**　将 `database/101-audit-log.sql` 按 `GO` 批次、每个脚本单独事务，部署在既有扩展脚本序列中（自动部署计划会将 101 排在 102 之前），末批绑定现有受限应用用户。验证重复部署、只新增 `dbo.AuditLogList` 的 EXECUTE、`audit.read` 初始仅授予管理员角色、查询权限不能执行业务写过程；再以 TEST 中授权的账号实际创建/更新授权、提交与撤回报名、通过/不通过审核、办理退出、编辑/撤回课题，核对各成功动作均有对应日志，故意回滚或触发失败不留成功行，按操作者/时间/动作/对象筛选与分页/空态正确，并确认既有退出及课题撤回记录仍独立可读。此项尚未执行，两个验收条件保持未勾选。
+
+### 2026-12-16 · 合并最新集成与回归复核
+
+- 已将 `codex/graduation-integration`（`81cc3c22aac2ef8d6e848af75f3b0695144584e2`，包含 #36 PDF 与 #42 提前关闭课题）合入本票分支。合并无需手工解决冲突；#41 审计实现及 `database/101-audit-log.sql` 保留，#42 的 `database/098-t42-close-topic.sql` 和 `LoginTests` 测试入口同时纳入。
+- Windows / .NET SDK 10.0.401：`dotnet build Graduation.sln -c Release --no-restore` 成功，6 个项目，0 错误、0 警告；`dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release --no-build` 默认离线套件通过，包含 #41 与 #42 覆盖；单独运行 `--audit-log-http` 通过。
+- `database/101-audit-log.sql` SHA-256 仍为 `49981B119F9213F61E52890D1FC6D11883675FB76A165DE046655BC68BBCA7E4`，本次未修改迁移。`git diff --check` 通过。未连接数据库，真实 TEST 验收和两项验收条件状态不变。
