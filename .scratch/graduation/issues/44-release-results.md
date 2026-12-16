@@ -31,3 +31,11 @@
 待数据库负责人在隔离 `Graduation_Test` 执行 104 与夹具后运行 `dotnet run -c Release --project tests/Graduation.Tests/Graduation.Tests.csproj -- --result-release-sql <本机秘密文件>`。该测试验证真实 SQL 授权、批次版本、审核结束边界、一次性并发公布、公布前后 `Application`/`ApprovedAt`/名额快照不变，以及学生 TopicDiscovery 统计和详情提示。当前未连接或修改数据库，此项仍未验收。
 
 迁移 SHA-256：`1D1B0F9CF5A364749D9E99BA7DDEE0A9DF3D7D2152996DB847D4A4A4192ACEFA`。
+
+### 2026-12-16 合并最新集成后的离线复核
+
+已将 `codex/graduation-integration`（`81cc3c22aac2ef8d6e848af75f3b0695144584e2`，含 #36 PDF 与 #42 提前关闭）合入本分支。合并提交：`db66d2a`。保留 #44 结果隐藏/公布逻辑及 #36/#42 页面、存储过程和测试入口；`050-applications.sql`、`080-my-result.sql` 与 #44 原提交内容一致，`104-result-release.sql` 未变，哈希仍为上列值。
+
+合并碰撞中 #44 使用 SQL 错误号 `51510` 表示结果尚未公布；#42 的提前关闭错误调整为 `51511` 并映射到 `TopicClosed`，避免覆盖结果公布错误映射。更新后的 `database/098-t42-close-topic.sql` SHA-256：`A4CBAA2FE61599FDCDE56A9A0E5512ACE12C711062440594CE04A19BEE0A2059`。
+
+离线复核（Windows / .NET SDK `10.0.401`）：`dotnet restore Graduation.sln --ignore-failed-sources`、`dotnet build Graduation.sln -c Release --no-restore`、`dotnet run --no-build -c Release --project tests/Graduation.Tests/Graduation.Tests.csproj` 均通过。HTTP harness 覆盖 #44 模式/公布权限、防伪、待公布中性状态与恢复结果，以及 #36 附件校验/存储/鉴权、#42 匿名拒绝和关闭请求版本/确认校验。未连接 SQL Server；结果公布、PDF、提前关闭的真实 SQL 集成验收仍待在隔离库运行，本票验收框保持未勾选。
