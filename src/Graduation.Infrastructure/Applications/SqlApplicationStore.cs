@@ -54,14 +54,21 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
         command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
     }
 
+    public Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token) =>
+        ReviewAsync("dbo.ReviewApprove", actor, topicId, applicationId, version, null, token);
+
     public Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason,
         CancellationToken token) =>
-        ExecuteAsync("dbo.ReviewReject", actor, command =>
+        ReviewAsync("dbo.ReviewReject", actor, topicId, applicationId, version, reason, token);
+
+    private Task ReviewAsync(string procedure, SessionKey actor, long topicId, long applicationId, byte[] version,
+        string? reason, CancellationToken token) =>
+        ExecuteAsync(procedure, actor, command =>
         {
             command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
             command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
             command.Parameters.Add("@Version", SqlDbType.VarBinary, 8).Value = version;
-            command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = (object?)reason ?? DBNull.Value;
+            if (reason != null) command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = reason;
             return command.ExecuteNonQueryAsync(token);
         }, token);
 

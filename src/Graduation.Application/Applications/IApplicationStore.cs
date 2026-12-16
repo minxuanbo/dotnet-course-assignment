@@ -41,6 +41,7 @@ public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title
 
 public interface IApplicationStore
 {
+    Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token);
     Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token);
     Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);

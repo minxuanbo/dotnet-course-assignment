@@ -5,6 +5,8 @@
     <h1>请核对报名名单</h1>
     <p role="alert">@(Model switch
     {
+        ApplicationFailure.Admitted => "该生已有通过记录，不能再次通过。",
+        ApplicationFailure.Full => "课题名额已满，该生仍待审核。",
         ApplicationFailure.ReviewClosed => "当前不在审核期内。",
         ApplicationFailure.Invalid => "不通过理由不能超过 500 字。",
         ApplicationFailure.Unavailable => "服务暂不可用，请先刷新名单核实结果。",
