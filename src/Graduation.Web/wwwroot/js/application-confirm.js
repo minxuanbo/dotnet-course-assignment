@@ -1,6 +1,7 @@
-for (const form of document.querySelectorAll(".application form[data-confirm]")) {
+for (const form of document.querySelectorAll("form[data-confirm]")) {
     const button = form.querySelector("button");
     form.addEventListener("submit", event => {
+        if (event.defaultPrevented) return;
         if (button.disabled || !window.confirm(form.dataset.confirm)) {
             event.preventDefault();
             return;

@@ -170,7 +170,7 @@ internal static class ReplyHttpTests
             Require(detail.StatusCode == HttpStatusCode.Forbidden && !html.Contains(marker), "未接受时不得读取详情。");
     }
 
-    private static (string Id, string Version) ReplyForm(string html)
+    internal static (string Id, string Version) ReplyForm(string html)
     {
         var id = Regex.Match(html, @"/me/invitations/(\d+)/accept");
         var version = Regex.Match(html, "name=\"Version\" value=\"([0-9A-F]{16})\"");
