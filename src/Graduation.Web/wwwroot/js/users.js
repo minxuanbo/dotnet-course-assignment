@@ -1,5 +1,6 @@
 const editor = document.querySelector(".user-editor form");
 if (editor) {
+    editor.noValidate = true;
     const fields = [...editor.querySelectorAll("input:not([type=hidden]), select")];
     const { StudentNo, MajorId } = editor.elements;
     function validate(field) {
@@ -13,7 +14,9 @@ if (editor) {
 
     for (const field of fields) {
         if (field.classList.contains("input-validation-error")) field.setAttribute("aria-invalid", "true");
-        field.addEventListener("blur", () => validate(field));
+        field.addEventListener("blur", () => {
+            if (field.getAttribute("aria-invalid") !== "true") validate(field);
+        });
         field.addEventListener("input", () => {
             if (field.hasAttribute("aria-invalid")) validate(field);
             const paired = field === StudentNo ? MajorId : field === MajorId ? StudentNo : null;

@@ -1,6 +1,9 @@
 using System.Net;
 using Graduation.Application.Authentication;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
+using Graduation.Application.Users;
+using Graduation.Infrastructure.Users;
 using Graduation.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Logging;
@@ -9,6 +12,16 @@ using WebProgram = Graduation.Web.Program;
 
 internal static class UserHttpTests
 {
+    public static async Task AnonymousRequiresLoginAsync(HttpClient client)
+    {
+        using var list = await client.GetAsync("/users");
+        Require(list.StatusCode == HttpStatusCode.Redirect && list.Headers.Location?.AbsolutePath == "/login",
+            "匿名用户查看列表应跳转登录。");
+        using var write = await client.PostAsync("/users", null);
+        Require(write.StatusCode == HttpStatusCode.Unauthorized, "匿名用户新建账号应返回 401。");
+        Console.WriteLine("PASS #06 匿名检索和新建用户均被拒");
+    }
+
     public static async Task RunAsync(string path)
     {
         var secrets = AuthSecrets.Read(path);
@@ -20,6 +33,8 @@ internal static class UserHttpTests
             EnvironmentName = "Production"
         });
         builder.Logging.ClearProviders();
+        var logs = new AuthSqlHttpTests.PasswordTestLogs();
+        builder.Logging.AddProvider(logs);
         builder.Configuration["ConnectionStrings:Graduation"] = secrets.ConnectionString;
         await using var app = WebProgram.Build(builder);
         app.Urls.Add("https://127.0.0.1:0");
@@ -47,6 +62,7 @@ internal static class UserHttpTests
         Require(html.Contains("系统管理员") && !html.Contains("陈岚"), "检索应只返回匹配的账号。");
         Console.WriteLine("PASS #06 管理员按登录名和状态检索");
 
+        Require((await ReadAsync(admin, "/workspace")).Contains("href=\"/users\""), "缺少用户管理入口。");
         var pageOne = await ReadAsync(admin, "/users?pageSize=10");
         var next = Capture(pageOne, "<a href=\"([^\"]+)\">下一页</a>");
         var pageTwo = await ReadAsync(admin, next);
@@ -130,6 +146,16 @@ internal static class UserHttpTests
             using var denied = await ChangeAsync(student, endpoint + action, token, version);
             Require(denied.StatusCode == HttpStatusCode.Forbidden, "越权执行 " + action + " 应拒绝。");
         }
+        var account = await new SqlAccountAuthStore(secrets.ConnectionString).FindLoginAsync(login, default);
+        Require(account?.Account.Id == long.Parse(id), "仅对本轮账号检查存储过程越权。");
+        try
+        {
+            var users = new SqlUserStore(secrets.ConnectionString);
+            await users.ChangeAsync(new SessionKey(account!.Account.Id, account.SessionVersion),
+                account.Account.Id, Convert.FromHexString(version), "disable", null, default);
+            throw new InvalidOperationException("普通账号直接调用停用过程必须被拒。");
+        }
+        catch (UserOperationException ex) when (ex.Failure == UserFailure.Forbidden) { }
         var adminToken = fields["__RequestVerificationToken"];
         using var unconfirmed = await ChangeAsync(admin, endpoint + "disable", adminToken, version, false);
         Require(unconfirmed.StatusCode == HttpStatusCode.BadRequest, "未确认不能停用。");
@@ -148,9 +174,9 @@ internal static class UserHttpTests
         Require(restored.Headers.Location?.OriginalString == "/workspace", "恢复后应能登录。");
         Console.WriteLine("PASS #06 越权拒绝、停用确认、票据失效、禁登、身份保留、恢复登录");
 
-        using var forbiddenReset = await ChangeAsync(student, endpoint + "reset", token, Version(await ReadAsync(admin, query)));
-        Require(forbiddenReset.StatusCode == HttpStatusCode.Forbidden, "学生不得重置密码。");
         var currentVersion = Version(await ReadAsync(admin, query));
+        using var forbiddenReset = await ChangeAsync(student, endpoint + "reset", token, currentVersion);
+        Require(forbiddenReset.StatusCode == HttpStatusCode.Forbidden, "学生不得重置密码。");
         using var stale = await ChangeAsync(admin, endpoint + "reset", adminToken, version);
         Require(stale.StatusCode == HttpStatusCode.Conflict, "旧版本重置应返回 409。");
         using var incomplete = await ChangeAsync(admin, endpoint + "reset", adminToken, currentVersion, false);
@@ -164,8 +190,13 @@ internal static class UserHttpTests
         using var fresh = Create(address);
         using var tempLogin = await SignInAsync(fresh, login, temporary);
         Require(tempLogin.Headers.Location?.OriginalString == "/account/password", "重置后须首登改密。");
-        await ChangePasswordAsync(fresh, temporary);
+        var replacement = await ChangePasswordAsync(fresh, temporary);
         Require(await auth.SignInAsync(login, temporary, default) == null, "改密后临时密码不能复用。");
+        var settings = app.Configuration.AsEnumerable().Select(entry => entry.Value ?? "");
+        Require(!logs.Messages.IsEmpty && new[] { initial, password, temporary, replacement }.All(secret =>
+            !logs.Messages.Concat(settings).Any(value => value.Contains(secret, StringComparison.Ordinal))),
+            "应用日志与配置不得包含本轮用户口令。");
+        Console.WriteLine("PASS #06 存储过程拒绝越权、重置前口令失效、临时口令改密后失效、配置和服务日志无本轮口令");
         var after = await ReadAsync(admin, query);
         Require(!after.Contains(temporary), "密码只可展示一次。");
         using var cleanup = await ChangeAsync(admin, endpoint + "disable", adminToken, Version(after));
