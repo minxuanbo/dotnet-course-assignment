@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** in-progress
+**Status:** done
 
 **范围**　录音补充 · 录音补充 · 基线验收后按需纳入  
 **需求**　S4 · R1 · R4 · K06 · P05  
@@ -16,7 +16,7 @@
 ## 验收条件
 
 - [x] 界面和服务端均拒绝提前开始审核，检查既有不符合配置并明确提示，不静默修改历史时间。
-- [ ] 时间相等时不能再报名但可审核。待审学生在报名截止后仍可撤回。
+- [x] 时间相等时不能再报名但可审核。待审学生在报名截止后仍可撤回。
 
 ## 对照原设计验证
 
@@ -43,3 +43,11 @@ Edge 无头加载离线测试渲染的编辑表单和实际 batches.js，用 che
 执行 `dotnet.exe build Graduation.sln -c Release --no-restore`，0 警告、0 错误。`dotnet.exe tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll` 无参数 24 项、`--roles-http` 1 项、`--menu-http` 3 项、`--race-check` 1 项均通过。
 
 **X01 与待验项**　核对 4477520 至本票 020、040、050、055、060、065 未变化。报名和审核沿用数据库 UTC 左闭右开判断，撤回不检查时间窗。[#28 固定时点](../evidence/28/preflight.db.json) 和 [TEST 记录](../evidence/28/release-sql.txt) 第 30、93 行已验证排队到期拒绝及截止后本人撤回。本轮未重跑排队竞争。已将 091 和 [TEST 回滚夹具](../../../tests/Graduation.Tests/Sql/ReviewOrderFixture.sql) 交给指定 db agent，待确认独占窗口后验证直接写入拒绝、历史冲突、同一交界时刻、间隔、截止后撤回与审核。本人未连接数据库。
+
+### 2026-12-16 · 数据库验收（指定 db agent 执行）
+
+以下结果由指定 db agent 在隔离 `Graduation_Test` 执行并回传，本人未直接连接数据库。
+
+- `database/091-t37-review-order.sql`（SHA-256 `DB2B88E2A1DE3F1EDE6CA55F4802189D4D2BC0392EF7ECC53D4285775F34C08D`）三段 GO 批次在同一事务中部署成功，末段绑定现有受限 `@AppLogin`。
+- `tests/Graduation.Tests/Sql/ReviewOrderFixture.sql`（SHA-256 `65FBA414CE791EA13DB144BCEC76982C5FB23AFA1D9483695C24868700FAD5AA`）执行输出 `PASS`。夹具断言覆盖直接调用 `BatchSave` 提前审核返回 51206、默认关闭时重叠批次仍可保存、过滤空页仍回报历史冲突且不改原时间、时间相等和无缝切换可保存、留出间隔可保存、半开区间边界与报名开关关闭时审核不受影响，以及报名截止后待审学生可撤回且审核可办理。
+- 验收后 9998 学年无残留，`Graduation_Test` 空闲。
