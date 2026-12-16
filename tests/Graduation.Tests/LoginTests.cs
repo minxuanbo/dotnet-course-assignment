@@ -174,8 +174,6 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     await AuthSqlHttpTests.RunAsync(secretPath, command);
     return;
 }
-if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -183,6 +181,14 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     EnvironmentName = "Production"
 });
 builder.Logging.ClearProviders();
+
+if (args is ["--menu-http"])
+{
+    await MenuHttpTests.RunAsync(builder);
+    return;
+}
+if (args.Length != 0)
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
