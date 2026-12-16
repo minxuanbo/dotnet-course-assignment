@@ -115,14 +115,15 @@ internal static class InvitationHttpTests
         return await client.PostAsync($"{topic}/invitations", form);
     }
 
-    internal static async Task<string> PublishAsync(HttpClient client, string title)
+    internal static async Task<string> PublishAsync(HttpClient client, string title,
+        string year = "2217–2218 学年", string major = "邀请验收专业")
     {
         using var page = await client.GetAsync("/topics/new");
         var html = await HtmlAsync(page);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["BatchId"] = TopicHttpTests.OptionId(html, "2217–2218 学年"),
-            ["MajorIds"] = TopicHttpTests.OptionId(html, "邀请验收专业"),
+            ["BatchId"] = TopicHttpTests.OptionId(html, year),
+            ["MajorIds"] = TopicHttpTests.OptionId(html, major),
             ["Title"] = title, ["Summary"] = "联合指导", ["Requirements"] = "了解数据库", ["Quota"] = "1",
             ["__RequestVerificationToken"] = await TokenAsync(page)
         });

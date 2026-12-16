@@ -4,7 +4,10 @@ namespace Graduation.Application.Topics;
 
 public sealed record TopicOptions(IReadOnlyList<(long Id, short Year)> Batches, IReadOnlyList<(long Id, string Name)> Majors);
 
-public sealed record PublishTopic(long BatchId, string Title, string Summary, string Requirements, int Quota, long[] MajorIds);
+public sealed record TopicInput(string Title, string Summary, string Requirements, int Quota, long[] MajorIds);
+
+public sealed record EditableTopic(string Title, string Summary, string Requirements, int Quota, short Year,
+    string Lead, byte[] Version, IReadOnlyList<(long Id, string Name)> Majors, long[] Selected);
 
 public sealed record Publication(string Title, string Summary, string Requirements, int Quota,
     short SchoolYear, string Lead, IReadOnlyList<string> Majors);
@@ -39,7 +42,8 @@ public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(l
     List<(long Id, string Name)> Teachers, List<string> Statuses, int Total, List<TopicRow> Rows);
 
 public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
-    DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction);
+    DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction,
+    byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason);
 
 public interface ITopicStore
 {
@@ -49,12 +53,15 @@ public interface ITopicStore
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
     Task<TopicDetails> DetailsAsync(SessionKey actor, long id, CancellationToken token);
     Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token);
+    Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token);
     Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token);
-    Task<long> PublishAsync(SessionKey actor, PublishTopic topic, CancellationToken token);
+    Task WithdrawAsync(SessionKey actor, long id, byte[] version, string reason, CancellationToken token);
+    Task EditAsync(SessionKey actor, long id, byte[] version, TopicInput topic, CancellationToken token);
+    Task<long> PublishAsync(SessionKey actor, long batchId, TopicInput topic, CancellationToken token);
     Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token);
 }
 
-public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Withdrawn, InviteeUnavailable, InvitationChanged, Unavailable }
+public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Changed, Withdrawn, InviteeUnavailable, InvitationChanged, Unavailable }
 
 public sealed class TopicException(TopicFailure failure) : Exception
 {

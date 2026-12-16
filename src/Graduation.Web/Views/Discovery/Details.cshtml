@@ -17,6 +17,12 @@
         <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
         <dt>报名（北京时间）</dt><dd>@Beijing(Model.RegStart) 至 @Beijing(Model.RegEnd)</dd>
         <dt>审核（北京时间）</dt><dd>@Beijing(Model.ReviewStart) 至 @Beijing(Model.ReviewEnd)</dd>
+        @if (Model.WithdrawnAt is { } withdrawn)
+        {
+            <dt>撤回人</dt><dd>@Model.WithdrawnBy</dd>
+            <dt>撤回时间（北京时间）</dt><dd>@withdrawn.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")</dd>
+            <dt>撤回原因</dt><dd>@Model.WithdrawReason</dd>
+        }
     </dl>
     @if (Model.Mismatch)
     {
@@ -33,6 +39,10 @@
     }
     <div class="topic-actions">
         <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+        @if (Model.LeadVersion is not null && topic.Approved == 0 && permissions.Contains("topic.edit"))
+        {
+            <a asp-controller="Topics" asp-action="Edit" asp-route-id="@topic.Id">编辑课题</a>
+        }
         @if (permissions.Contains("roster.read") && permissions.Contains("topic.participating"))
         {
             <a href="/topics/@topic.Id/applications">报名名单</a>
@@ -42,4 +52,22 @@
             <a href="/me/applications">我的报名</a>
         }
     </div>
+    @if (Model.LeadVersion is { } version && topic.Approved == 0 && permissions.Contains("topic.withdraw"))
+    {
+        <form id="topic-form" class="withdraw-topic" method="post" asp-controller="Topics" asp-action="Withdraw"
+              asp-route-id="@topic.Id" data-confirm="确认撤回《@topic.Title》？待审报名将失效，待响应邀请将取消，课题不可恢复。">
+            <input type="hidden" name="Version" value="@Convert.ToHexString(version)">
+            <div class="field">
+                <label for="Reason">撤回原因 <span aria-hidden="true">*</span></label>
+                <textarea id="Reason" name="Reason" rows="3" required maxlength="500"
+                          class="@(ViewData.ModelState.IsValid ? null : "input-validation-error")"
+                          aria-describedby="reason-error reason-hint">@ViewData["Reason"]</textarea>
+                <span class="field-error" id="reason-error" data-valmsg-for="Reason">@ViewData.ModelState["Reason"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+                <small id="reason-hint">撤回后课题只读，待审报名将失效，待响应邀请将取消。</small>
+            </div>
+            <button type="submit">撤回课题</button>
+        </form>
+        <script src="~/js/topics.js" type="module"></script>
+        <script src="~/js/application-confirm.js" type="module"></script>
+    }
 </section>
