@@ -1,0 +1,204 @@
+{
+  "browser": "Edge",
+  "version": "159.0.4402.55",
+  "year": 7599,
+  "prefix": "UI26-652d14b1d3-E1920",
+  "measurements": [
+    {
+      "page": "P13-accepted",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P12-invite",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P08-published",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P02-users",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P04-grant",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P03-roles",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P05-batch",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P01-password",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P09-empty",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P06-filter",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P07-detail",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P06-narrow",
+      "width": 390,
+      "height": 844,
+      "client": 390,
+      "scroll": 390
+    },
+    {
+      "page": "P06-empty",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P09-withdrawn",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P09-double",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-pending",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-approved",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P09-invalidated",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-conflict",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P07-full",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-confirm",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-released",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P09-after-exit",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P11-exited",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P10-replaced",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P11-result",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P14-主指导",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    },
+    {
+      "page": "P14-联合指导",
+      "width": 1920,
+      "height": 1080,
+      "client": 1920,
+      "scroll": 1920
+    }
+  ]
+}
