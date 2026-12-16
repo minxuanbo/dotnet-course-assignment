@@ -12,6 +12,33 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
     private readonly string? connectionString = string.IsNullOrWhiteSpace(sql)
         ? null : GraduationSqlConnection.ForCourseDatabase(sql).ConnectionString;
 
+    public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token) =>
+        ExecuteAsync("dbo.SendInvitation", actor, command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
+            command.Parameters.Add("@InviteeId", SqlDbType.BigInt).Value = inviteeId;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
+    public Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token) =>
+        ExecuteAsync("dbo.InvitationList", actor, async command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = query.TopicId;
+            command.Parameters.Add("@Candidates", SqlDbType.Bit).Value = query.Candidates;
+            command.Parameters.Add("@Query", SqlDbType.NVarChar, 80).Value = query.Search;
+            command.Parameters.Add("@Page", SqlDbType.Int).Value = query.Page;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = query.PageSize;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var rows = new List<InvitationRow>();
+            var list = new InvitationList(query, reader.GetString(0), reader.GetInt32(1), rows);
+            await reader.NextResultAsync(token);
+            while (await reader.ReadAsync(token))
+                rows.Add(new InvitationRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4)));
+            return list;
+        }, token);
+
     public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token) =>
         ExecuteAsync("dbo.TopicDiscovery", actor, async command =>
         {
@@ -126,7 +153,9 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
         {
             throw new TopicException(error.Number switch
             {
-                51400 => TopicFailure.Forbidden,
+                51400 or 51700 => TopicFailure.Forbidden,
+                51701 => TopicFailure.Withdrawn,
+                51702 => TopicFailure.InviteeUnavailable,
                 51401 => TopicFailure.InvalidBatch,
                 51402 => TopicFailure.InvalidMajors,
                 51403 => TopicFailure.InvalidFields,

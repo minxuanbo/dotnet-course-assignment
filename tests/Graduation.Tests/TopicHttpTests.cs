@@ -25,10 +25,35 @@ internal static class TopicHttpTests
         Console.WriteLine("PASS 匿名访问发布页及确认页需登录，匿名发布返回 401");
     }
 
+    public static async Task<(WebApplication, Uri, string)> StartAsync(string secretPath)
+    {
+        var secrets = AuthSecrets.Read(secretPath);
+        Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
+            "课题 HTTP 验收只使用 Graduation_Test。");
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
+            EnvironmentName = "Production"
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Graduation"] = secrets.ConnectionString
+        });
+        builder.Logging.ClearProviders();
+        var app = WebProgram.Build(builder);
+        app.Urls.Add("https://127.0.0.1:0");
+        await app.StartAsync();
+
+        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+        var password = secrets.Passwords["T01"];
+        return (app, address, password);
+    }
+
     public static async Task RunSqlAsync(string secretPath)
     {
-        var (server, address, password) = await StartTopicServerAsync(secretPath);
-        await using var app = server;
+        var (host, address, password) = await StartAsync(secretPath);
+        await using var app = host;
         using var lead = Create(address);
         using var other = Create(address);
         await SignInFixtureAsync(lead, "lead", password);
@@ -104,38 +129,13 @@ internal static class TopicHttpTests
         Console.WriteLine($"PASS 发布 HTTP 校验、回显、权限、防伪、主指导、专业关联及并发。验收批次标记 {marker}");
     }
 
-    internal static async Task<(WebApplication App, Uri Address, string Password)> StartTopicServerAsync(string secretPath)
-    {
-        var secrets = AuthSecrets.Read(secretPath);
-        Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
-            "课题 HTTP 验收只使用 Graduation_Test。");
-
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
-            EnvironmentName = "Production"
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Graduation"] = secrets.ConnectionString
-        });
-        builder.Logging.ClearProviders();
-        var app = WebProgram.Build(builder);
-        app.Urls.Add("https://127.0.0.1:0");
-        await app.StartAsync();
-
-        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
-        var password = secrets.Passwords["T01"];
-        return (app, address, password);
-    }
-
     private static async Task SignInFixtureAsync(HttpClient client, string suffix, string password)
     {
         using var login = await SignInAsync(client, $"fixture10-{suffix}", password);
         Require(login.StatusCode == HttpStatusCode.SeeOther, $"验收账号 {suffix} 登录返回 {(int)login.StatusCode}，预期 303。");
     }
 
-    private static string OptionId(string html, string label)
+    public static string OptionId(string html, string label)
     {
         var option = Regex.Match(html, $"<option[^>]*value=\"([0-9]+)\"[^>]*>{Regex.Escape(label)}</option>");
         Require(option.Success, $"发布表单缺少验收选项 {label}。");

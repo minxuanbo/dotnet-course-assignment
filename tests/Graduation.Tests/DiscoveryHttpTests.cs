@@ -72,7 +72,7 @@ internal static class DiscoveryHttpTests
 
     public static async Task RunSqlAsync(string secretPath)
     {
-        var (server, address, password) = await TopicHttpTests.StartTopicServerAsync(secretPath);
+        var (server, address, password) = await TopicHttpTests.StartAsync(secretPath);
         await using var app = server;
         using var student = Create(address);
         using var login = await SignInAsync(student, "fixture11-student", password);

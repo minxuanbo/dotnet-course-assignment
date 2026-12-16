@@ -1,0 +1,15 @@
+@using Graduation.Application.Topics
+@model TopicFailure
+<section class="login-panel">
+    <h1>无法处理邀请</h1>
+    @if (Model == TopicFailure.Withdrawn)
+    {
+        <p>课题已撤回，无法再发出邀请。</p>
+    }
+    else
+    {
+        <p>@(Model == TopicFailure.InviteeUnavailable ? "该教师不符合邀请条件或已有邀请。" : "服务暂不可用，请先核对邀请进度再重试。")</p>
+        <a asp-action="Index" asp-route-id="@ViewContext.RouteData.Values["id"]">刷新邀请进度</a>
+    }
+    <a href="/workspace">返回工作区</a>
+</section>

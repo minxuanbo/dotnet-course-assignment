@@ -9,6 +9,12 @@ public sealed record PublishTopic(long BatchId, string Title, string Summary, st
 public sealed record Publication(string Title, string Summary, string Requirements, int Quota,
     short SchoolYear, string Lead, IReadOnlyList<string> Majors);
 
+public sealed record InvitationQuery(long TopicId, bool Candidates, string Search, int Page, int PageSize);
+
+public sealed record InvitationRow(long Id, string Name, string EmployeeNo, string? State, DateTime? SentAt);
+
+public sealed record InvitationList(InvitationQuery Query, string Title, int Total, IReadOnlyList<InvitationRow> Rows);
+
 public sealed record TopicFilter(short? Year = null, long? MajorId = null, long? TeacherId = null,
     string? Q = null, string? Status = null, int Page = 1, int PageSize = 20);
 
@@ -26,6 +32,8 @@ public sealed record TopicDetails(TopicRow Topic, string Summary, string Require
 
 public interface ITopicStore
 {
+    Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
+    Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
     Task<TopicDetails> DetailsAsync(SessionKey actor, long id, CancellationToken token);
     Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token);
     Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token);
@@ -33,7 +41,7 @@ public interface ITopicStore
     Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token);
 }
 
-public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Unavailable }
+public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Withdrawn, InviteeUnavailable, Unavailable }
 
 public sealed class TopicException(TopicFailure failure) : Exception
 {
