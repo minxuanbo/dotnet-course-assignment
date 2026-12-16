@@ -15,6 +15,17 @@ public sealed record InvitationRow(long Id, string Name, string EmployeeNo, stri
 
 public sealed record InvitationList(InvitationQuery Query, string Title, int Total, IReadOnlyList<InvitationRow> Rows);
 
+public sealed record InboxQuery(string? Q = null, int Page = 1, int PageSize = 20)
+{
+    public string Search => Q?.Trim() ?? "";
+    public bool IsValid => Search.Length <= 120 && Page > 0 && PageSize is 10 or 20 or 50;
+}
+
+public sealed record ReceivedInvitation(long Id, string Title, string Inviter, DateTime SentAt, string State,
+    DateTime? HandledAt, byte[] Version);
+
+public sealed record InvitationInbox(InboxQuery Query, int Total, IReadOnlyList<ReceivedInvitation> Rows);
+
 public sealed record TopicFilter(short? Year = null, long? MajorId = null, long? TeacherId = null,
     string? Q = null, string? Status = null, int Page = 1, int PageSize = 20);
 
@@ -32,6 +43,8 @@ public sealed record TopicDetails(TopicRow Topic, string Summary, string Require
 
 public interface ITopicStore
 {
+    Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token);
+    Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token);
     Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
     Task<TopicDetails> DetailsAsync(SessionKey actor, long id, CancellationToken token);
@@ -41,7 +54,7 @@ public interface ITopicStore
     Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token);
 }
 
-public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Withdrawn, InviteeUnavailable, Unavailable }
+public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Withdrawn, InviteeUnavailable, InvitationChanged, Unavailable }
 
 public sealed class TopicException(TopicFailure failure) : Exception
 {

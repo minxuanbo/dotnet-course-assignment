@@ -1,0 +1,70 @@
+@using Graduation.Web.Models
+@model Graduation.Application.Topics.InvitationInbox
+@{ var filter = Model.Query; }
+<link rel="stylesheet" href="~/css/batches.css">
+<link rel="stylesheet" href="~/css/invitations.css">
+<script src="~/js/invitations.js" defer></script>
+<section class="batch-panel" aria-labelledby="heading" id="invitations">
+    <h1 id="heading">收到的邀请</h1>
+    <partial name="_InvitationFilters" model="(filter.Search, filter.PageSize, true)" />
+    @if (Model.Rows.Count == 0)
+    {
+        if (filter.Search.Length > 0)
+        {
+            <p>没有符合条件的记录。<a asp-action="Index">清空筛选</a></p>
+        }
+        else
+        {
+            <p>暂无邀请。</p>
+        }
+    }
+    else
+    {
+        <p>接受后，你将成为该课题的联合指导教师。以下时间均为北京时间。</p>
+        <div class="batch-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">课题</th>
+                        <th scope="col">发起人</th>
+                        <th scope="col">发送时间</th>
+                        <th scope="col">状态</th>
+                        <th scope="col">操作或处理时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <th scope="row">@row.Title</th>
+                            <td>@row.Inviter</td>
+                            <td>@BatchForm.Beijing(row.SentAt)</td>
+                            <td>@(row.State switch { "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", _ => "已取消" })</td>
+                            <td>
+                                @if (row.State == "Waiting")
+                                {
+                                    <div class="batch-actions">
+                                        @foreach (var (action, label) in new[] { ("Accept", "接受"), ("Decline", "拒绝") })
+                                        {
+                                            <form method="post" asp-action="@action" asp-route-id="@row.Id"
+                                                  asp-route-q="@filter.Search" asp-route-page="@filter.Page"
+                                                  asp-route-pageSize="@filter.PageSize">
+                                                <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
+                                                <button type="submit">@label</button>
+                                            </form>
+                                        }
+                                    </div>
+                                }
+                                else if (row.HandledAt is DateTime handled)
+                                {
+                                    @BatchForm.Beijing(handled, "yyyy-MM-dd HH:mm:ss.fff")
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <partial name="_InvitationPager" model="(filter.Search, filter.Page, filter.PageSize, Model.Total)" />
+</section>

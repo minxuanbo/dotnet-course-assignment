@@ -12,6 +12,33 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
     private readonly string? connectionString = string.IsNullOrWhiteSpace(sql)
         ? null : GraduationSqlConnection.ForCourseDatabase(sql).ConnectionString;
 
+    public Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token) =>
+        ExecuteAsync("dbo.RespondInvite", actor, command =>
+        {
+            command.Parameters.Add("@InvitationId", SqlDbType.BigInt).Value = invitationId;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            command.Parameters.Add("@Accept", SqlDbType.Bit).Value = accept;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
+    public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) =>
+        ExecuteAsync("dbo.InvitationInbox", actor, async command =>
+        {
+            command.Parameters.Add("@Query", SqlDbType.NVarChar, 120).Value = query.Search;
+            command.Parameters.Add("@Page", SqlDbType.Int).Value = query.Page;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = query.PageSize;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var rows = new List<ReceivedInvitation>();
+            var inbox = new InvitationInbox(query, reader.GetInt32(0), rows);
+            await reader.NextResultAsync(token);
+            while (await reader.ReadAsync(token))
+                rows.Add(new ReceivedInvitation(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
+                    reader.GetDateTime(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
+                    reader.GetFieldValue<byte[]>(6)));
+            return inbox;
+        }, token);
+
     public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token) =>
         ExecuteAsync("dbo.SendInvitation", actor, command =>
         {
@@ -156,6 +183,7 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
                 51400 or 51700 => TopicFailure.Forbidden,
                 51701 => TopicFailure.Withdrawn,
                 51702 => TopicFailure.InviteeUnavailable,
+                51801 => TopicFailure.InvitationChanged,
                 51401 => TopicFailure.InvalidBatch,
                 51402 => TopicFailure.InvalidMajors,
                 51403 => TopicFailure.InvalidFields,

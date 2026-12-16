@@ -6,7 +6,7 @@ panel.addEventListener("submit", event => {
         event.preventDefault();
         return;
     }
-    loading.textContent = event.target.method === "post" ? "正在发送…" : "正在加载…";
+    loading.textContent = event.target.method === "post" ? "正在提交…" : "正在加载…";
     for (const button of panel.querySelectorAll("button")) button.disabled = true;
 });
 
