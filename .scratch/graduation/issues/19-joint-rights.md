@@ -35,3 +35,7 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · #19 独立夹具已就绪，请主会话协调部署
+
+#25 释放后，仅在 Graduation_Test、070 之后单批执行一次 [JointRightsFixture.sql](../../../tests/Graduation.Tests/Sql/JointRightsFixture.sql)。脚本自带事务，只有 DML。唯一参数 `@FixtureHashes nvarchar(max)`，沿用 #16 的 T01 测试口令生成 **6** 个独立随机盐 Identity 哈希组成 JSON 数组。新增 fixture19-0 至 5，关联现有教师或学生角色，学年 2219、协同甲乙两题、四份报名。无业务过程及授权变更，不修改种子。收到部署完成及放行后才运行联调。

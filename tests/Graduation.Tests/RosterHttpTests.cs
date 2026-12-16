@@ -200,7 +200,7 @@ internal static class RosterHttpTests
         return await client.PostAsync($"/topics/{topicId}/applications/{row.Id}/reject?q=fixture14&pageSize=10", form);
     }
 
-    private static async Task<string> FindAsync(HttpClient client, string title)
+    internal static async Task<string> FindAsync(HttpClient client, string title)
     {
         using var list = await client.GetAsync("/topics?q=" + title);
         var match = Regex.Match(await HtmlAsync(list), "href=\"(/topics/[0-9]+)");
