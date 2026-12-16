@@ -1,0 +1,93 @@
+@using Graduation.Application.Favorites
+@model FavoriteList
+@{
+    var f = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", "Favorites", f with { Page = page });
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<section class="topic-panel catalog">
+    <h1>我的收藏</h1>
+    @if (TempData["FavoriteMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
+    <form action="/me/favorites" method="get" class="catalog-filters">
+        <label class="field">题名关键词
+            <input type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
+        </label>
+        <label class="field">每页条数
+            <select name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="/me/favorites">重置</a>
+        </div>
+    </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(string.IsNullOrWhiteSpace(f.Search) && f.Page == 1 ? "暂无收藏" : "没有符合条件的记录")
+            <a href="/me/favorites">清空筛选</a></p>
+    }
+    else
+    {
+        <div class="catalog-table" role="region" aria-label="我的收藏" tabindex="0">
+            <table class="favorites-table">
+                <thead>
+                    <tr>
+                        <th>题名</th><th>主指导</th><th>学年</th><th>状态</th>
+                        <th>收藏时间（北京时间）</th><th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td>@row.Title</td>
+                            <td>@row.Lead</td>
+                            <td>@row.Year–@(row.Year + 1) 学年</td>
+                            <td><span class="@(row.Withdrawn ? "Withdrawn" : null)">@row.Status</span></td>
+                            <td>@Beijing(row.CreatedAt)</td>
+                            <td>
+                                <div class="favorite-actions">
+                                    @if (row.Withdrawn)
+                                    {
+                                        <span>不能报名</span>
+                                    }
+                                    else
+                                    {
+                                        <a href="/topics/@row.TopicId">查看详情</a>
+                                    }
+                                    <form action="/topics/@row.TopicId/unfavorite" method="post" asp-antiforgery="true">
+                                        <input type="hidden" name="returnTo" value="favorites">
+                                        <button type="submit">取消收藏</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <nav class="topic-actions" aria-label="收藏分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1)
+        {
+            <a href="@PageUrl(f.Page - 1)">上一页</a>
+        }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total)
+        {
+            <a href="@PageUrl(f.Page + 1)">下一页</a>
+        }
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>

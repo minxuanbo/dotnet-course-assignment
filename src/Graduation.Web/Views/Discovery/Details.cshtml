@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="~/css/discovery.css">
 <section class="topic-panel" aria-labelledby="detail-title">
     <h1 id="detail-title">课题详情 / @topic.Title</h1>
+    @if (TempData["FavoriteMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
     <p><strong>@topic.Status</strong> · 已报名 @topic.Registered 人 · 已通过 @topic.Approved / @topic.Quota · 剩余 @topic.Remaining 人</p>
     <dl>
         <dt>学年</dt><dd>@topic.Year–@(topic.Year + 1) 学年</dd>
@@ -17,6 +21,15 @@
         <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
         <dt>报名（北京时间）</dt><dd>@Beijing(Model.RegStart) 至 @Beijing(Model.RegEnd)</dd>
         <dt>审核（北京时间）</dt><dd>@Beijing(Model.ReviewStart) 至 @Beijing(Model.ReviewEnd)</dd>
+        @if (Model.ClosedAt is { } closedAt)
+        {
+            <dt>提前停止受理时间（北京时间）</dt>
+            <dd><time datetime="@closedAt.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")+08:00">@Beijing(closedAt)</time></dd>
+            @if (Model.ClosedBy is not null)
+            {
+                <dt>关闭人</dt><dd>@Model.ClosedBy</dd>
+            }
+        }
         @if (Model.WithdrawnAt is { } withdrawn)
         {
             <dt>撤回人</dt><dd>@Model.WithdrawnBy</dd>
@@ -41,6 +54,13 @@
     }
     <div class="topic-actions">
         <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+        @if (permissions.Contains("favorite.manage") && Model.WithdrawnAt is null)
+        {
+            <form method="post" asp-antiforgery="true"
+                  action="@(Model.IsFavorite ? $"/topics/{topic.Id}/unfavorite{Context.Request.QueryString}" : $"/topics/{topic.Id}/favorite{Context.Request.QueryString}")">
+                <button type="submit">@(Model.IsFavorite ? "取消收藏" : "收藏课题")</button>
+            </form>
+        }
         @if (Model.LeadVersion is not null && topic.Approved == 0 && permissions.Contains("topic.edit"))
         {
             <a asp-controller="Topics" asp-action="Edit" asp-route-id="@topic.Id">编辑课题</a>
@@ -54,6 +74,14 @@
             <a href="/me/applications">我的报名</a>
         }
     </div>
+    @if (Model.LeadVersion is { } closeVersion && Model.ClosedAt is null && permissions.Contains("topic.edit"))
+    {
+        <form id="close-topic" class="close-topic" method="post" asp-controller="Topics" asp-action="Close"
+              asp-route-id="@topic.Id" data-confirm="确认提前停止《@topic.Title》的新报名？已有待审报名仍可审核，本题不会撤回或改变其他课题。">
+            <input type="hidden" name="Version" value="@Convert.ToHexString(closeVersion)">
+            <button type="submit">提前停止报名</button>
+        </form>
+    }
     @if (Model.LeadVersion is { } version && topic.Approved == 0 && permissions.Contains("topic.withdraw"))
     {
         <form id="topic-form" class="withdraw-topic" method="post" asp-controller="Topics" asp-action="Withdraw"

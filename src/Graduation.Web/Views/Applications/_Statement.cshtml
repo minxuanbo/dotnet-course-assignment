@@ -4,7 +4,8 @@
     var path = version == null ? $"/topics/{Model}/applications" : $"/me/applications/{Model}/statement";
     var field = version == null ? "statement" : $"statement-{Model}";
 }
-<form action="@(path + Context.Request.QueryString)" method="post" asp-antiforgery="true" data-statement
+<form action="@(path + Context.Request.QueryString)" method="post" enctype="multipart/form-data"
+      asp-antiforgery="true" data-statement
       id="@(version == null ? "apply" : null)">
     @if (version != null)
     {
@@ -15,6 +16,15 @@
         <textarea id="@field" name="Statement" rows="5" required aria-describedby="@(field)-help @(field)-error">@ViewData["Statement"]</textarea>
         <small id="@(field)-help">请说明报名理由与相关经历，最多 2000 字。</small>
         <span class="field-error" id="@(field)-error" role="alert">@ViewData["Error"]</span>
+    </div>
+    <div class="field">
+        <label for="@(field)-pdf">报名附件（选填）</label>
+        <input id="@(field)-pdf" type="file" name="Pdf" accept="application/pdf,.pdf"
+               aria-describedby="@(field)-pdf-help @(field)-pdf-error">
+        <small id="@(field)-pdf-help">
+            仅支持单个 PDF，不超过 5 MB。@(ViewData["HasPdf"] is true ? "选择新文件将替换原附件。" : "不上传附件也可以提交。")
+        </small>
+        <span class="field-error" id="@(field)-pdf-error" role="alert">@ViewData["PdfError"]</span>
     </div>
     <div class="topic-actions"><button type="submit">@(version == null ? "提交报名" : "保存修改")</button></div>
 </form>
