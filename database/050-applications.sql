@@ -2,7 +2,8 @@
 SET XACT_ABORT ON;
 GO
 CREATE OR ALTER PROCEDURE dbo.SubmitApplication
-    @UserId bigint, @SessionVersion int, @TopicId bigint, @Statement nvarchar(max)
+    @UserId bigint, @SessionVersion int, @TopicId bigint, @Statement nvarchar(max),
+    @PdfKey uniqueidentifier = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -52,8 +53,8 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.TopicCounts WHERE TopicId = @TopicId AND Approved >= @Quota)
             THROW 51507, 'Topic full.', 1;
 
-        INSERT dbo.Application (TopicId, StudentId, Statement, State, SubmittedAt)
-        VALUES (@TopicId, @UserId, @Statement, 'Pending', @Now);
+        INSERT dbo.Application (TopicId, StudentId, Statement, State, SubmittedAt, PdfKey)
+        VALUES (@TopicId, @UserId, @Statement, 'Pending', @Now, @PdfKey);
         IF @@ROWCOUNT <> 1 THROW 51505, 'Application not inserted.', 1;
         COMMIT TRANSACTION;
     END TRY
@@ -114,7 +115,8 @@ BEGIN
         SELECT COUNT(*) FROM #Mine;
         SELECT m.SchoolYear, m.Title, a.Statement, m.VisibleState, a.SubmittedAt,
                CASE WHEN m.VisibleState='Unpublished' THEN NULL ELSE COALESCE(a.ExitedAt,a.ClosedAt,a.WithdrawnAt,a.ReviewedAt) END AS HandledAt,
-               CASE WHEN m.VisibleState='Unpublished' THEN NULL ELSE COALESCE(a.ExitReason,a.CloseReason,a.RejectReason) END AS Reason, a.Id, a.RV
+               CASE WHEN m.VisibleState='Unpublished' THEN NULL ELSE COALESCE(a.ExitReason,a.CloseReason,a.RejectReason) END AS Reason, a.Id, a.RV,
+               CONVERT(bit, IIF(a.PdfKey IS NOT NULL, 1, 0)) AS HasPdf
         FROM #Mine m JOIN dbo.Application a ON a.Id = m.Id
         ORDER BY a.SubmittedAt DESC, a.Id DESC OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
         COMMIT TRANSACTION;

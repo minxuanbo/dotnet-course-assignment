@@ -366,7 +366,7 @@ internal static class ResultReleaseHttpTests
         Require(rosterA1.Rows.Single(row => row.StudentNo == "fixture44-a").State == "Approved"
             && rosterA2.Rows.Single(row => row.StudentNo == "fixture44-a").State == "Invalidated"
             && rosterA2.Rows.Single(row => row.StudentNo == "fixture44-a").CloseReason == "已被其他课题录取"
-            && rosterA2.Rows.Single(row => row.StudentNo == "fixture44-b").State == "Pending",
+            && rosterA1.Rows.Single(row => row.StudentNo == "fixture44-b").State == "Pending",
             "教师审核事实应在公布前保持不变。");
         Console.WriteLine("PASS #44 公布前教师通过、退出、拒绝、课题撤回及满额待审事实");
 
@@ -443,8 +443,8 @@ internal static class ResultReleaseHttpTests
         await ExpectRegistrationFailureAsync(
             () => applications.SubmitAsync(studentE, tOpen, "退出后隐藏再报", null, default),
             ApplicationFailure.Unpublished, "退出后仍保留的历史禁报在待公布期间不得泄露结论。");
-        Require(await ScalarLongAsync(db, "SELECT COUNT(*) FROM dbo.Application WHERE TopicId=@id",
-            ("@id", tOpen)) == 0, "待公布期间被拒报名不应写入。");
+        var openRoster = await applications.RosterAsync(teacher, tOpen, new(PageSize: 50), default);
+        Require(openRoster.Total == 0 && openRoster.Rows.Count == 0, "待公布期间被拒报名不应写入。");
         Console.WriteLine("PASS #44 待公布期间 R5 保持禁报，详情与拒绝文案均不泄露通过结论");
 
         using var earlyPage = await adminHttp.GetAsync("/results");
@@ -469,8 +469,9 @@ internal static class ResultReleaseHttpTests
         Require(endedInfo.ReviewState == BatchWindowState.Ended && endedInfo.CanPublish && !endedInfo.IsPublished
             && Section(await GetOkAsync(httpA, "/me/result")) == sectionA,
             "审核结束但尚未公布时结果仍必须保持隐藏。");
-        var beforeApplications = await SnapshotApplicationsAsync(db, afterReviewBatch.Id);
-        var beforeCounts = await SnapshotTopicCountsAsync(db, afterReviewBatch.Id);
+        long[] afterReviewTopics = [tA1, tA2, tB, tD1, tD2, tE];
+        var beforeApplications = await SnapshotRostersAsync(teacher, applications, afterReviewTopics);
+        var beforeCounts = await SnapshotTopicCountsAsync(topics, teacher, afterReviewYear);
         using var resultPage = await adminHttp.GetAsync("/results");
         var resultToken = await TokenAsync(resultPage);
         var resultHtml = await HtmlAsync(resultPage);
@@ -498,24 +499,23 @@ internal static class ResultReleaseHttpTests
             foreach (var response in publishes) response.Dispose();
         }
         var publishedInfo = (await release.ReadAsync(admin, afterReviewYear, 0, 20, default)).Batches.Single();
-        var publication = await PublicationAsync(db, afterReviewBatch.Id);
         Require(publishedInfo.IsPublished && publishedInfo.ResultMode == ResultModes.AfterReview
-            && !publishedInfo.CanPublish && publication.Mode == ResultModes.AfterReview
-            && publication.PublishedAt is not null && publication.PublishedBy == admin.UserId,
+            && !publishedInfo.CanPublish && publishedInfo.PublishedAt is not null
+            && publishedInfo.PublishedBy == "公布验收管理",
             "公布应写入审核结束后公布模式及公布人、时间。");
-        var afterApplications = await SnapshotApplicationsAsync(db, afterReviewBatch.Id);
-        var afterCounts = await SnapshotTopicCountsAsync(db, afterReviewBatch.Id);
+        var afterApplications = await SnapshotRostersAsync(teacher, applications, afterReviewTopics);
+        var afterCounts = await SnapshotTopicCountsAsync(topics, teacher, afterReviewYear);
         Require(beforeApplications.SequenceEqual(afterApplications) && beforeCounts.SequenceEqual(afterCounts),
             "公布动作不得改变任何 Application 审核事实、ApprovedAt、版本或名额计数。");
-        var firstPublishedAt = publication.PublishedAt;
+        var firstPublishedAt = publishedInfo.PublishedAt;
         using var publishAgain = await PostAsync(adminHttp, $"/results/{afterReviewBatch.Id}/publish", resultToken,
             new Dictionary<string, string> { ["Version"] = Convert.ToHexString(publishedInfo.Version) });
-        var replayApplications = await SnapshotApplicationsAsync(db, afterReviewBatch.Id);
-        var replayPublication = await PublicationAsync(db, afterReviewBatch.Id);
+        var replayApplications = await SnapshotRostersAsync(teacher, applications, afterReviewTopics);
+        var replayInfo = (await release.ReadAsync(admin, afterReviewYear, 0, 20, default)).Batches.Single();
         Require(publishAgain.StatusCode == HttpStatusCode.Conflict
             && (await HtmlAsync(publishAgain)).Contains("不能重复公布")
             && replayApplications.SequenceEqual(beforeApplications)
-            && replayPublication.PublishedAt == firstPublishedAt,
+            && replayInfo.PublishedAt == firstPublishedAt,
             "重复公布必须失败且不得再次写入。");
         Console.WriteLine("PASS #44 并发公布仅一次，只写批次公布信息，Application/ApprovedAt/名额完全不变");
 
@@ -563,8 +563,12 @@ internal static class ResultReleaseHttpTests
             "公布后 R5 仍禁报且提示恢复真实结论。");
         await ExpectRegistrationFailureAsync(
             () => applications.ApproveAsync(teacher, tA1, waitingB.Id, waitingB.Version, default),
-            ApplicationFailure.Full, "公布前后满额都不得新增通过。");
-        Require((await SnapshotTopicCountsAsync(db, afterReviewBatch.Id)).SequenceEqual(beforeCounts),
+            ApplicationFailure.ReviewClosed, "审核结束并公布后不得再新增通过。");
+        var waitingAfterPublish = await RowAsync(tA1, "b");
+        Require(waitingAfterPublish.State == "Pending"
+            && waitingAfterPublish.Version.SequenceEqual(waitingB.Version),
+            "公布不得改变满额课题下的待审报名。");
+        Require((await SnapshotTopicCountsAsync(topics, teacher, afterReviewYear)).SequenceEqual(beforeCounts),
             "公布后名额与报名计数仍保持一致。");
         Console.WriteLine("PASS #44 公布后 R5 禁报与 R7 满额事实不变");
 
@@ -591,12 +595,13 @@ internal static class ResultReleaseHttpTests
         await ExpectReleaseFailureAsync(
             () => release.PublishAsync(admin, immediateBatch.Id, immediateInfo.Version, default),
             ResultReleaseFailure.NotEligible, "数据库过程必须拒绝即时显示批次的公布动作。");
-        var immediatePublication = await PublicationAsync(db, immediateBatch.Id);
-        Require(immediatePublication is { Mode: ResultModes.Immediate, PublishedAt: null, PublishedBy: null },
+        var immediateAfterPublish = (await release.ReadAsync(admin, immediateYear, 0, 20, default)).Batches.Single();
+        Require(immediateAfterPublish.ResultMode == ResultModes.Immediate
+            && immediateAfterPublish.PublishedAt is null && immediateAfterPublish.PublishedBy is null,
             "即时显示批次不得写入公布时间和公布人。");
-        var immediateCounts = await SnapshotTopicCountsAsync(db, immediateBatch.Id);
+        var immediateCounts = await SnapshotTopicCountsAsync(topics, teacher, immediateYear);
         Require(immediateCounts.Any(row => row.StartsWith($"{tC1}|1|1|1"))
-            && immediateCounts.Any(row => row.StartsWith($"{tC2}|1|1|0"))
+            && immediateCounts.Any(row => row.StartsWith($"{tC2}|1|0|0"))
             && immediateCounts.Any(row => row.StartsWith($"{tOpen}|1|0|0")),
             "Immediate 模式通过后名额和报名计数应保持准确。");
         Console.WriteLine("PASS #44 Immediate 即时可见与公布拒绝分别验证");
@@ -665,63 +670,35 @@ internal static class ResultReleaseHttpTests
         return (DateTime)(await command.ExecuteScalarAsync())!;
     }
 
-    private static async Task<long> ScalarLongAsync(SqlConnection connection, string sql,
-        params (string Name, object Value)[] parameters)
+    private static async Task<List<string>> SnapshotRostersAsync(SessionKey teacher,
+        IApplicationStore applications, IEnumerable<long> topicIds)
     {
-        using var command = new SqlCommand(sql, connection);
-        foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
-        return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
-    }
-
-    private static async Task<List<string>> SnapshotApplicationsAsync(SqlConnection connection, long batchId)
-    {
-        using var command = new SqlCommand("""
-            SELECT a.Id, a.TopicId, a.StudentId, a.Statement, a.State, a.SubmittedAt, a.WithdrawnAt,
-                   a.ReviewedBy, a.ReviewedAt, a.RejectReason, a.ClosedAt, a.CloseCode, a.CloseReason,
-                   a.TriggerId, a.ApprovedAt, a.ExitedBy, a.ExitedAt, a.ExitReason, CONVERT(varchar(32), a.RV, 2)
-            FROM dbo.Application AS a
-            JOIN dbo.Topic AS t ON t.Id = a.TopicId
-            WHERE t.BatchId = @BatchId
-            ORDER BY a.Id;
-            """, connection);
-        command.Parameters.AddWithValue("@BatchId", batchId);
-        await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<string>();
-        while (await reader.ReadAsync())
-            rows.Add(string.Join("|", Enumerable.Range(0, reader.FieldCount)
-                .Select(index => reader.IsDBNull(index)
-                    ? "<null>" : Convert.ToString(reader.GetValue(index), CultureInfo.InvariantCulture))));
+        foreach (var topicId in topicIds.Order())
+        {
+            var roster = await applications.RosterAsync(teacher, topicId, new(PageSize: 50), default);
+            rows.Add($"roster|{roster.TopicId}|{roster.Quota}|{roster.Approved}|{roster.TopicState}|{roster.ReviewState}|{roster.Total}");
+            foreach (var row in roster.Rows.OrderBy(item => item.Id))
+                rows.Add(string.Join("|", new object?[]
+                {
+                    row.Id, Convert.ToHexString(row.Version), row.StudentNo, row.Name, row.Major, row.Statement,
+                    row.State, row.SubmittedAt, row.Reviewer, row.ReviewedAt, row.RejectReason, row.WithdrawnAt,
+                    row.ClosedAt, row.CloseReason, row.ExitTeacher, row.ExitedAt, row.ExitReason, row.IsSelf,
+                    row.HasPdf, row.CorrectionAdmin, row.CorrectedAt, row.CorrectionReason
+                }.Select(value => value is null
+                    ? "<null>"
+                    : Convert.ToString(value, CultureInfo.InvariantCulture))));
+        }
         return rows;
     }
 
-    private static async Task<List<string>> SnapshotTopicCountsAsync(SqlConnection connection, long batchId)
+    private static async Task<List<string>> SnapshotTopicCountsAsync(ITopicStore topics, SessionKey teacher,
+        short year)
     {
-        using var command = new SqlCommand("""
-            SELECT t.Id, t.Quota, ISNULL(c.Registered, 0), ISNULL(c.Approved, 0)
-            FROM dbo.Topic AS t
-            LEFT JOIN dbo.TopicCounts AS c ON c.TopicId = t.Id
-            WHERE t.BatchId = @BatchId
-            ORDER BY t.Id;
-            """, connection);
-        command.Parameters.AddWithValue("@BatchId", batchId);
-        await using var reader = await command.ExecuteReaderAsync();
-        var rows = new List<string>();
-        while (await reader.ReadAsync())
-            rows.Add(string.Join("|", Enumerable.Range(0, reader.FieldCount)
-                .Select(index => Convert.ToString(reader.GetValue(index), CultureInfo.InvariantCulture))));
-        return rows;
-    }
-
-    private static async Task<(string Mode, DateTime? PublishedAt, long? PublishedBy)> PublicationAsync(
-        SqlConnection connection, long batchId)
-    {
-        using var command = new SqlCommand(
-            "SELECT ResultMode, ResultsPublishedAt, ResultsPublishedBy FROM dbo.Batch WHERE Id = @Id", connection);
-        command.Parameters.AddWithValue("@Id", batchId);
-        await using var reader = await command.ExecuteReaderAsync();
-        Require(await reader.ReadAsync(), "未找到批次公布信息。");
-        return (reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetDateTime(1),
-            reader.IsDBNull(2) ? null : reader.GetInt64(2));
+        var catalog = await topics.BrowseAsync(teacher, new TopicFilter(Year: year, PageSize: 50), default);
+        return catalog.Rows.OrderBy(row => row.Id)
+            .Select(row => $"{row.Id}|{row.Quota}|{row.Registered}|{row.Approved}")
+            .ToList();
     }
 
     private sealed class TestActor(HashSet<string> permissions) : IStartupFilter

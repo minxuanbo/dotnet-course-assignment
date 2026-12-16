@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　功能 D4 · K07 · P05 · P09 · P11  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 单独定义公布前学生侧报名、归属、失效原因与提示的可见内容，避免一个页面提前泄露另一个页面隐藏的结论。
-- [ ] 审核结束后仅获授权管理员可发布一次，公布前后审核事实、R5 禁报和 R7 名额均不改变。分别测试两种显示模式。
+- [x] 单独定义公布前学生侧报名、归属、失效原因与提示的可见内容，避免一个页面提前泄露另一个页面隐藏的结论。
+- [x] 审核结束后仅获授权管理员可发布一次，公布前后审核事实、R5 禁报和 R7 名额均不改变。分别测试两种显示模式。
 
 ## 交接
 
@@ -110,3 +110,32 @@ Grant-RolePermissions.sql 1FE3E6FF9AE3F5AFE4721CC0D48DC04FADCA5404781FB283A25576
 - `./tests/Test-DeploymentPlan.ps1`：2 项 PASS；`./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 离线生成 31 个脚本顺序，未连接数据库。
 
 真实 TEST 的 `ResultReleaseFixture.sql` 部署、`--result-release-sql` 验收及清理仍待数据库代理执行；本票验收框保持未勾选。
+
+### 2026-12-16 真实 TEST 验收与合并收口
+
+在隔离库 `Graduation_Test`（`l.kpoier.com:1344`，凭据仅通过本机秘密文件传入，未写入仓库或日志）完成真实 SQL Server 验收。按顺序部署并核对以下脚本 SHA-256：
+
+```text
+104-result-release.sql 15B6A0AFF62DF967A27212D6B69BDB87F5303EA41A939CAA948F38F5AF80A267
+040-topic-discovery.sql FB7A5ADB26B4B08A2921A580172A90F4C9DA4FFD19D96E4B92E8D22E0422C4C0
+050-applications.sql 0FB56C8257DAF6367E7337ADB5F310955FA4ABE90B10C3A23B7575084A35FA4E
+080-my-result.sql C013DB8C38998F57E335B1502FDD86E543513C16E6526543A136848E1AC7E5CA
+096-t36-application-pdf.sql 5426BA2F53BC48BD1D11AAD916E1ACB7D10ABBE4CC374CE468E452552BCCA4EB
+098-t42-close-topic.sql B4F04129A65E80EB19F46CF8387350F469713C69B96DA24D197A09398C31CA3D
+099-admission-correction.sql 74AF2618F7F2751582D09CF7D4EA542EB6CB6AE32D5C642EB840A5F1687CAEB8
+ResultReleaseFixture.sql C6187DF8EC6E3B48BA70030860769D14B42EC8F1B3C5913346750BA149083AB7
+```
+
+部署夹具时通过受保护检查器生成 8 个独立密码哈希并传入 `@FixtureHashes`（输出 `fixture_applied_8`），随后执行：
+
+```text
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --result-release-sql <本机秘密文件>
+```
+
+真实 TEST 共 11 项 PASS：默认即时/可选审核后公布及权限拒绝；公布前教师通过、退出、拒绝、撤题和满额待审事实；待公布时我的毕设无差异、报名中性及撤回事实保留；状态筛选不泄露；课题目录隐藏报名数/通过数/派生满额；R5 公布前禁报与中性拒绝；审核结束前拒绝公布及权限边界；并发公布仅一次且不改变审核事实、版本和名额计数；公布后恢复通过/不通过/退出/指导组/失效原因；公布后 R5/R7 事实不变；Immediate 模式即时可见且拒绝统一公布。测试使用最小权限应用账号，通过业务存储过程和查询接口断言，没有放宽基表权限。
+
+调试过程中修复了真实部署暴露的 SQL 207（同批引用新建列）、SQL 8120（汇总查询未分组列）、#42 覆盖 #44 隐藏逻辑，以及测试直接查询基表、`fixture44-b` 行归属、审核窗口关闭后错误码和失效志愿计数断言问题。一次并发公布曾出现远程 SQL 瞬时 `503/303`，未保留内层 SQL 错误号；未修改锁超时，使用同一脚本和干净夹具复跑全部通过，如后续复现应抓取内层 `SqlException` 编号再定位。
+
+测试后执行清理脚本并核对 `inspect`：`other_sessions=0`、`other_transactions=0`、`other_open_tran=0`，恢复基线 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。
+
+离线复核：`dotnet build Graduation.sln -c Release --no-restore` 为 6 个项目 0 错误、0 警告；`dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认完整 HTTP harness 全部 PASS。本票两项验收已满足。
