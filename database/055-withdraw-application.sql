@@ -27,6 +27,8 @@ BEGIN
         UPDATE dbo.Application SET State = 'Withdrawn', WithdrawnAt = SYSUTCDATETIME()
         WHERE Id = @ApplicationId AND StudentId = @UserId AND State = 'Pending' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51509, 'Application changed.', 1;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'application.withdraw', 'application', @ApplicationId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

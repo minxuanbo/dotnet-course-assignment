@@ -36,6 +36,8 @@ BEGIN
         SET State = 'Invalidated', ClosedAt = @Now, CloseCode = 'OTHER_ACCEPTED',
             CloseReason = N'已被其他课题录取', TriggerId = @ApplicationId
         WHERE StudentId = @StudentId AND State = 'Pending';
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'review.approve', 'application', @ApplicationId);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

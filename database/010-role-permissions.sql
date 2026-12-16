@@ -147,8 +147,12 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.Role WHERE Name = @Name AND (@RoleId IS NULL OR Id <> @RoleId))
             THROW 51073, 'Role name already exists.', 1;
 
+        DECLARE @AuditRoleId bigint = @RoleId;
         IF @RoleId IS NULL
+        BEGIN
             INSERT dbo.Role (Name) VALUES (@Name);
+            SET @AuditRoleId = SCOPE_IDENTITY();
+        END
         ELSE
         BEGIN
             IF @Enabled IS NULL THROW 51075, 'Invalid role state.', 1;
@@ -156,6 +160,9 @@ BEGIN
             IF @@ROWCOUNT <> 1 THROW 51072, 'Role version conflict.', 1;
             IF @Enabled = 0 EXEC dbo.RoleEnsureGrantAccess;
         END;
+
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, IIF(@RoleId IS NULL, 'role.create', 'role.update'), 'role', @AuditRoleId);
 
         COMMIT TRANSACTION;
     END TRY
@@ -211,6 +218,8 @@ BEGIN
         UPDATE dbo.Role SET Enabled = Enabled WHERE Id = @RoleId AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51072, 'Role version conflict.', 1;
         EXEC dbo.RoleEnsureGrantAccess;
+        INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
+        VALUES (@UserId, 'role.permissions', 'role', @RoleId);
 
         COMMIT TRANSACTION;
     END TRY

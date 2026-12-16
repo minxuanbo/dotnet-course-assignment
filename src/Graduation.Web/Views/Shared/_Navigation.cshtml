@@ -13,6 +13,7 @@
         ("/admissions", "录取更正", Model.Contains("admission.correct")),
         ("/statistics", "全局统计", Model.Contains("statistics.read")),
         ("/exit-history", "退出记录", Model.Contains("exit.read")),
+        ("/audit-log", "操作日志", Model.Contains("audit.read")),
         ("/topics", "课题目录", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
         ("/topics/new", "发布课题", Model.Contains("topic.publish")),
         ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),

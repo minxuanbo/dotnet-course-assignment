@@ -314,6 +314,16 @@ if (args is ["--exit-history-http"])
     await ExitHistoryHttpTests.RunOfflineAsync();
     return;
 }
+if (args is ["--audit-log-http"])
+{
+    await AuditLogHttpTests.RunOfflineAsync();
+    return;
+}
+if (args is ["--audit-log-sql", var auditPath])
+{
+    await AuditLogHttpTests.RunSqlAsync(auditPath);
+    return;
+}
 if (args is ["--exit-history-sql", var exitHistoryPath])
 {
     await ExitHistoryHttpTests.RunSqlAsync(exitHistoryPath);
@@ -371,6 +381,7 @@ await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
 await AdmissionCorrectionHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
+await AuditLogHttpTests.RunOfflineAsync();
 await ResultReleaseHttpTests.OfflineAsync();
 await ResultReleaseHttpTests.OfflineDisplaysAsync();
 await StatisticsHttpTests.AnonymousRequiresLoginAsync(client);

@@ -73,3 +73,19 @@ BEGIN
         CONSTRAINT CK_Student_StudentNo CHECK (LEN(TRIM(StudentNo)) > 0)
     );
 END;
+
+IF OBJECT_ID(N'dbo.AuditLog', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AuditLog
+    (
+        Id bigint IDENTITY CONSTRAINT PK_AuditLog PRIMARY KEY,
+        OperatorId bigint NOT NULL CONSTRAINT FK_AuditLog_Operator REFERENCES dbo.Account(Id),
+        OccurredAt datetime2(3) NOT NULL CONSTRAINT DF_AuditLog_OccurredAt DEFAULT SYSUTCDATETIME(),
+        ActionCode varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        ObjectType varchar(24) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        ObjectId bigint NOT NULL
+    );
+    CREATE INDEX IX_AuditLog_OccurredAt ON dbo.AuditLog (OccurredAt DESC, Id DESC)
+        INCLUDE (OperatorId, ActionCode, ObjectType, ObjectId);
+    CREATE INDEX IX_AuditLog_Object ON dbo.AuditLog (ObjectType, ObjectId, OccurredAt DESC, Id DESC);
+END;
