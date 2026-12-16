@@ -50,7 +50,7 @@ public static class Program
         });
 
         builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
-        builder.Services.AddBatchManagement(sql);
+        builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
         var app = builder.Build();
         app.UseExceptionHandler(error => error.Run(context =>

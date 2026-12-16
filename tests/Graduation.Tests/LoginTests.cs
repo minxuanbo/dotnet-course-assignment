@@ -98,22 +98,54 @@ if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" o
     return;
 }
 
+if (args is ["--catalog-sql", var catalogPath])
+{
+    await PermissionCatalogTests.SqlAsync(catalogPath);
+    return;
+}
+
 if (args is ["--roles-http"] or ["--roles-sql", _])
 {
     await RoleHttpTests.RunAsync(args.ElementAtOrDefault(1));
     return;
 }
 
+if (args is ["--deployment-plan", var folder, var targetDatabase])
+{
+    foreach (var (name, batches) in AuthDatabaseDeployment.Plan(folder, targetDatabase))
+    {
+        var bindings = batches.Index().Where(item => item.Item.BindLogin).Select(item => item.Index + 1);
+        Console.WriteLine(name + (bindings.Any() ? " @AppLogin=" + string.Join(",", bindings) : ""));
+    }
+    return;
+}
+
 if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, .. var flags]
     && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
 {
-    await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1);
+    try { await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1); }
+    catch (InvalidOperationException error)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.ExitCode = 1;
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"部署失败，请检查文件、环境和配置（{error.GetType().Name}）。");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 
 if (args is ["--joint-sql", var jointPath])
 {
     await JointRightsHttpTests.RunSqlAsync(jointPath);
+    return;
+}
+
+if (args is ["--several-topics-sql", var severalTopicsPath])
+{
+    await SeveralTopicsHttpTests.RunSqlAsync(severalTopicsPath);
     return;
 }
 
@@ -182,13 +214,19 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 });
 builder.Logging.ClearProviders();
 
+if (args is ["--catalog-http"])
+{
+    await PermissionCatalogTests.OfflineAsync(builder);
+    return;
+}
+
 if (args is ["--menu-http"])
 {
     await MenuHttpTests.RunAsync(builder);
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -196,12 +234,20 @@ await app.StartAsync();
 
 using var client = Create(new Uri(app.Urls.Single()));
 
+foreach (var path in new[] { "/Home/Privacy", "/WeatherForecast", "/swagger/index.html", "/debug", "/test/permission/account.self" })
+{
+    using var page = await client.GetAsync(path);
+    Require(page.StatusCode == HttpStatusCode.NotFound, $"生产站点不应公开 {path}。");
+}
+Console.WriteLine("PASS 模板、调试及测试路由均返回 404");
 await LoginPageShowsChineseFormWithLabeledFields();
 await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
 await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
+await BatchHttpTests.ReviewOrderAsync(true);
+await BatchHttpTests.ReviewOrderAsync(false);
 await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
 await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
