@@ -32,7 +32,8 @@ internal static class TopicHttpTests
         Console.WriteLine("PASS 匿名访问发布、确认、编辑需登录，发布、保存和撤题均返回 401");
     }
 
-    public static async Task<(WebApplication, Uri, string)> StartAsync(string secretPath, string? applicationName = null)
+    public static async Task<(WebApplication, Uri, string)> StartAsync(string secretPath, string? applicationName = null,
+        string? pdfDirectory = null)
     {
         var secrets = AuthSecrets.Read(secretPath);
         var config = GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString);
@@ -44,10 +45,12 @@ internal static class TopicHttpTests
             ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
             EnvironmentName = "Production"
         });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
         {
             ["ConnectionStrings:Graduation"] = config.ConnectionString
-        });
+        };
+        if (pdfDirectory is not null) settings["Applications:PdfDirectory"] = pdfDirectory;
+        builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.ClearProviders();
         var app = WebProgram.Build(builder);
         app.Urls.Add("https://127.0.0.1:0");

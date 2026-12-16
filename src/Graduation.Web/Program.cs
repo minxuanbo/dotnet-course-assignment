@@ -6,8 +6,10 @@ using Graduation.Infrastructure.Favorites;
 using Graduation.Application.Users;
 using Graduation.Infrastructure.Users;
 using Graduation.Application.Authentication;
+using Graduation.Application.Statistics;
 using Graduation.Application.Topics;
 using Graduation.Infrastructure.Authentication;
+using Graduation.Infrastructure.Statistics;
 using Graduation.Infrastructure.Topics;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -54,7 +56,12 @@ public static class Program
         builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
         builder.Services.AddSingleton<IFavoriteStore>(new SqlFavoriteStore(sql));
         builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
+        builder.Services.AddSingleton<IStatisticsStore>(new SqlStatisticsStore(sql));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
+        var pdfDirectory = builder.Configuration["Applications:PdfDirectory"];
+        if (string.IsNullOrWhiteSpace(pdfDirectory))
+            pdfDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "application-pdfs");
+        builder.Services.AddSingleton(new ApplicationPdfs(pdfDirectory, builder.Environment.WebRootPath));
         var app = builder.Build();
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));

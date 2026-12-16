@@ -8,23 +8,37 @@ namespace Graduation.Infrastructure.Applications;
 
 public sealed class SqlApplicationStore(string? configuration) : IApplicationStore
 {
-    public Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token) =>
+    public Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token) =>
         ExecuteAsync("dbo.SubmitApplication", actor, command =>
         {
             command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
             command.Parameters.Add("@Statement", SqlDbType.NVarChar, -1).Value = statement;
+            AddPdfKey(command, pdfKey);
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
-    public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+    public Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, Guid? pdfKey,
         CancellationToken token) =>
-        ExecuteAsync("dbo.EditApplicationStatement", actor, command =>
+        ExecuteAsync<Guid?>("dbo.EditApplicationStatement", actor, async command =>
         {
             command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
             command.Parameters.Add("@Version", SqlDbType.VarBinary, -1).Value = version;
             command.Parameters.Add("@Statement", SqlDbType.NVarChar, -1).Value = statement;
-            return command.ExecuteNonQueryAsync(token);
+            AddPdfKey(command, pdfKey);
+            var previous = await command.ExecuteScalarAsync(token);
+            return previous is Guid key ? key : null;
         }, token);
+
+    public Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token) =>
+        ExecuteAsync<Guid?>("dbo.ReadApplicationPdf", actor, async command =>
+        {
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            var key = await command.ExecuteScalarAsync(token);
+            return key is Guid value ? value : null;
+        }, token);
+
+    private static void AddPdfKey(SqlCommand command, Guid? pdfKey) =>
+        command.Parameters.Add("@PdfKey", SqlDbType.UniqueIdentifier).Value = (object?)pdfKey ?? DBNull.Value;
 
     public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
         ExecuteAsync("dbo.WithdrawApplication", actor, command =>
@@ -61,7 +75,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             while (await reader.ReadAsync(token))
                 rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                     reader.GetDateTime(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8]));
+                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8],
+                    reader.GetBoolean(9)));
             return new(filter, batches, total, rows);
         }, token);
 
@@ -98,6 +113,29 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetBoolean(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetDateTime(6)));
             return new(filter, topics, total, rows);
+        }, token);
+
+    public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
+        ExecuteAsync<ExitHistory>("dbo.ExitHistory", actor, async command =>
+        {
+            command.Parameters.Add("@Topic", SqlDbType.NVarChar, 120).Value = (object?)filter.Topic ?? DBNull.Value;
+            command.Parameters.Add("@Handler", SqlDbType.NVarChar, 80).Value = (object?)filter.Handler ?? DBNull.Value;
+            command.Parameters.Add("@FromUtc", SqlDbType.DateTime2).Value =
+                filter.From.HasValue ? filter.From.Value.AddHours(-8) : DBNull.Value;
+            command.Parameters.Add("@ToUtcExclusive", SqlDbType.DateTime2).Value =
+                filter.To.HasValue ? filter.To.Value.AddHours(-8).AddMinutes(1) : DBNull.Value;
+            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+            using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var total = reader.GetInt32(0);
+            await reader.NextResultAsync(token);
+            var rows = new List<ExitHistoryRow>();
+            while (await reader.ReadAsync(token))
+                rows.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                    reader.GetString(4), reader.GetString(5), reader.GetDateTime(6), reader.GetString(7),
+                    reader.GetDateTime(8)));
+            return new(filter, total, rows);
         }, token);
 
     public Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed,
@@ -138,7 +176,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             while (await reader.ReadAsync(token))
                 roster.Rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7),
-                    Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16), reader.GetBoolean(17)));
+                    Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16),
+                    reader.GetBoolean(17), reader.GetBoolean(18)));
             return roster;
         }, token);
 
@@ -161,7 +200,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             throw new RegistrationException(e.Number switch
             {
                 51500 or 51600 => ApplicationFailure.Forbidden,
-                51501 or 51603 => ApplicationFailure.Invalid,
+                51501 or 51603 or 51701 => ApplicationFailure.Invalid,
+                51700 => ApplicationFailure.Forbidden,
                 51602 => ApplicationFailure.ReviewClosed,
                 51502 => ApplicationFailure.Topic,
                 51503 => ApplicationFailure.Closed,
@@ -170,6 +210,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
                 51509 or 51601 => ApplicationFailure.Changed,
+                51510 => ApplicationFailure.TopicClosed,
                 _ => ApplicationFailure.Unavailable
             });
         }

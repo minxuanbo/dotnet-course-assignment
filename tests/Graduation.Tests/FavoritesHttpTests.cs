@@ -503,7 +503,7 @@ internal static class FavoritesHttpTests
                 new TopicRow(id, title, "陈岚", "软件工程", 0, 0, 1, withdrawn ? "已撤回" : "可报名", 3838),
                 "收藏测试简介", "收藏测试要求", start, end, start, end, null, false, null, null,
                 withdrawn ? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) : null,
-                withdrawn ? "陈岚" : null, withdrawn ? "方向调整" : null);
+                withdrawn ? "陈岚" : null, withdrawn ? "方向调整" : null, null, null);
         }
 
         public void Withdraw(long id) =>
@@ -526,12 +526,14 @@ internal static class FavoritesHttpTests
         }
 
         public Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token) => throw new NotSupportedException();
+        public Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) => throw new NotSupportedException();
         public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token) => throw new NotSupportedException();
         public Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token) => throw new NotSupportedException();
         public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token) => throw new NotSupportedException();
         public Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token) => throw new NotSupportedException();
         public Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token) => throw new NotSupportedException();
+        public Task CloseAsync(SessionKey actor, long id, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task WithdrawAsync(SessionKey actor, long id, byte[] version, string reason, CancellationToken token) => throw new NotSupportedException();
         public Task EditAsync(SessionKey actor, long id, byte[] version, TopicInput topic, CancellationToken token) => throw new NotSupportedException();
         public Task<long> PublishAsync(SessionKey actor, long batchId, TopicInput topic, CancellationToken token) => throw new NotSupportedException();

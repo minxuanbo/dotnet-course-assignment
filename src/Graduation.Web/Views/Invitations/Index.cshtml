@@ -62,7 +62,7 @@
                             else if (row.SentAt is DateTime sent)
                             {
                                 <td>@Graduation.Web.Models.BatchForm.Beijing(sent)</td>
-                                <td>@(row.State switch { "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", _ => "已取消" })</td>
+                                <td>@(row.State switch { "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", "Ended" => "已结束", _ => "已取消" })</td>
                             }
                         </tr>
                     }
