@@ -106,6 +106,16 @@ if (args is ["--invite-sql", var inviteSecretPath])
     return;
 }
 
+if (args is ["--response-time", ..])
+{
+    if (args is not [_, var performancePath, var startYear, "--exclusive", .. var traceFlags]
+        || traceFlags is not ([] or ["--diagnose"])
+        || !int.TryParse(startYear, out var year) || year is < 2500 or > 9980 || year % 10 != 0)
+        throw new ArgumentException("主会话确认独占后使用 --response-time <本机配置> <起始学年> --exclusive [--diagnose]。");
+    await ResponseTimeTests.RunAsync(performancePath, year, traceFlags.Length == 1);
+    return;
+}
+
 if (args is ["--discovery-sql", var discoveryPath])
 {
     await DiscoveryHttpTests.RunSqlAsync(discoveryPath);
@@ -165,6 +175,8 @@ await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
+ResponseTimeTests.CheckReport();
+await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
 using var advisees = await client.GetAsync("/me/advisees");
