@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Net;
+using System.Xml.Linq;
 using System.Text.RegularExpressions;
 using Graduation.Application.Authentication;
 using Graduation.Application.Statistics;
@@ -82,7 +84,7 @@ internal static class StatisticsHttpTests
                 && Regex.IsMatch(html, """<dd id="stat-participants">4</dd>""")
                 && Regex.IsMatch(html, """<dd id="stat-rate">50%</dd>"""),
                 "统计页应显示课题数、累计报名、当前录取、参与人数和录取率。");
-            Require(html.Contains("2026002") && html.Contains("李宁") && html.Contains("软件工程")
+            Require(html.Contains("002026") && html.Contains("李宁") && html.Contains("软件工程")
                 && html.Contains("2026004") && html.Contains("王晴") && html.Contains("计算机科学与技术")
                 && html.Contains("未匹配学生"), "未匹配名单应显示学号、姓名和专业。");
             Require(html.Contains("application.mine") && html.Contains("Application.State = Approved")
@@ -101,6 +103,46 @@ internal static class StatisticsHttpTests
                 && html.Contains("没有未匹配学生"), "参与人数为零时录取率应显示破折号。");
         }
         Console.WriteLine("PASS 管理员按学年查看四项统计、零分母破折号和未匹配名单");
+
+        using (var export = await admin.GetAsync("/statistics/export?year=2026"))
+        {
+            export.EnsureSuccessStatusCode();
+            Require(export.Content.Headers.ContentType?.MediaType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                && export.Content.Headers.ContentDisposition?.FileNameStar?.Contains("2026", StringComparison.Ordinal) == true,
+                "导出应返回带所选学年的 xlsx 下载。");
+            await using var stream = await export.Content.ReadAsStreamAsync();
+            var rows = ReadExportRows(stream);
+            Require(rows.SelectMany(row => row).SequenceEqual(["学号", "姓名", "专业", "002026", "李宁", "软件工程",
+                    "2026004", "王晴", "计算机科学与技术", "2026005", "=1+1", "=HYPERLINK(\"https://example.invalid\")"]),
+                "导出内容应仅包含当前未匹配名单且保留前导零与中文。");
+            Require(store.LastActor == new SessionKey(2, 1) && store.LastYear == 2026,
+                "导出必须按请求时的当前会话和所选学年重新查询。");
+        }
+        using (var emptyExport = await admin.GetAsync("/statistics/export?year=2025"))
+        {
+            emptyExport.EnsureSuccessStatusCode();
+            await using var stream = await emptyExport.Content.ReadAsStreamAsync();
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            var sheet = XDocument.Load(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+            XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            Require(sheet.Descendants(ns + "row").Count() == 1, "空名单也应导出只含表头的有效 xlsx。");
+        }
+        Console.WriteLine("PASS #50 xlsx 结构、文本单元格、中文、前导零、空名单和导出时重新查询");
+
+        foreach (var invalid in new[] { "/statistics/export", "/statistics/export?year=9999", "/statistics/export?year=abc" })
+            Require((await admin.GetAsync(invalid)).StatusCode == HttpStatusCode.BadRequest,
+                $"无效导出筛选 {invalid} 应返回 400。");
+        accounts.ExtraPermissions = [];
+        Require((await admin.GetAsync("/statistics/export?year=2026")).StatusCode == HttpStatusCode.Forbidden,
+            "撤权后导出应重新拒绝当前会话。");
+        accounts.ExtraPermissions = ["statistics.read"];
+        store.Failure = StatisticsFailure.Missing;
+        Require((await admin.GetAsync("/statistics/export?year=2098")).StatusCode == HttpStatusCode.NotFound,
+            "已不存在的批次不得被导出。");
+        store.Failure = StatisticsFailure.Forbidden;
+        Require((await admin.GetAsync("/statistics/export?year=2026")).StatusCode == HttpStatusCode.Forbidden,
+            "存储层会话或权限复核失败时不得导出。");
+        store.Failure = null;
 
         foreach (var invalid in new[] { "/statistics?year=9999", "/statistics?year=abc" })
         {
@@ -191,6 +233,35 @@ internal static class StatisticsHttpTests
         Console.WriteLine($"PASS #49 管理员按学年读取全局统计（{year}：课题 {result.TopicCount}，"
             + $"报名 {result.ApplicationCount}，录取 {result.AdmittedCount}，参与 {result.ParticipatingCount}）");
 
+        using (var export = await admin.GetAsync($"/statistics/export?year={year}"))
+        {
+            Require(export.StatusCode == HttpStatusCode.OK
+                && export.Content.Headers.ContentType?.MediaType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"TEST 管理员导出应返回 xlsx 200，实际 {(int)export.StatusCode}。");
+            var filename = export.Content.Headers.ContentDisposition?.FileNameStar
+                ?? export.Content.Headers.ContentDisposition?.FileName;
+            Require(filename?.Contains(year.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) == true,
+                "TEST 导出文件名应包含所选学年。");
+            await using var stream = await export.Content.ReadAsStreamAsync();
+            var rows = ReadExportRows(stream);
+            var unmatched = result.Unmatched;
+            Require(rows.Length == unmatched.Count + 1,
+                "TEST 导出数据行数应与 GlobalStatistics 未匹配名单一致。");
+            Require(rows[0].SequenceEqual(["学号", "姓名", "专业"]), "TEST 导出表头必须恰好为学号、姓名、专业。");
+            for (var i = 0; i < unmatched.Count; i++)
+            {
+                var expected = unmatched[i];
+                Require(rows[i + 1].SequenceEqual([expected.StudentNo, expected.DisplayName, expected.Major]),
+                    $"TEST 导出第 {i + 1} 行应逐列等于数据库未匹配名单，且仅含必要字段。");
+            }
+        }
+        Require((await student.GetAsync($"/statistics/export?year={year}")).StatusCode == HttpStatusCode.Forbidden,
+            "TEST S01 请求导出应返回 403。");
+        foreach (var invalid in new[] { "/statistics/export", "/statistics/export?year=9999", "/statistics/export?year=abc" })
+            Require((await admin.GetAsync(invalid)).StatusCode == HttpStatusCode.BadRequest,
+                $"TEST 非法或缺少学年 {invalid} 应返回 400。");
+        Console.WriteLine($"PASS #50 TEST XLSX 与数据库未匹配名单逐行逐列一致（{year}，{result.Unmatched.Count} 行），S01 403，非法或缺少学年 400");
+
         var studentAccount = await auth.FindLoginAsync("S01", default);
         if (studentAccount is null)
             throw new InvalidOperationException("TEST 缺少 S01。");
@@ -210,14 +281,40 @@ internal static class StatisticsHttpTests
         Console.WriteLine("PASS #49 GlobalStatistics 独立拒绝无权限学生和错误会话版本");
     }
 
+    private static string[][] ReadExportRows(Stream stream)
+    {
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        var files = archive.Entries.Select(entry => entry.FullName).ToHashSet();
+        Require(files.SetEquals(["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml"]), "xlsx 应包含最小有效工作簿部件。");
+        var contentTypes = XDocument.Load(archive.GetEntry("[Content_Types].xml")!.Open());
+        Require(contentTypes.Root!.Elements().Any(element => (string?)element.Attribute("PartName") == "/xl/worksheets/sheet1.xml"),
+            "xlsx 内容类型必须声明工作表。");
+        var sheet = XDocument.Load(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var rows = sheet.Descendants(ns + "row").ToArray();
+        Require(rows.All(row => row.Elements(ns + "c").Count() == 3
+                && row.Elements(ns + "c").All(cell =>
+                    (string?)cell.Attribute("t") == "inlineStr" && !cell.Elements(ns + "f").Any()
+                    && cell.Element(ns + "is")?.Element(ns + "t") is not null)),
+            "每行必须恰好三列，所有单元格必须为 inlineStr 且不含公式。");
+        var values = rows.Select(row => row.Elements(ns + "c")
+            .Select(cell => (string)cell.Element(ns + "is")!.Element(ns + "t")!).ToArray()).ToArray();
+        Require(values.Length > 0 && values[0].SequenceEqual(["学号", "姓名", "专业"]),
+            "工作表表头必须恰好为学号、姓名、专业。");
+        return values;
+    }
+
     private sealed class FakeStore : IStatisticsStore
     {
         public StatisticsFailure? Failure { get; set; }
         public SessionKey? LastActor { get; private set; }
+        public short? LastYear { get; private set; }
 
         public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, CancellationToken token)
         {
             LastActor = actor;
+            LastYear = schoolYear;
             if (Failure is { } failure)
                 throw new StatisticsException(failure);
 
@@ -227,8 +324,9 @@ internal static class StatisticsHttpTests
             if (schoolYear == 2026)
                 return Task.FromResult(new StatisticsPage(2026, years, new BatchStatistics(2026, 3, 7, 4, 2,
                 [
-                    new UnmatchedStudent("2026002", "李宁", "软件工程"),
-                    new UnmatchedStudent("2026004", "王晴", "计算机科学与技术")
+                    new UnmatchedStudent("002026", "李宁", "软件工程"),
+                    new UnmatchedStudent("2026004", "王晴", "计算机科学与技术"),
+                    new UnmatchedStudent("2026005", "=1+1", "=HYPERLINK(\"https://example.invalid\")")
                 ])));
             if (schoolYear == 2025)
                 return Task.FromResult(new StatisticsPage(2025, years, new BatchStatistics(2025, 0, 0, 0, 0, [])));

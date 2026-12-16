@@ -1,6 +1,8 @@
 
 using Graduation.Application.Applications;
 using Graduation.Infrastructure.Applications;
+using Graduation.Application.Favorites;
+using Graduation.Infrastructure.Favorites;
 using Graduation.Application.Users;
 using Graduation.Infrastructure.Users;
 using Graduation.Application.Authentication;
@@ -55,6 +57,7 @@ public static class Program
 
         builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
         builder.Services.AddSingleton<IResultReleaseStore>(new SqlResultReleaseStore(sql));
+        builder.Services.AddSingleton<IFavoriteStore>(new SqlFavoriteStore(sql));
         builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
         builder.Services.AddSingleton<IStatisticsStore>(new SqlStatisticsStore(sql));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));

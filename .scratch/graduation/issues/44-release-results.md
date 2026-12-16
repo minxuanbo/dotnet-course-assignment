@@ -54,7 +54,7 @@
 
 HTTP harness 没有单独的 `--result-release-http` 参数；以上默认入口会调用 `ResultReleaseHttpTests.OfflineAsync()` 和 `OfflineDisplaysAsync()`。真实 SQL 入口为 `dotnet run -c Release --project tests/Graduation.Tests/Graduation.Tests.csproj -- --result-release-sql <本机秘密文件>`，只允许连接 `Graduation_Test`。
 
-**真实 TEST 部署顺序**：空库先按 `Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 输出的 30 个部署脚本依序部署（下列清单）；随后执行 `tests/Graduation.Tests/Sql/ResultReleaseFixture.sql`，为夹具生成 8 个独立密码哈希并以 `@FixtureHashes` 传入；最后运行上述 SQL HTTP 入口。若 TEST 已有基线结构，先执行 `database/104-result-release.sql`，再重新部署 `database/040-topic-discovery.sql`、`database/050-applications.sql`、`database/080-my-result.sql`，然后部署夹具。部署身份按部署计划执行脚本，应用身份使用秘密文件中的连接配置；不要把凭据写入工单。
+**真实 TEST 部署顺序**：空库先按 `Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 输出的 31 个部署脚本依序部署（下列清单）；随后执行 `tests/Graduation.Tests/Sql/ResultReleaseFixture.sql`，为夹具生成 8 个独立密码哈希并以 `@FixtureHashes` 传入；最后运行上述 SQL HTTP 入口。若 TEST 已有基线结构，先执行 `database/104-result-release.sql`，再重新部署 `database/040-topic-discovery.sql`、`database/050-applications.sql`、`database/080-my-result.sql`，然后部署夹具。部署身份按部署计划执行脚本，应用身份使用秘密文件中的连接配置；不要把凭据写入工单。
 
 部署计划及当前 SHA-256（按计划顺序；Windows `Get-FileHash -Algorithm SHA256`）：
 
@@ -83,6 +83,7 @@ Grant-RolePermissions.sql 1FE3E6FF9AE3F5AFE4721CC0D48DC04FADCA5404781FB283A25576
 090-t35-edit-statement.sql 080257CB6E22D9B71527AEA67A4DA26A5B717CDFFB863A30BB577BB6345BBB05
 091-t37-review-order.sql DB2B88E2A1DE3F1EDE6CA55F4802189D4D2BC0392EF7ECC53D4285775F34C08D
 092-t40-permission-catalog.sql 1A50E5820E267BA74FDCAC38AFCD261358D7B53CFB5AB4DDFF3E6425667D2928
+093-t38-favorites.sql B97D7DA5AE9014B38FD5B30772DF3306F174BC0EC1973B05366BA4B04CC465D0
 096-t36-application-pdf.sql 0BB279C0C7F4B7657CAB48393BE525649C44AD873509C12B27C5427AF04A537B
 098-t42-close-topic.sql A4CBAA2FE61599FDCDE56A9A0E5512ACE12C711062440594CE04A19BEE0A2059
 102-exit-history.sql 5DD2AF5734D7247207763B95E06B5CEAFCEE2B23876FD6C9C8E9155E87E8DBC2
@@ -94,3 +95,18 @@ Grant-RolePermissions.sql 1FE3E6FF9AE3F5AFE4721CC0D48DC04FADCA5404781FB283A25576
 测试夹具 `tests/Graduation.Tests/Sql/ResultReleaseFixture.sql` SHA-256：`C6187DF8EC6E3B48BA70030860769D14B42EC8F1B3C5913346750BA149083AB7`。
 
 夹具执行与清理：`ResultReleaseFixture.sql` 仅接受 `Graduation_Test`，事务内创建 `fixture44-admin/clerk/teacher/a/b/c/d/e` 八个账号、四个 `公布44*` 角色及教师/学生、角色授权关系；重复执行会因账号已存在而失败。`ResultReleaseHttpTests.RunSqlAsync` 没有清理入口，会创建 2600 起且避开已有学年的批次、课题及报名，并办理通过、失效、退出和拒绝等状态。测试后由数据库代理在 TEST 清理这些 `fixture44-*` 账号及其用户关系、四个 `公布44*` 角色/授权关系，以及测试产生的 2600 起学年批次和其课题、报名等依赖记录；按外键依赖顺序删除。当前未连接数据库，因此尚无真实 SQL 验收结果。
+
+### 2026-12-16 合入 #38/#50 后的 TEST 前集成
+
+已将 `codex/graduation-integration`（`c9372f886cefe7da2002966de80199b533d3fb85`，含 #38 收藏与 #50 名单导出）合入本分支。内容冲突仅涉及 `src/Graduation.Web/Program.cs` 与 `tests/Graduation.Tests/LoginTests.cs`：前者同时注册 `IResultReleaseStore` 和 `IFavoriteStore`，后者同时保留 `--result-release-sql` 与 `--statistics-sql` 入口。主导航自动合并后同时保留 `/results`、`/statistics` 与 `/me/favorites`。`050-applications.sql`、`080-my-result.sql`、`098-t42-close-topic.sql`、`104-result-release.sql` 及 `ResultReleaseFixture.sql` 内容与哈希未变；部署计划纳入 #38 的 `093-t38-favorites.sql`，共 31 个脚本，上列清单已补齐。
+
+离线复核（Windows / .NET SDK `10.0.401`，未连接数据库）：
+
+- `dotnet restore Graduation.sln --ignore-failed-sources`：6 个项目，0 错误、0 警告。
+- `dotnet build Graduation.sln -c Release --no-restore`：6 个项目，0 错误、0 警告。
+- 默认离线 harness：48 项 PASS，包含 #44 结果公布与待公布显示、#50 XLSX 导出与重新授权、#49 统计及既有回归。
+- `--favorites-http`：6 项 PASS，覆盖 #38 收藏、分页、撤回状态、权限与会话校验。
+- `--menu-http`：3 项 PASS，覆盖三类账号主导航与撤权。
+- `./tests/Test-DeploymentPlan.ps1`：2 项 PASS；`./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 离线生成 31 个脚本顺序，未连接数据库。
+
+真实 TEST 的 `ResultReleaseFixture.sql` 部署、`--result-release-sql` 验收及清理仍待数据库代理执行；本票验收框保持未勾选。
