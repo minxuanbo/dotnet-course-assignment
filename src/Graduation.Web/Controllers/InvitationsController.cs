@@ -54,13 +54,35 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         }
     }
 
+    [HttpPost("invitations/{invitationId:long}/transfer")]
+    public async Task<IActionResult> Transfer([FromRoute] long id, [FromRoute] long invitationId,
+        [FromForm] string? invitationVersion, [FromForm] string? topicVersion,
+        [FromForm] bool confirmed, CancellationToken token)
+    {
+        if (!ModelState.IsValid || !confirmed || ReadVersion(invitationVersion) is not { } invitationRv
+            || ReadVersion(topicVersion) is not { } topicRv)
+            return BadRequest("请确认移交，并刷新页面获取有效版本。");
+        try
+        {
+            await store.TransferLeadAsync(Actor, id, invitationId, invitationRv, topicRv, token);
+            Response.Headers.Location = Url.Action(nameof(DiscoveryController.Details), "Discovery", new { id });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (TopicException error) when (error.Failure == TopicFailure.LeadTransferChanged)
+        {
+            return Conflict("课题或联指状态已变化，请刷新后重新确认移交。");
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
     [HttpPost("invitations/{invitationId:long}/remove")]
     public async Task<IActionResult> RemoveJoint([FromRoute] long id, [FromRoute] long invitationId,
         [FromForm] string? version, [FromForm] bool confirmed, CancellationToken token)
     {
-        var bytes = new byte[8];
-        if (!ModelState.IsValid || !confirmed || version?.Length != 16 ||
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+        if (!ModelState.IsValid || !confirmed || ReadVersion(version) is not { } bytes)
             return BadRequest("请确认移除并刷新邀请进度后重试。");
 
         try
@@ -73,6 +95,14 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         {
             return Failure(error);
         }
+    }
+
+    private static byte[]? ReadVersion(string? value)
+    {
+        var bytes = new byte[8];
+        return value?.Length == 16 &&
+            Convert.FromHexString(value.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
+            ? bytes : null;
     }
 
     private IActionResult Failure(TopicException error)

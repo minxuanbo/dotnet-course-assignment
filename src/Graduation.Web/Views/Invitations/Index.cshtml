@@ -64,7 +64,7 @@
                             {
                                 <td>@Graduation.Web.Models.BatchForm.Beijing(sent)</td>
                                 <td>@(row.State switch { "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", "Ended" => "已结束", _ => "已取消" })</td>
-                                @if (Model.Rows.Any(item => item.CanRemove))
+                                @if (Model.Rows.Any(row => row.CanRemove))
                                 {
                                     <td>
                                         @if (row.CanRemove && row.Version is not null)
@@ -73,6 +73,12 @@
                                                 <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
                                                 <label><input type="checkbox" name="Confirmed" value="true" required> 确认移除该联指</label>
                                                 <button type="submit">移除联指</button>
+                                            </form>
+                                            <form method="post" asp-action="Transfer" asp-route-id="@filter.TopicId" asp-route-invitationId="@row.Id">
+                                                <input type="hidden" name="InvitationVersion" value="@Convert.ToHexString(row.Version)">
+                                                <input type="hidden" name="TopicVersion" value="@Convert.ToHexString(Model.TopicVersion)">
+                                                <label><input type="checkbox" name="Confirmed" value="true" required> 确认将主指导移交给 @row.Name</label>
+                                                <button type="submit">移交主指导</button>
                                             </form>
                                         }
                                     </td>
