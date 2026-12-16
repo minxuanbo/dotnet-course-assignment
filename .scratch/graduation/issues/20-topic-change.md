@@ -32,3 +32,17 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 075 就绪，请主会话部署
+
+仅 Graduation_Test，065 后执行。先取本树 [040](../../../database/040-topic-discovery.sql) 中单独的 CREATE OR ALTER PROCEDURE dbo.TopicDiscovery 批次（详情末尾追加主指导 RV 和教师可见的撤题留痕，无参数，无需执行其他批次）。再将 [075](../../../database/075-topic-change.sql) 按 GO 拆为四批，同一事务顺序执行 LeadTopic、TopicEditOptions、ChangeTopic 和授权。只在最后一批绑定 @AppLogin nvarchar(128) 为 #03 受限应用数据库用户，仅授予两个过程 EXECUTE。无需改表或重跑种子。部署前 Release 测试 --change-sql 得到 SQL 2812。
+
+查询参数 @UserId bigint、@SessionVersion int、@TopicId bigint。写过程另传 @Version varbinary(max)（必须 8 字节）、@Withdraw bit（0 编辑，1 撤题），编辑用 @Title、@Summary、@Requirements、@MajorIds（JSON 数组）各 nvarchar(max) 和 @Quota int，撤题用 @Reason nvarchar(max)。独立夹具随后追加。
+
+### 2026-12-16 · #20 独立夹具就绪，请主会话部署
+
+040 文件摘要前缀 85CC09EBAB0C，075 为 40DCC1AA3F2A。075 后仅在 Graduation_Test 单独执行一次 [TopicChangeFixture.sql](../../../tests/Graduation.Tests/Sql/TopicChangeFixture.sql)，单批自带事务，唯一参数 @FixtureHashes nvarchar(max)。按 #15 方式用同一受限配置 T01 测试口令生成 **6** 个独立随机盐 Identity 哈希的 JSON 数组。仅新增 fixture20-0 至 5、2220 学年及配套数据，主用例每轮通过 HTTPS 新建独立题。
+
+### 2026-12-16 · SQL 已释放，可安排 #25
+
+#20 受限 HTTPS 联调已通过，进程及数据库连接已关闭。编辑、已有录取拒绝、全部退出后编辑、撤回留痕、待审失效、#18 已取消邀请的接受和拒绝重放已验证。无后续 SQL 需求。#23 并发复测另排。

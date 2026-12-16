@@ -112,12 +112,40 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return new TopicDetails(row, reader.GetString(0), reader.GetString(1), reader.GetDateTime(2),
                 reader.GetDateTime(3), reader.GetDateTime(4), reader.GetDateTime(5),
                 reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt32(7) == 1,
-                reader.IsDBNull(8) ? null : reader.GetString(8));
+                reader.IsDBNull(8) ? null : reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetFieldValue<byte[]>(9),
+                reader.IsDBNull(10) ? null : reader.GetDateTime(10),
+                reader.IsDBNull(11) ? null : reader.GetString(11),
+                reader.IsDBNull(12) ? null : reader.GetString(12));
         }, token);
 
     private static TopicRow ReadRow(SqlDataReader reader) =>
         new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
             reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetString(7), reader.GetInt16(8));
+
+    public Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token) =>
+        ExecuteAsync("dbo.TopicEditOptions", actor, async command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = id;
+            await using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var title = reader.GetString(0);
+            var summary = reader.GetString(1);
+            var requirements = reader.GetString(2);
+            var quota = reader.GetInt32(3);
+            var year = reader.GetInt16(4);
+            var lead = reader.GetString(5);
+            var version = reader.GetFieldValue<byte[]>(6);
+            await reader.NextResultAsync(token);
+            var majors = new List<(long, string)>();
+            var selected = new List<long>();
+            while (await reader.ReadAsync(token))
+            {
+                majors.Add((reader.GetInt64(0), reader.GetString(1)));
+                if (reader.GetInt32(2) == 1) selected.Add(reader.GetInt64(0));
+            }
+            return new EditableTopic(title, summary, requirements, quota, year, lead, version, majors, selected.ToArray());
+        }, token);
 
     public Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token) =>
         ExecuteAsync("dbo.TopicPublishOptions", actor, async command =>
@@ -134,17 +162,41 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return new TopicOptions(batches, majors);
         }, token);
 
-    public Task<long> PublishAsync(SessionKey actor, PublishTopic topic, CancellationToken token) =>
+    public Task EditAsync(SessionKey actor, long id, byte[] version, TopicInput topic, CancellationToken token) =>
+        ChangeAsync(actor, id, version, topic, null, token);
+
+    public Task WithdrawAsync(SessionKey actor, long id, byte[] version, string reason, CancellationToken token) =>
+        ChangeAsync(actor, id, version, null, reason, token);
+
+    private Task ChangeAsync(SessionKey actor, long id, byte[] version, TopicInput? topic, string? reason, CancellationToken token) =>
+        ExecuteAsync("dbo.ChangeTopic", actor, command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = id;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            command.Parameters.Add("@Withdraw", SqlDbType.Bit).Value = topic is null;
+            if (topic is null)
+                command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = reason;
+            else
+                AddFields(command, topic);
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
+    public Task<long> PublishAsync(SessionKey actor, long batchId, TopicInput topic, CancellationToken token) =>
         ExecuteAsync("dbo.PublishTopic", actor, async command =>
         {
-            command.Parameters.Add("@BatchId", SqlDbType.BigInt).Value = topic.BatchId;
-            command.Parameters.Add("@Title", SqlDbType.NVarChar, -1).Value = topic.Title;
-            command.Parameters.Add("@Summary", SqlDbType.NVarChar, -1).Value = topic.Summary;
-            command.Parameters.Add("@Requirements", SqlDbType.NVarChar, -1).Value = topic.Requirements;
-            command.Parameters.Add("@Quota", SqlDbType.Int).Value = topic.Quota;
-            command.Parameters.Add("@MajorIds", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(topic.MajorIds);
+            command.Parameters.Add("@BatchId", SqlDbType.BigInt).Value = batchId;
+            AddFields(command, topic);
             return (long)(await command.ExecuteScalarAsync(token))!;
         }, token);
+
+    private static void AddFields(SqlCommand command, TopicInput topic)
+    {
+        command.Parameters.Add("@Title", SqlDbType.NVarChar, -1).Value = topic.Title;
+        command.Parameters.Add("@Summary", SqlDbType.NVarChar, -1).Value = topic.Summary;
+        command.Parameters.Add("@Requirements", SqlDbType.NVarChar, -1).Value = topic.Requirements;
+        command.Parameters.Add("@Quota", SqlDbType.Int).Value = topic.Quota;
+        command.Parameters.Add("@MajorIds", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(topic.MajorIds);
+    }
 
     public Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token) =>
         ExecuteAsync("dbo.TopicReadPublication", actor, async command =>
@@ -187,6 +239,7 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
                 51401 => TopicFailure.InvalidBatch,
                 51402 => TopicFailure.InvalidMajors,
                 51403 => TopicFailure.InvalidFields,
+                51405 => TopicFailure.Changed,
                 _ => TopicFailure.Unavailable
             });
         }
