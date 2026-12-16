@@ -12,6 +12,10 @@
             <dt>联合指导</dt><dd>@(Model.Joint ?? "—")</dd>
         </dl>
     }
+    else if (Model?.State == "Corrected")
+    {
+        <p>已更正，管理员已撤销该异常录取，当前没有归属课题。</p>
+    }
     else if (Model?.State == "Exited")
     {
         <p>已退出，当前没有归属课题。</p>

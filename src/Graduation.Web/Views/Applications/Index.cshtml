@@ -75,7 +75,7 @@
                 {
                     <dt>处理时间</dt><dd>@Beijing(at)（北京时间）</dd>
                 }
-                @if (row.State is "Rejected" or "Invalidated" or "Exited")
+                @if (row.State is "Rejected" or "Invalidated" or "Exited" or "Corrected")
                 {
                     <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
                 }

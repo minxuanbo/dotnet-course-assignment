@@ -68,6 +68,10 @@
                         <dt>不通过理由</dt><dd>@(string.IsNullOrWhiteSpace(row.RejectReason) ? "未填写理由" : row.RejectReason)</dd>
                     }
                 }
+                @if (row.CorrectedAt is DateTime corrected)
+                {
+                    <dt>更正记录</dt><dd>@row.CorrectionAdmin · @Beijing(corrected)（北京时间） · @row.CorrectionReason</dd>
+                }
                 @if (row.WithdrawnAt is DateTime withdrawn)
                 {
                     <dt>本人撤回</dt><dd>@Beijing(withdrawn)（北京时间）</dd>

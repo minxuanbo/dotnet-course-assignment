@@ -9,6 +9,7 @@
         ("/roles", "角色管理", Model.Contains("role.manage") || Model.Contains("role.grant")),
         ("/permissions", "权限点维护", Model.Contains("permission.manage")),
         ("/batches", "批次管理", Model.Contains("batch.manage")),
+        ("/admissions", "录取更正", Model.Contains("admission.correct")),
         ("/topics", "课题目录", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
         ("/topics/new", "发布课题", Model.Contains("topic.publish")),
         ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),
