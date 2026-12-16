@@ -40,11 +40,11 @@ internal static class ResponseTimeTests
         html.Contains($"共 {total} 条") && Regex.Count(html, ">详情</a>") == 20
         && (prefix.Length == 0 || Regex.Count(html, "<td>" + Regex.Escape(prefix)) == 20);
 
-    public static async Task RunAsync(string path, int firstYear)
+    public static async Task RunAsync(string path, int firstYear, bool diagnose)
     {
         Require(typeof(ResponseTimeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration
             == "Release", "请使用 Release 构建。");
-        var (host, address, password) = await TopicHttpTests.StartAsync(path);
+        var (host, address, password) = await TopicHttpTests.StartAsync(path, diagnose ? $"Graduation.N01.{firstYear}" : null);
         await using var app = host;
         // StartAsync validates Graduation_Test and HTTPS before starting the host.
         using (var db = new SqlConnection(app.Configuration["ConnectionStrings:Graduation"]))
@@ -61,6 +61,8 @@ internal static class ResponseTimeTests
         var samples = new List<Sample>();
         var file = $"N01-{firstYear}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
         using var output = new StreamWriter(File.Open(file, FileMode.CreateNew, FileAccess.Write));
+        using var sql = diagnose ? new StreamWriter(File.Open(Path.ChangeExtension(file, "sql.csv"), FileMode.CreateNew, FileAccess.Write)) : null;
+        using var trace = sql is null ? null : new ResponseTimeSqlTrace(sql);
         output.WriteLine("phase,rank,round,student,action,startUtc,ms,status,valid");
         try
         {
@@ -111,7 +113,9 @@ internal static class ResponseTimeTests
                         ["__RequestVerificationToken"] = token
                     })
                 }).ToArray();
+                if (trace != null) trace.Round = round;
                 samples.AddRange(await Wave(clients, posts, "write", round));
+                if (trace != null) trace.Round = 0;
             }
             var writes = Summarize(samples.Where(s => s.Phase == "write").ToArray());
             Console.WriteLine($"报名 {writes}");
@@ -160,5 +164,23 @@ internal static class ResponseTimeTests
         }).ToArray();
         gate.SetResult();
         return Task.WhenAll(tasks);
+    }
+
+    public static async Task CheckSqlTraceAsync()
+    {
+        using var output = new StringWriter();
+        using (var trace = new ResponseTimeSqlTrace(output))
+        {
+            trace.Round = 6;
+            using var db = new SqlConnection();
+            using var command = new SqlCommand("dbo.SubmitApplication", db) { CommandType = System.Data.CommandType.StoredProcedure };
+            command.Parameters.Add("@Statement", System.Data.SqlDbType.NVarChar).Value = "DO_NOT_RECORD";
+            try { await command.ExecuteNonQueryAsync(); }
+            catch (InvalidOperationException) { /* Intentionally closed, no network. */ }
+        }
+        var csv = output.ToString();
+        Require(csv.Contains("6,submit,") && csv.Contains(",error,") && !csv.Contains("DO_NOT_RECORD"),
+            "诊断应仅输出失败阶段及脱敏指标。");
+        Console.WriteLine("PASS #25 SqlClient 离线错误采集和参数脱敏");
     }
 }

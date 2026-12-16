@@ -63,3 +63,10 @@
 - 10 轮各 20 人，同轮发出时间差最大 3.5647 ms。第 6 轮（2525）仅 10 号收到 303，其余 19 人在 3109.3945–3111.3264 ms 收到 503。第 7 轮（2526）仅 14 号收到 503。其余 8 轮全部 303。程序保留全部样本后因阈值失败以非零状态退出。
 - [提交过程](../../../database/050-applications.sql) 进入事务即申请 Graduation.Write.v1 排他锁，等待上限 3000 ms，失败抛 51001。第 6 轮集中失败与排队超时相符，但[应用存储](../../../src/Graduation.Infrastructure/Applications/SqlApplicationStore.cs) 将多个 SQL 异常统一为 Unavailable，HTTP 无法确认具体 SQL 错误号或持锁时间。现有学生与课题索引见 [040](../../../database/040-topic-discovery.sql)。下轮宜先区分 SQL 错误号、锁等待及持锁耗时，核对执行计划和提交延迟。未据推断更改事务或放宽阈值，未重跑 #23。待诊断、修复及新样本独占复测，#25 保持未通过。
 - 实测版本 `a5ea5dd` 已含集成 `eda1209`，合并时保留 #16 与 #25 两项测试。测后合入 `5151524` 得 `4e1a04d`，两版均 Release 构建 0 警告、0 错误，默认 17 项通过。未对合入 #20 后的版本再次压测。
+
+### 2026-12-16 · 复测准备，仅测试级采样，无迁移
+
+- 主会话与部署者核对初轮 180 条 303 均有新增，20 条 503 均未落库。主会话反馈 DMV 的 SubmitApplication 最长 4617 ms、TopicDiscovery 最长 4860 ms，Query Store 间隔 60 分钟，目录主要等待 Buffer Latch/CPU。汇总不能定位到具体请求。离线复核初轮 CSV 哈希未变，单看第 6 轮 19 次失败，第 9 轮全成功。
+- 待 #19、#21、#22 释放并由主会话授权。请部署者核对 2530–2539 整组未占用后，按原脚本单批绑定 `@FirstYear smallint = 2530` 和新生成的 121 个独立 Identity 哈希 `@FixtureHashes nvarchar(max)`，复核数量。若冲突，改用另一组未使用的整十起始学年并同步三个入口。保留 2520 组。
+- 仅本次诊断，用部署者现有权限在 Graduation_Test 独立连接单批执行 [ResponseTimeWaits.sql](../../../tests/Graduation.Tests/Sql/ResponseTimeWaits.sql)，绑定同一个 `@FirstYear`，命令超时设 270 秒。启动采样后立即通知 #25。仅读取本库 Graduation.N01.2530 标记的会话，每 100 ms 采样，进程断开 5 秒或最多 240 秒结束。请保留结果集，重点对齐 UTC、SPID、阻塞者、等待类型与持续时间。采样可能漏掉短等待，各次 wait_time 不可累加。不采 SQL 文本、参数或账户。权限不足请反馈，不增权。
+- 测试命令为 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --response-time $appPath 2530 --exclusive --diagnose`。不改过程、事务、超时或索引。新增样本后同库旧数据仍会参与目录过程筛选前的计算，需单独说明。
