@@ -1,4 +1,4 @@
--- Deploy after 103-leave-joint.sql. Bind @AppLogin only in the last batch.
+-- Deploy after 105-remove-joint.sql. Bind @AppLogin only in the last batch.
 IF OBJECT_ID(N'dbo.LeadTransferHistory', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.LeadTransferHistory
@@ -38,26 +38,30 @@ BEGIN
         DECLARE @Title nvarchar(120), @State varchar(16), @TopicVersion binary(8);
         SELECT @Title = Title, @State = State, @TopicVersion = RV
         FROM dbo.InvitationTopic(@UserId, @SessionVersion, @TopicId);
-        IF @Title IS NULL THROW 51700, 'Invitation access denied.', 1;
+        IF @Title IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.TopicScope(@UserId) WHERE Id = @TopicId)
+            THROW 51700, 'Invitation access denied.', 1;
         IF @State <> 'Published' THROW 51701, 'Topic withdrawn.', 1;
 
         DECLARE @Rows table (Id bigint, DisplayName nvarchar(80), EmployeeNo nvarchar(32),
-            State varchar(16), SentAt datetime2(3), RV binary(8));
+            State varchar(16), SentAt datetime2(3), RV binary(8), CanRemove bit);
         IF @Candidates = 1
-            INSERT @Rows (Id, DisplayName, EmployeeNo)
-            SELECT Id, DisplayName, EmployeeNo FROM dbo.InvitationCandidates(@TopicId, @UserId)
+            INSERT @Rows (Id, DisplayName, EmployeeNo, CanRemove)
+            SELECT Id, DisplayName, EmployeeNo, 0 FROM dbo.InvitationCandidates(@TopicId, @UserId)
             WHERE @Query <> N'' AND (CHARINDEX(@Query, EmployeeNo) > 0 OR CHARINDEX(@Query, DisplayName) > 0);
         ELSE
             INSERT @Rows
-            SELECT i.Id, a.DisplayName, t.EmployeeNo, i.State, i.SentAt, i.RV
+            SELECT i.Id, a.DisplayName, t.EmployeeNo, i.State, i.SentAt, i.RV,
+                CONVERT(bit, IIF(i.State = 'Accepted' AND EXISTS
+                    (SELECT 1 FROM dbo.Topic WHERE Id = @TopicId AND LeadId = @UserId)
+                    AND i.InviteeId <> @UserId, 1, 0))
             FROM dbo.Invitation i
             JOIN dbo.Teacher t ON t.UserId = i.InviteeId
             JOIN dbo.Account a ON a.Id = t.UserId
             WHERE i.TopicId = @TopicId
-              AND (@Query = N'' OR CHARINDEX(@Query, t.EmployeeNo) > 0 OR CHARINDEX(@Query, a.DisplayName) > 0);
+                AND (@Query = N'' OR CHARINDEX(@Query, t.EmployeeNo) > 0 OR CHARINDEX(@Query, a.DisplayName) > 0);
 
         SELECT @Title, COUNT(*), @TopicVersion FROM @Rows;
-        SELECT Id, DisplayName, EmployeeNo, State, SentAt, RV FROM @Rows
+        SELECT Id, DisplayName, EmployeeNo, State, SentAt, RV, CanRemove FROM @Rows
         ORDER BY SentAt DESC, EmployeeNo, Id DESC
         OFFSET (CONVERT(bigint, @Page) - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
         COMMIT TRANSACTION;
@@ -100,7 +104,8 @@ BEGIN
         DECLARE @SuccessorId bigint, @Now datetime2(3) = SYSUTCDATETIME();
         SELECT @SuccessorId = i.InviteeId
         FROM dbo.Invitation i
-        WHERE i.Id = @InvitationId AND i.TopicId = @TopicId AND i.State = 'Accepted';
+        WHERE i.Id = @InvitationId AND i.TopicId = @TopicId AND i.State = 'Accepted'
+          AND i.InviteeId <> @UserId;
         IF @SuccessorId IS NULL THROW 51803, 'Lead transfer invitation is no longer available.', 1;
         IF NOT EXISTS (
             SELECT 1 FROM dbo.Teacher t
@@ -116,7 +121,7 @@ BEGIN
 
         UPDATE dbo.Invitation
         SET State = 'Ended', EndedAt = @Now, EndedBy = @UserId,
-            EndReason = N'移交主指导', HandledAt = @Now
+            EndReason = N'移交主指导'
         WHERE Id = @InvitationId AND TopicId = @TopicId AND InviteeId = @SuccessorId
           AND State = 'Accepted' AND RV = @InvitationVersion;
         IF @@ROWCOUNT <> 1 THROW 51803, 'Lead transfer invitation changed.', 1;
@@ -135,7 +140,35 @@ BEGIN
     END CATCH;
 END;
 GO
+CREATE OR ALTER PROCEDURE dbo.TopicLeadTransfers
+    @UserId bigint, @SessionVersion int, @TopicId bigint
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.InvitationTopic(@UserId, @SessionVersion, @TopicId))
+            THROW 51700, 'Lead transfer history access denied.', 1;
+
+        SELECT h.Id, h.PreviousLeadId, p.DisplayName AS PreviousLead,
+               h.NewLeadId, n.DisplayName AS NewLead, h.TransferredAt
+        FROM dbo.LeadTransferHistory h
+        JOIN dbo.Account p ON p.Id = h.PreviousLeadId
+        JOIN dbo.Account n ON n.Id = h.NewLeadId
+        WHERE h.TopicId = @TopicId
+        ORDER BY h.TransferredAt, h.Id;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
 DECLARE @UserName nvarchar(258) = QUOTENAME(@AppLogin);
 IF @AppLogin IS NULL OR USER_ID(@AppLogin) IS NULL OR @AppLogin IN (N'dbo', N'guest', N'public')
     THROW 51804, 'Use the dedicated application user from #03.', 1;
-EXEC(N'GRANT EXECUTE ON OBJECT::dbo.TransferLead TO ' + @UserName + N';');
+EXEC(N'GRANT EXECUTE ON OBJECT::dbo.TransferLead TO ' + @UserName
+    + N'; GRANT EXECUTE ON OBJECT::dbo.TopicLeadTransfers TO ' + @UserName + N';');

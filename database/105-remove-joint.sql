@@ -1,4 +1,16 @@
 -- After 103. Deploy all GO batches in one transaction, binding @AppLogin only in the last batch.
+CREATE OR ALTER FUNCTION dbo.InvitationTopic (@UserId bigint, @SessionVersion int, @TopicId bigint)
+RETURNS TABLE
+AS RETURN
+(
+    SELECT t.Title, t.State, t.RV
+    FROM dbo.Topic t
+    JOIN dbo.Account a ON a.Id = t.LeadId
+    JOIN dbo.EffectivePermission p ON p.UserId = a.Id
+    WHERE t.Id = @TopicId AND t.LeadId = @UserId AND p.PermissionCode = 'invite.send'
+      AND a.Enabled = 1 AND a.MustChangePassword = 0 AND a.SessionVersion = @SessionVersion
+);
+GO
 CREATE OR ALTER PROCEDURE dbo.InvitationList
     @UserId bigint, @SessionVersion int, @TopicId bigint,
     @Candidates bit, @Query nvarchar(80), @Page int, @PageSize int
@@ -9,8 +21,9 @@ BEGIN
     SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
     BEGIN TRY
         BEGIN TRANSACTION;
-        DECLARE @Title nvarchar(120), @State varchar(16);
-        SELECT @Title = Title, @State = State FROM dbo.InvitationTopic(@UserId, @SessionVersion, @TopicId);
+        DECLARE @Title nvarchar(120), @State varchar(16), @TopicVersion binary(8);
+        SELECT @Title = Title, @State = State, @TopicVersion = RV
+        FROM dbo.InvitationTopic(@UserId, @SessionVersion, @TopicId);
         IF @Title IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.TopicScope(@UserId) WHERE Id = @TopicId)
             THROW 51700, 'Invitation access denied.', 1;
         IF @State <> 'Published' THROW 51701, 'Topic withdrawn.', 1;
@@ -33,7 +46,7 @@ BEGIN
             WHERE i.TopicId = @TopicId
                 AND (@Query = N'' OR CHARINDEX(@Query, t.EmployeeNo) > 0 OR CHARINDEX(@Query, a.DisplayName) > 0);
 
-        SELECT @Title, COUNT(*) FROM @Rows;
+        SELECT @Title, COUNT(*), @TopicVersion FROM @Rows;
         SELECT Id, DisplayName, EmployeeNo, State, SentAt, RV, CanRemove FROM @Rows
         ORDER BY SentAt DESC, EmployeeNo, Id DESC
         OFFSET (CONVERT(bigint, @Page) - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
