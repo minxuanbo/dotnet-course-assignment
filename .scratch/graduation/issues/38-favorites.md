@@ -24,4 +24,27 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · #38 实现与离线验证（真实 TEST 待验收）
+
+从 `codex/graduation-38@189508c` 开始，合入 `codex/graduation-integration@181b89b` 得到合并提交 `6871030`，无冲突。功能实现提交为 `6137531c7c0f3749366883221c7091cdda9a101f`，包含 15 个文件。
+
+- **数据库与权限**　新增 [093-t38-favorites.sql](../../../database/093-t38-favorites.sql)，SHA-256 `CE3C3D238F2009E8390073E926A3BC6ACF6B4B8661FD75054D0812527EFB4309`。脚本含 7 个 GO 批次，由部署器在同一事务中执行，仅末批绑定 `@AppLogin` 并授予四个过程执行权。`dbo.Favorite` 以 `(StudentId, TopicId)` 为联合主键并分别外键引用 `Student` 与 `Topic`，另建学生、收藏时间倒序索引。`AddFavorite`、`RemoveFavorite` 在统一写锁内复核学生身份、启用状态、本人改密状态、会话版本和 `favorite.manage`，不读写报名、志愿或名额表。`FavoriteStatus`、`MyFavorites` 按会话 `@UserId` 隔离并以快照读取，检索题名、分页和撤回状态均在过程中完成。首次部署向 `学生` 角色授予 `favorite.manage`，重跑保留后续改动的说明、启停和角色分配。
+- **应用层**　[IFavoriteStore](../../../src/Graduation.Application/Favorites/IFavoriteStore.cs) 与 [SqlFavoriteStore](../../../src/Graduation.Infrastructure/Favorites/SqlFavoriteStore.cs) 封装收藏查询、幂等新增和仅删本人行的取消。新增 [FavoritesController](../../../src/Graduation.Web/Controllers/FavoritesController.cs) 提供 `GET /me/favorites`、`POST /topics/{id}/favorite`、`POST /topics/{id}/unfavorite`，统一要求 `favorite.manage`，POST 走全局防伪校验，返回地址仅允许课题详情或 `/me/favorites`。收藏页 [Index.cshtml](../../../src/Graduation.Web/Views/Favorites/Index.cshtml) 支持题名检索、10/20/50 分页、总条数、空态、撤回状态和取消收藏，撤回行不提供详情链接并标明“不能报名”。[课题详情](../../../src/Graduation.Web/Views/Discovery/Details.cshtml) 按当前会话和已收藏状态显示收藏或取消收藏，[主导航](../../../src/Graduation.Web/Views/Shared/_Navigation.cshtml) 按权限显示“我的收藏”。
+- **离线回归**　Windows、.NET SDK 10.0.401、ASP.NET Core 10.0.12。执行 `dotnet build Graduation.sln -c Release --no-restore` 得到 0 警告、0 错误。执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认 26 项通过，其中包含新增匿名收藏读写检查；追加 `-- --roles-http` 1 项、`-- --menu-http` 3 项、`-- --catalog-http` 2 项、`-- --favorites-http` 6 项全部通过；`./tests/Test-DeploymentPlan.ps1` 2 项通过。`git diff --check` 无输出。
+- **专项覆盖**　[FavoritesHttpTests](../../../tests/Graduation.Tests/FavoritesHttpTests.cs) 的离线部分用内存账号、课题和收藏存储，走真实 HTTPS 登录、Cookie、防伪、MVC、Razor 与授权过滤器，覆盖匿名跳转及 401、学生菜单、空态、详情收藏与取消、外部 `returnTo` 拒绝、缺少防伪令牌 400、重复收藏幂等、12 题检索与 10+2 分页、越界与非法分页 400、撤回题列表状态且无详情入口、伪造身份参数不泄露他人收藏、管理员和教师读写 403、失效会话 403，以及 093 离线部署计划只在末批绑定 `@AppLogin`。真实 SQL 过程行为尚待 TEST 实测。
+
+### 真实 TEST 验收步骤（待指定 db agent 执行）
+
+本次未连接数据库，未读取本机秘密文件，未执行 DDL 或 `--favorites-sql`。以下命令仅在 `Graduation_Test` 的独占窗口由指定 db agent 执行。
+
+1. 部署 [093](../../../database/093-t38-favorites.sql)，或使用本机 ACL 保护的 TEST 秘密配置执行 `./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath <本机 TEST 部署秘密配置路径> -AppSecretPath <本机 TEST 应用秘密配置路径>`。部署器在同一事务内执行全部数字扩展，093 只在末批绑定受限应用登录，不输出或提交密码。该脚本可重跑，重复部署不覆盖后续权限说明、启停或角色分配。
+2. 确保前置账号 `admin` 与 `T01` 已启用且 `MustChangePassword=0`，其口令位于上述本机 TEST 应用配置（`app.json`）中，不在命令、日志或工单中打印。
+3. 执行真实 HTTPS 与 SQL 验收命令：
+
+```powershell
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --favorites-sql <本机 TEST 应用秘密配置路径>
+```
+
+测试只接受 `Graduation_Test`，在 3838–3937 中选未占用学年创建 `WishLimit=2` 的开放批次，发布 13 道独立课题，新建两名独立学生并保留测试数据。它核对：并发重复收藏后只保留一行；收藏 12 题后仍可提交首份报名，第二份仍因志愿上限 409；取消收藏前后报名编号、RV、状态、提交时间和课题人数不变；收藏检索、10+2 分页和空态；教师撤回后收藏仍保留并标记已撤回、无详情链接，学生直访详情 403、直接报名 409，另一学生首次收藏已撤回题 409；两名学生只能看到各自收藏且伪造身份参数无效；教师读写 403；无权限与过期会话直接调用存储过程均返回 `FavoriteException.Forbidden`。
+
+等待 db agent 回传部署输出、验收命令退出码与 PASS 结果后，再勾选两项验收条件并更新本评论。此前两项均保持未勾选。
