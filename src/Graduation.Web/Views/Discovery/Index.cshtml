@@ -1,0 +1,109 @@
+@model Graduation.Application.Topics.TopicCatalog
+@{
+    var f = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<section class="topic-panel catalog">
+    <h1>课题目录</h1>
+    <form action="/topics" method="get" class="catalog-filters">
+        <label class="field">学年
+            <select name="year">
+                <option value="">全部学年</option>
+                @foreach (var year in Model.Years)
+                {
+                    <option value="@year" selected="@(year == f.Year)">@year–@(year+1) 学年</option>
+                }
+            </select>
+        </label>
+        <label class="field">面向专业
+            <select name="majorId">
+                <option value="">全部专业</option>
+                @foreach (var major in Model.Majors)
+                {
+                    <option value="@major.Id" selected="@(major.Id == f.MajorId)">@major.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">指导教师
+            <select name="teacherId">
+                <option value="">全部指导教师</option>
+                @foreach (var teacher in Model.Teachers)
+                {
+                    <option value="@teacher.Id" selected="@(teacher.Id == f.TeacherId)">@teacher.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">题名或简介
+            <input type="search" name="q" maxlength="2000" value="@f.Q" placeholder="输入关键词">
+        </label>
+        <label class="field">状态
+            <select name="status">
+                <option value="">全部状态</option>
+                @foreach (var status in Model.Statuses)
+                {
+                    <option value="@status" selected="@(status == f.Status)">@status</option>
+                }
+            </select>
+        </label>
+        <label class="field">每页条数
+            <select name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="/topics">重置</a>
+        </div>
+    </form>
+    <p role="status" hidden>正在加载…</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(Model.Years.Count == 0 ? "暂无课题" : "没有符合条件的记录") <a href="/topics">清空筛选</a></p>
+    }
+    else
+    {
+        <div class="catalog-table" role="region" aria-label="课题列表" tabindex="0">
+            <table>
+                <thead><tr>
+                    <th>题名</th><th>主指导</th><th>面向专业</th><th>已报名</th>
+                    <th>已通过/名额</th><th>剩余</th><th>状态</th><th>操作</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td>@row.Title</td><td>@row.Lead</td><td>@row.Majors</td>
+                        <td>@row.Registered</td><td>@row.Approved / @row.Quota</td><td>@row.Remaining</td>
+                        <td>@row.Status</td><td><a href="@($"/topics/{row.Id}{Context.Request.QueryString}")">详情</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    <nav class="topic-actions" aria-label="目录分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1)
+        {
+            <a href="@PageUrl(f.Page - 1)">上一页</a>
+        }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total)
+        {
+            <a href="@PageUrl(f.Page + 1)">下一页</a>
+        }
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>
+<script>
+    const loading = document.querySelector('.catalog [role=status]');
+    document.querySelector('.catalog-filters').addEventListener('submit', () => loading.hidden = false);
+    document.querySelectorAll('.catalog nav a').forEach(link =>
+        link.addEventListener('click', () => loading.hidden = false));
+    window.addEventListener('pageshow', () => loading.hidden = true);
+</script>

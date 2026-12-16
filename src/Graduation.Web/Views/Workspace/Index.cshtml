@@ -2,6 +2,10 @@
 @{ var permissions = Context.Features.Get<AccountSession>()!.Permissions; }
 <section class="login-panel" aria-labelledby="workspace-title">
     <h1 id="workspace-title">工作区</h1>
+    @if (permissions.Contains("topic.catalog") || permissions.Contains("topic.participating"))
+    {
+        <p><a href="/topics">课题目录</a></p>
+    }
     @if (permissions.Contains("role.manage") || permissions.Contains("role.grant"))
     {
         <p><a href="/roles">角色管理</a></p>
