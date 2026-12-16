@@ -53,3 +53,11 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correctio
 ```
 
 该入口先断言连接库名为 `Graduation_Test`，再验证无效数据库会话读取/更正均返回 `51600`，并用真实 HTTPS 页面、真实数据库过程与夹具账号覆盖：无权限教师/学生 403、管理员可发现当前录取、非法理由/未确认版本不变、同版本并发恰一 `303` 与一 `409`、原审核/首次通过/唯一更正记录保留、持最新 RV 重复更正仍 `409`、已更正离开教师当前指导名单且不自动录取其他待审、名单显示 `0/1`、学生页明确区分“已更正”与“已退出”且无退出/撤回入口、教师名单区分更正记录与退出记录、R5 跨批次详情禁报及直报 409、补录原待审成功后仅占用释放的一个名额。真实库部署、重复部署幂等、权限与夹具、`--correction-sql` 全部验收断言及真实浏览器二次确认交互尚未在此实现子代理执行；待主会话/数据库代理回填证据前，三个验收项保持未勾选。
+
+### 2026-12-16 · 合并集成与修复离线 TEST 查题失败
+
+**合并**　已将 `codex/graduation-integration` `4ecf436634b5fb82d4b9f3c84e0d79da99834a24`（含 #36/#42/#46）合并到 `codex/graduation-43`，合并提交 `e2ab40049b749574854d967e319671ad0a319cb1`。冲突处保留录取更正和 PDF 名单字段，并在 #43 名单过程输出 `HasPdf`；接口替身同步扩展。未改产品页面链接行为。
+
+**TEST 根因与修复**　`FindTopicAsync` 读取带 `q` 的目录结果，但匹配式要求详情链接在数字 ID 后立即闭合引号。目录链接会保留查询串，导致课题未匹配。正则现允许可选查询串，同时仍只捕获 `/topics/{id}`。
+
+**离线验证**　Windows，.NET SDK `10.0.401`。`dotnet build Graduation.sln -c Release`：6 项目、0 错误、0 警告。以下均通过：`dotnet run --project tests/Graduation.Tests -c Release --no-build`、带 `--correction-http`、`--catalog-http`、`--menu-http`、`--exit-history-http`。本轮未提供或使用数据库连接配置，未连接数据库；真实 TEST 验收仍待部署方按上文流程执行。

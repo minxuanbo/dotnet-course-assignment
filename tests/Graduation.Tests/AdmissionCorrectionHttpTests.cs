@@ -378,7 +378,7 @@ internal static class AdmissionCorrectionHttpTests
     private static async Task<string> FindTopicAsync(HttpClient teacher, string title)
     {
         var list = await DiscoveryHttpTests.ReadAsync(teacher, "/topics?q=" + Uri.EscapeDataString(title));
-        var match = Regex.Match(list, $@"<td>{Regex.Escape(title)}</td>.*?href=""(/topics/[0-9]+)""",
+        var match = Regex.Match(list, $@"<td>{Regex.Escape(title)}</td>.*?href=""(/topics/[0-9]+)(?:\?[^""]*)?""",
             RegexOptions.Singleline);
         Require(match.Success, $"未找到验收课题 {title}。");
         return match.Groups[1].Value;
