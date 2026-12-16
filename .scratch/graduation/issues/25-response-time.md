@@ -30,3 +30,15 @@
 本次仅调整验收计划。待 #15 完成，并按 [#02 接入范围](02-db-access.md) 确认本轮负载已获批且可独占 `Graduation_Test` 后，再开展验收。
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 样本脚本就绪，待主会话部署及明确独占
+
+请主会话在 #16、#20 退出联调后协调独占，仅在 Graduation_Test 的 065 之后用部署身份执行一次 [ResponseTimeFixture.sql](../../../tests/Graduation.Tests/Sql/ResponseTimeFixture.sql)。单批、自带事务、无 DDL。绑定 `@FirstYear smallint = 2520` 和 `@FixtureHashes nvarchar(max)`，后者沿用 #15 方式，以本机受限配置 T01 测试口令生成 **121 个独立随机盐 Identity 哈希**的 JSON 数组。无需绑定 AppLogin。请反馈部署结果和独占起止指令。
+
+仅新增 fixture25-2520-0 至 120、独立专业和学生角色、2520–2529 十个等价批次。每批次 100 题，每题 10 份待审、0 通过、余量 30。背景学生每批次待审 10 份，志愿数 11。仅 1–20 可登录，各轮向新批次的 00 题报名，前一轮保留。重测换未用的整十起始学年及新哈希，原批次冲突即中止。部署后请只读核对 1,000 题和 10,000 份待审，测后再核对 10 题各增加 20 份。
+
+### 2026-12-16 · Release 测试入口就绪，尚未执行真实负载
+
+- 专用树与集成起点均为 `96e5212`，初始干净，#15 已完成。脚本 SHA-256 前缀 `B2211FE3630D`。本机 ROG Zephyrus G14 GA403UV、Ryzen 9 8945HS 8 核 16 线程、系统可用物理内存总量 31.3 GiB，Windows 11 家庭版中文版 10.0.26300，SDK 10.0.401，ASP.NET Core 与 .NET 10.0.12。
+- TDD 先验证缺少统计、目录范围校验和采样入口时构建失败，再实现。运行 `dotnet build Graduation.sln -c Release`、`dotnet run --project tests/Graduation.Tests -c Release --no-build`，0 警告、0 错误，默认 16 项通过。离线验证倒序样本第 190 项、503/5xx/业务异常分计、登录页和错误学年拒收。缺少独占标志被拒，虚构 Demo 配置在创建连接前被拒。
+- 仅在部署和主会话独占放行后运行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --response-time $appPath 2520 --exclusive`，其中 `$appPath` 指向受限应用配置。先记录 Web 到 #02 SQL 端点的 TCP 连接往返耗时，程序读取服务器版本。每个学生单独 HTTPS 会话。首屏按样本题名前缀限定 1,000 题，筛选再指定学年得到 100 题，各页校验 20 条。前 10 人每轮各 1 次、交替查询，预热两轮后计 20 轮。写入前逐轮确认目标题和余量，20 人同时提交，按 303 及正确去向判成功。计时从发送至完整接收，不含登录、构造表单及解析页面。按阶段升序保存 CSV，状态 0 表示传输失败，预热单列，读写分别取第 190 条。

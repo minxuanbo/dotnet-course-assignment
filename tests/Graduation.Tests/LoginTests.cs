@@ -59,6 +59,15 @@ if (args is ["--invite-sql", var inviteSecretPath])
     return;
 }
 
+if (args is ["--response-time", ..])
+{
+    if (args is not [_, var performancePath, var startYear, "--exclusive"]
+        || !int.TryParse(startYear, out var year) || year is < 2500 or > 9980 || year % 10 != 0)
+        throw new ArgumentException("主会话确认独占后使用 --response-time <本机配置> <起始学年> --exclusive。");
+    await ResponseTimeTests.RunAsync(performancePath, year);
+    return;
+}
+
 if (args is ["--discovery-sql", var discoveryPath])
 {
     await DiscoveryHttpTests.RunSqlAsync(discoveryPath);
@@ -118,6 +127,7 @@ await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
+ResponseTimeTests.CheckReport();
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {
