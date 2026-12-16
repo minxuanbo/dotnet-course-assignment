@@ -91,11 +91,15 @@ CREATE OR ALTER FUNCTION dbo.CatalogTopics
 RETURNS TABLE AS RETURN
 (
     SELECT t.Id, t.LeadId, b.SchoolYear, t.PublishedAt, t.Title, t.Quota,
-           ISNULL(c.Registered,0) AS Registered, ISNULL(c.Approved,0) AS Approved, st.Status
+           CASE WHEN @Teacher=0 AND @History=0 AND b.ResultMode='AfterReview' AND b.ResultsPublishedAt IS NULL THEN 0 ELSE ISNULL(c.Registered,0) END AS Registered,
+           CASE WHEN @Teacher=0 AND @History=0 AND b.ResultMode='AfterReview' AND b.ResultsPublishedAt IS NULL THEN 0 ELSE ISNULL(c.Approved,0) END AS Approved, st.Status
     FROM dbo.Topic t JOIN dbo.Batch b ON b.Id = t.BatchId
     LEFT JOIN dbo.TopicCounts c ON c.TopicId = t.Id
     CROSS APPLY dbo.BatchWindowState(@Now,b.RegistrationEnabled,b.RegStart,b.RegEnd,b.ReviewStart,b.ReviewEnd) w
-    CROSS APPLY (VALUES (CASE WHEN t.State = 'Withdrawn' THEN N'已撤回'
+    CROSS APPLY (VALUES (CASE WHEN @Teacher=0 AND @History=0 AND b.ResultMode='AfterReview' AND b.ResultsPublishedAt IS NULL
+                                  THEN CASE WHEN t.State='Withdrawn' THEN N'已撤回' WHEN w.RegistrationState=0 THEN N'已关闭'
+                                            WHEN w.RegistrationState=1 THEN N'未开始' WHEN w.RegistrationState=3 THEN N'已截止' ELSE N'可报名' END
+                 WHEN t.State = 'Withdrawn' THEN N'已撤回'
                  WHEN ISNULL(c.Approved,0) >= t.Quota THEN N'已满'
                  WHEN w.RegistrationState = 0 THEN N'已关闭'
                  WHEN w.RegistrationState = 1 THEN N'未开始'
@@ -193,6 +197,9 @@ BEGIN
                 CASE WHEN s.UserId IS NULL THEN NULL
                      WHEN NOT EXISTS (SELECT 1 FROM dbo.EffectivePermission WHERE UserId = @UserId
                                       AND PermissionCode = 'application.submit') THEN N'没有报名权限'
+                     WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
+                                  WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)
+                        THEN N'结果尚未公布，暂不能再次报名'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
                         THEN N'已有通过记录，不能再次报名'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = t.Id)

@@ -56,6 +56,12 @@ if (args is ["--result-sql", var resultPath])
     return;
 }
 
+if (args is ["--result-release-sql", var releasePath])
+{
+    await ResultReleaseHttpTests.RunSqlAsync(releasePath);
+    return;
+}
+
 if (args is ["--exit-sql", var exitPath, .. var exitOptions] && exitOptions is [] or ["--x06"])
 {
     await ExitHttpTests.RunSqlAsync(exitPath, exitOptions.Length == 1);
@@ -272,6 +278,8 @@ await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
+await ResultReleaseHttpTests.OfflineAsync();
+await ResultReleaseHttpTests.OfflineDisplaysAsync();
 using var advisees = await client.GetAsync("/me/advisees");
 Require(advisees.StatusCode == HttpStatusCode.Redirect && advisees.Headers.Location?.AbsolutePath == "/login",
     $"匿名访问我指导的学生应跳转登录，实际 {(int)advisees.StatusCode}。");

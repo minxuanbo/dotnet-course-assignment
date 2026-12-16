@@ -7,6 +7,8 @@ using Graduation.Application.Authentication;
 using Graduation.Application.Topics;
 using Graduation.Infrastructure.Authentication;
 using Graduation.Infrastructure.Topics;
+using Graduation.Application.Results;
+using Graduation.Infrastructure.Results;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +52,7 @@ public static class Program
         });
 
         builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
+        builder.Services.AddSingleton<IResultReleaseStore>(new SqlResultReleaseStore(sql));
         builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
         var app = builder.Build();

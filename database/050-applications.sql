@@ -38,6 +38,10 @@ BEGIN
         WHERE t.Id = @TopicId AND t.State = 'Published';
         IF @BatchId IS NULL THROW 51502, 'Topic unavailable.', 1;
         IF @Window <> 2 THROW 51503, 'Registration closed.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
+                   WHERE a.StudentId=@UserId AND a.ApprovedAt IS NOT NULL AND b.ResultMode='AfterReview'
+                     AND b.ResultsPublishedAt IS NULL)
+            THROW 51510, 'Result not published.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
             THROW 51504, 'Already admitted.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = @TopicId)
@@ -82,7 +86,13 @@ BEGIN
 
         -- Quotas count all pending choices in each batch, independent of the page and filters.
         SELECT b.SchoolYear, COUNT(CASE WHEN a.State = 'Pending' THEN 1 END) AS Pending,
-               b.WishLimit - 1 AS MaxPending, w.RegistrationState, @Admitted AS Admitted
+               b.WishLimit - 1 AS MaxPending, w.RegistrationState,
+               CONVERT(bit, CASE WHEN @Admitted=1 AND NOT EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
+                   WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL) THEN 1 ELSE 0 END) AS ReapplyBlocked,
+               CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId
+                   WHERE x.StudentId=@UserId AND xt.BatchId=b.Id AND
+                     (x.State IN ('Approved','Rejected','Exited') OR (x.State='Invalidated' AND x.CloseCode='OTHER_ACCEPTED')) AND EXISTS
+                     (SELECT 1 FROM dbo.Batch xb WHERE xb.Id=b.Id AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)) THEN 1 ELSE 0 END) AS ResultPending
         FROM dbo.Batch b JOIN dbo.Topic t ON t.BatchId = b.Id
         LEFT JOIN dbo.Application a ON a.TopicId = t.Id AND a.StudentId = @UserId
         CROSS APPLY dbo.BatchWindowState(@Now,b.RegistrationEnabled,b.RegStart,b.RegEnd,b.ReviewStart,b.ReviewEnd) w
@@ -90,14 +100,21 @@ BEGIN
         GROUP BY b.SchoolYear, b.WishLimit, w.RegistrationState
         ORDER BY b.SchoolYear DESC;
 
-        SELECT a.Id, b.SchoolYear, t.Title INTO #Mine
+        SELECT a.Id, b.SchoolYear, t.Title,
+               CASE WHEN b.ResultMode='AfterReview' AND b.ResultsPublishedAt IS NULL AND
+                         (a.State IN ('Approved','Rejected','Exited') OR (a.State='Invalidated' AND a.CloseCode='OTHER_ACCEPTED'))
+                    THEN 'Unpublished' ELSE a.State END AS VisibleState
+        INTO #Mine
         FROM dbo.Application a JOIN dbo.Topic t ON t.Id = a.TopicId JOIN dbo.Batch b ON b.Id = t.BatchId
         WHERE a.StudentId = @UserId AND (@Year IS NULL OR b.SchoolYear = @Year)
-          AND (@State IS NULL OR a.State = @State) AND (@Q IS NULL OR CHARINDEX(@Q, t.Title) > 0);
+          AND (@State IS NULL OR CASE WHEN b.ResultMode='AfterReview' AND b.ResultsPublishedAt IS NULL AND
+                         (a.State IN ('Approved','Rejected','Exited') OR (a.State='Invalidated' AND a.CloseCode='OTHER_ACCEPTED'))
+                    THEN 'Unpublished' ELSE a.State END = @State)
+          AND (@Q IS NULL OR CHARINDEX(@Q, t.Title) > 0);
         SELECT COUNT(*) FROM #Mine;
-        SELECT m.SchoolYear, m.Title, a.Statement, a.State, a.SubmittedAt,
-               COALESCE(a.ExitedAt,a.ClosedAt,a.WithdrawnAt,a.ReviewedAt) AS HandledAt,
-               COALESCE(a.ExitReason,a.CloseReason,a.RejectReason) AS Reason, a.Id, a.RV
+        SELECT m.SchoolYear, m.Title, a.Statement, m.VisibleState, a.SubmittedAt,
+               CASE WHEN m.VisibleState='Unpublished' THEN NULL ELSE COALESCE(a.ExitedAt,a.ClosedAt,a.WithdrawnAt,a.ReviewedAt) END AS HandledAt,
+               CASE WHEN m.VisibleState='Unpublished' THEN NULL ELSE COALESCE(a.ExitReason,a.CloseReason,a.RejectReason) END AS Reason, a.Id, a.RV
         FROM #Mine m JOIN dbo.Application a ON a.Id = m.Id
         ORDER BY a.SubmittedAt DESC, a.Id DESC OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
         COMMIT TRANSACTION;
