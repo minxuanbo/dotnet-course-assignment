@@ -491,9 +491,12 @@ internal static class FavoritesHttpTests
         }
     }
 
-    private sealed class FakeTopicStore : ITopicStore
+    internal sealed class FakeTopicStore : ITopicStore
     {
         private readonly Dictionary<long, TopicDetails> topics = [];
+        public long? LastSentInvitee { get; private set; }
+        public long? LastRemovedInvitation { get; private set; }
+        public byte[]? LastRemovedVersion { get; private set; }
 
         public void Add(long id, string title, bool withdrawn = false)
         {
@@ -528,9 +531,18 @@ internal static class FavoritesHttpTests
         public Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token) => throw new NotSupportedException();
         public Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task TransferLeadAsync(SessionKey actor, long topicId, long invitationId, byte[] invitationVersion, byte[] topicVersion, CancellationToken token) => throw new NotSupportedException();
-        public Task RemoveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
+        public Task RemoveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token)
+        {
+            LastRemovedInvitation = invitationId;
+            LastRemovedVersion = version.ToArray();
+            return Task.CompletedTask;
+        }
         public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) => throw new NotSupportedException();
-        public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token) => throw new NotSupportedException();
+        public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token)
+        {
+            LastSentInvitee = inviteeId;
+            return Task.CompletedTask;
+        }
         public Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token) => throw new NotSupportedException();
         public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token) => throw new NotSupportedException();
         public Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token) => throw new NotSupportedException();

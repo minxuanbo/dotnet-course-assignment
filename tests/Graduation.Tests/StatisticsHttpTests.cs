@@ -87,10 +87,65 @@ internal static class StatisticsHttpTests
             Require(html.Contains("002026") && html.Contains("李宁") && html.Contains("软件工程")
                 && html.Contains("2026004") && html.Contains("王晴") && html.Contains("计算机科学与技术")
                 && html.Contains("未匹配学生"), "未匹配名单应显示学号、姓名和专业。");
+            Require(html.Contains("共 3 条未匹配学生") && html.Contains("第 1 页（每页 20 条）")
+                && html.Contains("上一页") == false && html.Contains("下一页") == false,
+                "未匹配名单应显示总数、默认每页 20 条和分页状态。");
             Require(html.Contains("application.mine") && html.Contains("Application.State = Approved")
                 && html.Contains("退出"),
                 "页面应说明参与范围和录取口径。");
             Require(store.LastActor == new SessionKey(2, 1), "统计查询应使用当前登录会话。");
+        }
+
+        using (var searched = await admin.GetAsync("/statistics?year=2026&q=软件工程"))
+        {
+            searched.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(searched);
+            Require(html.Contains("李宁") && !html.Contains("王晴")
+                && html.Contains("""<dd id="stat-participants">4</dd>""")
+                && html.Contains("共 1 条未匹配学生"), "专业搜索只筛未匹配子集，汇总仍按完整批次计算。");
+        }
+        using (var searched = await admin.GetAsync("/statistics?year=2026&q=2026004"))
+        {
+            searched.EnsureSuccessStatusCode();
+            Require((await HtmlAsync(searched)).Contains("王晴"), "应按学号搜索未匹配学生。");
+        }
+        using (var searched = await admin.GetAsync("/statistics?year=2026&q=%E6%9D%8E%E5%AE%81"))
+        {
+            searched.EnsureSuccessStatusCode();
+            Require((await HtmlAsync(searched)).Contains("002026"), "应按姓名搜索未匹配学生。");
+        }
+        using (var emptySearch = await admin.GetAsync("/statistics?year=2026&q=不存在"))
+        {
+            emptySearch.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(emptySearch);
+            Require(html.Contains("没有符合条件的未匹配学生") && html.Contains("清空搜索")
+                && html.Contains("""<dd id="stat-participants">4</dd>"""), "空搜索应显示空态并保留完整统计。");
+        }
+        using (var paged = await admin.GetAsync("/statistics?year=2027&q=分页&page=2&pageSize=10"))
+        {
+            paged.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(paged);
+            Require(html.Contains("共 12 条未匹配学生") && html.Contains("第 2 页（每页 10 条）")
+                && html.Contains("上一页") && html.Contains("page=1") && html.Contains("重置")
+                && html.Contains("筛选分页11") && html.Contains("筛选分页12")
+                && !html.Contains("筛选分页01"), "未匹配名单应支持搜索后的分页、上一页、下一页与重置。");
+        }
+        using (var firstPage = await admin.GetAsync("/statistics?year=2027&q=分页&page=1&pageSize=10"))
+        {
+            firstPage.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(firstPage);
+            Require(html.Contains("第 1 页（每页 10 条）") && html.Contains("下一页")
+                && html.Contains("page=2") && !html.Contains(">上一页</a>")
+                && html.Contains("筛选分页01") && !html.Contains("筛选分页11"),
+                "未匹配名单第一页应提供下一页并只显示当前页记录。");
+        }
+        using (var fifty = await admin.GetAsync("/statistics?year=2027&q=分页&pageSize=50"))
+        {
+            fifty.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(fifty);
+            Require(html.Contains("第 1 页（每页 50 条）") && html.Contains("筛选分页12")
+                && !html.Contains(">上一页</a>") && !html.Contains(">下一页</a>"),
+                "未匹配名单应支持每页 50 条并在结果完整时隐藏翻页链接。");
         }
 
         using (var zero = await admin.GetAsync("/statistics?year=2025"))
@@ -102,7 +157,7 @@ internal static class StatisticsHttpTests
                 && Regex.IsMatch(html, """<dd id="stat-rate">—</dd>""")
                 && html.Contains("没有未匹配学生"), "参与人数为零时录取率应显示破折号。");
         }
-        Console.WriteLine("PASS 管理员按学年查看四项统计、零分母破折号和未匹配名单");
+        Console.WriteLine("PASS 管理员按学年查看四项统计、零分母破折号、搜索分页和未匹配名单");
 
         using (var export = await admin.GetAsync("/statistics/export?year=2026"))
         {
@@ -118,6 +173,16 @@ internal static class StatisticsHttpTests
             Require(store.LastActor == new SessionKey(2, 1) && store.LastYear == 2026,
                 "导出必须按请求时的当前会话和所选学年重新查询。");
         }
+        using (var filteredExport = await admin.GetAsync("/statistics/export?year=2027&q=%E5%88%86%E9%A1%B5&page=2&pageSize=10"))
+        {
+            filteredExport.EnsureSuccessStatusCode();
+            await using var stream = await filteredExport.Content.ReadAsStreamAsync();
+            var rows = ReadExportRows(stream);
+            Require(rows.Length == 13 && rows.Skip(1).All(row => row[1].StartsWith("筛选分页", StringComparison.Ordinal))
+                && rows[1][1] == "筛选分页01" && rows[^1][1] == "筛选分页12"
+                && store.LastSearch == "分页" && store.LastYear == 2027 && store.LastPageSize == int.MaxValue,
+                "带搜索的导出应重新查询完整匹配集，不局限于当前页。");
+        }
         using (var emptyExport = await admin.GetAsync("/statistics/export?year=2025"))
         {
             emptyExport.EnsureSuccessStatusCode();
@@ -129,7 +194,8 @@ internal static class StatisticsHttpTests
         }
         Console.WriteLine("PASS #50 xlsx 结构、文本单元格、中文、前导零、空名单和导出时重新查询");
 
-        foreach (var invalid in new[] { "/statistics/export", "/statistics/export?year=9999", "/statistics/export?year=abc" })
+        foreach (var invalid in new[] { "/statistics/export", "/statistics/export?year=9999", "/statistics/export?year=abc",
+                     "/statistics/export?year=2026&q=" + new string('学', 81) })
             Require((await admin.GetAsync(invalid)).StatusCode == HttpStatusCode.BadRequest,
                 $"无效导出筛选 {invalid} 应返回 400。");
         accounts.ExtraPermissions = [];
@@ -144,7 +210,9 @@ internal static class StatisticsHttpTests
             "存储层会话或权限复核失败时不得导出。");
         store.Failure = null;
 
-        foreach (var invalid in new[] { "/statistics?year=9999", "/statistics?year=abc" })
+        foreach (var invalid in new[] { "/statistics?year=9999", "/statistics?year=abc",
+                     "/statistics?year=2026&page=0", "/statistics?year=2026&pageSize=15",
+                     "/statistics?year=2026&q=" + new string('学', 81) })
         {
             using var bad = await admin.GetAsync(invalid);
             Require(bad.StatusCode == HttpStatusCode.BadRequest, $"{invalid} 应返回 400。");
@@ -167,8 +235,9 @@ internal static class StatisticsHttpTests
         using (var down = await admin.GetAsync("/statistics?year=2026"))
         {
             Require(down.StatusCode == HttpStatusCode.ServiceUnavailable
+                && down.Headers.CacheControl?.NoStore == true
                 && (await HtmlAsync(down)).Contains("统计服务暂不可用"),
-                "统计存储不可用时应返回 503。");
+                "统计存储不可用时应返回 503 且设置 no-store。");
         }
         store.Failure = null;
         Console.WriteLine("PASS 非法学年、批次缺失、会话权限复核和存储不可用分别处理");
@@ -212,11 +281,11 @@ internal static class StatisticsHttpTests
             throw new InvalidOperationException("TEST 管理员账号未就绪。");
         var actor = new SessionKey(adminAccount.Account.Id, adminAccount.SessionVersion);
         var store = new SqlStatisticsStore(database.ConnectionString);
-        var options = await store.ReadAsync(actor, null, default);
+        var options = await store.ReadAsync(actor, null, "", 1, 20, default);
         Require(options.Years.Count > 0, "TEST 需要至少一个批次后才能核对全局统计。");
 
         var year = options.Years[0];
-        var selected = await store.ReadAsync(actor, year, default);
+        var selected = await store.ReadAsync(actor, year, "", 1, 20, default);
         if (selected.Result is not { } result || result.SchoolYear != year)
             throw new InvalidOperationException("统计存储未返回所选学年结果。");
         using var page = await admin.GetAsync($"/statistics?year={year}");
@@ -233,6 +302,8 @@ internal static class StatisticsHttpTests
         Console.WriteLine($"PASS #49 管理员按学年读取全局统计（{year}：课题 {result.TopicCount}，"
             + $"报名 {result.ApplicationCount}，录取 {result.AdmittedCount}，参与 {result.ParticipatingCount}）");
 
+        var all = await store.ReadAsync(actor, year, "", 1, int.MaxValue, default);
+        if (all.Result is null) throw new InvalidOperationException("统计存储未返回完整未匹配名单。");
         using (var export = await admin.GetAsync($"/statistics/export?year={year}"))
         {
             Require(export.StatusCode == HttpStatusCode.OK
@@ -244,7 +315,7 @@ internal static class StatisticsHttpTests
                 "TEST 导出文件名应包含所选学年。");
             await using var stream = await export.Content.ReadAsStreamAsync();
             var rows = ReadExportRows(stream);
-            var unmatched = result.Unmatched;
+            var unmatched = all.Result.Unmatched;
             Require(rows.Length == unmatched.Count + 1,
                 "TEST 导出数据行数应与 GlobalStatistics 未匹配名单一致。");
             Require(rows[0].SequenceEqual(["学号", "姓名", "专业"]), "TEST 导出表头必须恰好为学号、姓名、专业。");
@@ -254,6 +325,37 @@ internal static class StatisticsHttpTests
                 Require(rows[i + 1].SequenceEqual([expected.StudentNo, expected.DisplayName, expected.Major]),
                     $"TEST 导出第 {i + 1} 行应逐列等于数据库未匹配名单，且仅含必要字段。");
             }
+        }
+        if (all.Result.Unmatched.FirstOrDefault() is { } probe)
+        {
+            var filteredAll = await store.ReadAsync(actor, year, probe.Major, 1, int.MaxValue, default);
+            if (filteredAll.Result is not { } filtered)
+                throw new InvalidOperationException("统计存储未返回搜索后的完整未匹配名单。");
+            var expected = filtered.Unmatched;
+            Require(expected.Count > 0 && expected.All(row => row.Major == probe.Major)
+                && filtered.UnmatchedTotal == expected.Count,
+                "TEST 未匹配名单搜索总数或匹配范围不符。");
+            var firstPage = await store.ReadAsync(actor, year, probe.Major, 1, 10, default);
+            Require(firstPage.Result is { } first && first.UnmatchedTotal == expected.Count
+                && first.Unmatched.SequenceEqual(expected.Take(10)),
+                "TEST 未匹配名单搜索第一页或总数不符。");
+            if (expected.Count > 10)
+            {
+                var secondPage = await store.ReadAsync(actor, year, probe.Major, 2, 10, default);
+                Require(secondPage.Result is { } second && second.UnmatchedTotal == expected.Count
+                    && second.Unmatched.SequenceEqual(expected.Skip(10).Take(10)),
+                    "TEST 未匹配名单搜索第二页未按完整筛选集分页。");
+            }
+            using var filteredExport = await admin.GetAsync(
+                $"/statistics/export?year={year}&q={Uri.EscapeDataString(probe.Major)}&page=2&pageSize=10");
+            Require(filteredExport.StatusCode == HttpStatusCode.OK,
+                "TEST 带搜索的完整名单导出应返回 200。");
+            await using var filteredStream = await filteredExport.Content.ReadAsStreamAsync();
+            var filteredRows = ReadExportRows(filteredStream);
+            Require(filteredRows.Length == expected.Count + 1
+                && filteredRows.Skip(1).Select(row => row[0]).SequenceEqual(expected.Select(row => row.StudentNo)),
+                "TEST 带搜索的导出必须包含完整匹配集而非当前页。");
+            Console.WriteLine($"PASS #49/#50 TEST 搜索总数、第一页、第二页和完整导出一致（{probe.Major}，{expected.Count} 行）");
         }
         Require((await student.GetAsync($"/statistics/export?year={year}")).StatusCode == HttpStatusCode.Forbidden,
             "TEST S01 请求导出应返回 403。");
@@ -267,14 +369,14 @@ internal static class StatisticsHttpTests
             throw new InvalidOperationException("TEST 缺少 S01。");
         try
         {
-            await store.ReadAsync(new SessionKey(studentAccount.Account.Id, studentAccount.SessionVersion), year, default);
+            await store.ReadAsync(new SessionKey(studentAccount.Account.Id, studentAccount.SessionVersion), year, "", 1, 20, default);
             throw new InvalidOperationException("无 statistics.read 的 S01 不应通过数据库统计校验。");
         }
         catch (StatisticsException error) when (error.Failure == StatisticsFailure.Forbidden) { }
 
         try
         {
-            await store.ReadAsync(actor with { Version = actor.Version + 1 }, year, default);
+            await store.ReadAsync(actor with { Version = actor.Version + 1 }, year, "", 1, 20, default);
             throw new InvalidOperationException("错误会话版本不应通过数据库统计校验。");
         }
         catch (StatisticsException error) when (error.Failure == StatisticsFailure.Forbidden) { }
@@ -310,27 +412,59 @@ internal static class StatisticsHttpTests
         public StatisticsFailure? Failure { get; set; }
         public SessionKey? LastActor { get; private set; }
         public short? LastYear { get; private set; }
+        public string? LastSearch { get; private set; }
+        public int LastPageSize { get; private set; }
 
-        public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, CancellationToken token)
+        public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, string search, int page, int pageSize,
+            CancellationToken token)
         {
             LastActor = actor;
             LastYear = schoolYear;
+            LastSearch = search;
+            LastPageSize = pageSize;
             if (Failure is { } failure)
                 throw new StatisticsException(failure);
 
-            short[] years = [2026, 2025];
+            short[] years = [2027, 2026, 2025];
             if (schoolYear is null)
                 return Task.FromResult(new StatisticsPage(null, years, null));
             if (schoolYear == 2026)
-                return Task.FromResult(new StatisticsPage(2026, years, new BatchStatistics(2026, 3, 7, 4, 2,
+            {
+                UnmatchedStudent[] all =
                 [
                     new UnmatchedStudent("002026", "李宁", "软件工程"),
                     new UnmatchedStudent("2026004", "王晴", "计算机科学与技术"),
                     new UnmatchedStudent("2026005", "=1+1", "=HYPERLINK(\"https://example.invalid\")")
-                ])));
+                ];
+                return Task.FromResult(new StatisticsPage(2026, years,
+                    Page(2026, 3, 7, 4, 2, all, search, page, pageSize)));
+            }
+            if (schoolYear == 2027)
+            {
+                var all = Enumerable.Range(1, 12)
+                    .Select(i => new UnmatchedStudent($"{i:000}", $"筛选分页{i:00}", "分页验收专业"))
+                    .ToArray();
+                return Task.FromResult(new StatisticsPage(2027, years,
+                    Page(2027, 5, 9, 12, 3, all, search, page, pageSize)));
+            }
             if (schoolYear == 2025)
-                return Task.FromResult(new StatisticsPage(2025, years, new BatchStatistics(2025, 0, 0, 0, 0, [])));
+                return Task.FromResult(new StatisticsPage(2025, years,
+                    Page(2025, 0, 0, 0, 0, [], search, page, pageSize)));
             throw new StatisticsException(StatisticsFailure.Missing);
+        }
+
+        private static BatchStatistics Page(short year, long topics, long applications, long participants, long admitted,
+            IReadOnlyList<UnmatchedStudent> all, string search, int page, int pageSize)
+        {
+            var matches = all.Where(student =>
+                student.StudentNo.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || student.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || student.Major.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var rows = pageSize == int.MaxValue
+                ? matches
+                : matches.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+            return new BatchStatistics(year, topics, applications, participants, admitted, rows,
+                matches.Length, page, pageSize, search);
         }
     }
 }

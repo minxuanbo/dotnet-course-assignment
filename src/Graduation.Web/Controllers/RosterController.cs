@@ -65,9 +65,8 @@ public sealed class RosterController(IApplicationStore store) : Controller
     private async Task<IActionResult> ReviewAsync(long topicId, ApplicationFilter filter, string? version,
         Func<byte[], Task> submit, string message = "审核结果已保存。")
     {
-        var rv = new byte[8];
-        if (!ModelState.IsValid || !filter.IsValid || filter.Year != null || version?.Length != 16 ||
-            Convert.FromHexString(version.AsSpan(), rv, out _, out _) != System.Buffers.OperationStatus.Done)
+        if (!ModelState.IsValid || !filter.IsValid || filter.Year != null
+            || RowVersion.ParseHex(version) is not { } rv)
             return BadRequest("版本或筛选条件无效，请刷新名单。");
         try
         {
@@ -85,12 +84,7 @@ public sealed class RosterController(IApplicationStore store) : Controller
     private IActionResult Failure(ApplicationFailure failure)
     {
         if (failure == ApplicationFailure.Forbidden) return Forbid();
-        Response.StatusCode = failure switch
-        {
-            ApplicationFailure.Invalid => 400,
-            ApplicationFailure.Unavailable => 503,
-            _ => 409
-        };
+        Response.StatusCode = ApplicationHttpStatus.For(failure);
         return View("Error", failure);
     }
 }

@@ -31,6 +31,8 @@ internal static class BatchHttpTests
 
     private sealed class BatchFixture : IBatchStore
     {
+        public bool RejectOpen { get; set; } = true;
+
         public Task<BatchPage> ReadAsync(SessionKey actor, long? id, short? schoolYear, long offset, int pageSize,
             CancellationToken cancellationToken)
         {
@@ -44,22 +46,33 @@ internal static class BatchHttpTests
             CancellationToken cancellationToken) => Task.FromResult(0);
 
         public Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken) => open && RejectOpen
+            ? throw new BatchException(BatchFailure.ReviewOrder)
+            : Task.CompletedTask;
 
         public Task DeleteAsync(SessionKey actor, long id, byte[] version,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
+            CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    public static async Task ReviewOrderAsync(bool enabled)
+    public static async Task ReviewOrderAsync()
     {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        var migration = File.ReadAllText(Path.Combine(root, "database/091-t37-review-order.sql"));
+        Require(!migration.Contains("@RequireSequentialWindows", StringComparison.Ordinal)
+            && migration.Contains("IF @Id IS NULL", StringComparison.Ordinal)
+            && migration.Contains("IF @Open = 1 AND EXISTS (SELECT 1 FROM dbo.Batch WHERE Id = @Id AND ReviewStart < RegEnd)",
+                StringComparison.Ordinal)
+            && Regex.Matches(migration, "THROW 51206").Count == 2,
+            "SQL 契约必须默认强制顺序窗口，重开与保存均返回稳定错误码 51206。");
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ApplicationName = typeof(WebProgram).Assembly.GetName().Name, EnvironmentName = "Production"
         });
         builder.Configuration["ConnectionStrings:Graduation"] = null;
-        builder.Configuration["Batches:RequireSequentialWindows"] = enabled.ToString();
+        builder.Configuration["Batches:RequireSequentialWindows"] = "false";
         builder.Services.AddSingleton<IStartupFilter, TestAdmin>();
-        builder.Host.ConfigureContainer<IServiceCollection>((_, services) => services.AddSingleton<IBatchStore, BatchFixture>());
+        var batchStore = new BatchFixture();
+        builder.Host.ConfigureContainer<IServiceCollection>((_, services) => services.AddSingleton<IBatchStore>(batchStore));
         builder.Logging.ClearProviders();
         await using var app = WebProgram.Build(builder);
         app.Urls.Add("http://127.0.0.1:0");
@@ -67,8 +80,8 @@ internal static class BatchHttpTests
         using var client = Create(new Uri(app.Urls.Single()));
         using var page = await client.GetAsync("/batches/new");
         page.EnsureSuccessStatusCode();
-        Require((await HtmlAsync(page)).Contains("审核开始不得早于报名结束") == enabled,
-            "新增页应按开关说明审核开始时间限制。");
+        Require((await HtmlAsync(page)).Contains("审核开始不得早于报名结束"),
+            "新增页应说明审核开始时间限制。");
         var token = await TokenAsync(page);
         var fields = new Dictionary<string, string>
         {
@@ -80,29 +93,55 @@ internal static class BatchHttpTests
         foreach (var path in new[] { "/batches", "/batches/1/edit" })
         {
             using var response = await PostAsync(client, path, token, fields);
-            Require(enabled ? response.StatusCode == HttpStatusCode.BadRequest
+            Require(response.StatusCode == HttpStatusCode.BadRequest
                 && Regex.IsMatch(await HtmlAsync(response), "data-valmsg-for=\"ReviewStart\"[^>]*>审核开始不得早于报名结束")
-                : response.StatusCode == HttpStatusCode.SeeOther,
-                $"{path} 重叠校验与规则开关 {enabled} 不符，实际 {(int)response.StatusCode}。");
+                , $"{path} 应拒绝重叠时间并定位审核开始，实际 {(int)response.StatusCode}。");
         }
         foreach (var time in new[] { "09:00", "09:01" })
         {
             fields["ReviewStart"] = "2030-06-01T" + time;
-            using var saved = await PostAsync(client, "/batches/1/edit", token, fields);
-            Require(saved.StatusCode == HttpStatusCode.SeeOther, $"审核从 {time} 开始应允许保存。");
+            using var saved = await PostAsync(client, "/batches/1/edit?year=2030&page=2&pageSize=10", token, fields);
+            Require(saved.StatusCode == HttpStatusCode.SeeOther && KeepsBatchQuery(saved),
+                $"审核从 {time} 开始应允许保存并保留筛选分页。");
         }
+        using (var created = await PostAsync(client, "/batches?year=2030&page=2&pageSize=10", token, fields))
+            Require(created.StatusCode == HttpStatusCode.SeeOther && KeepsBatchQuery(created),
+                "新增成功后的 303 应保留筛选分页。");
         using var edit = await client.GetAsync("/batches/1/edit");
         var html = await HtmlAsync(edit);
         Require(html.Contains("2030-06-01T08:59") && html.Contains("2030-06-01T09:00")
-            && html.Contains("当前审核开始时间早于报名结束") == enabled, "编辑应按开关提示历史冲突并保留原始时间。");
+            && html.Contains("当前审核开始时间早于报名结束"), "编辑应提示历史冲突并保留原始时间。");
+        using var filteredEdit = await client.GetAsync("/batches/1/edit?year=2030&page=2&pageSize=10");
+        filteredEdit.EnsureSuccessStatusCode();
+        Require(WebUtility.HtmlDecode(await HtmlAsync(filteredEdit))
+                .Contains("action=\"/batches/1/edit?year=2030&page=2&pageSize=10\""),
+            "从筛选列表进入编辑后，表单提交地址应保留筛选分页。");
         using var list = await client.GetAsync("/batches");
         var listing = await HtmlAsync(list);
-        Require(listing.Contains("请先调整审核时间") == enabled && listing.Contains("打开报名") != enabled,
-            "启用时应提示历史冲突并阻止重新开放。");
+        Require(listing.Contains("请先调整审核时间") && !listing.Contains("打开报名"),
+            "列表应提示历史冲突并阻止重新开放。");
         using var filtered = await client.GetAsync("/batches?year=2031");
-        Require((await HtmlAsync(filtered)).Contains("查看 2030") == enabled,
+        Require((await HtmlAsync(filtered)).Contains("查看 2030"),
             "筛选后仍应能定位其他学年的冲突。");
-        Console.WriteLine($"PASS #37 新增、编辑、相等、间隔、历史时间和伪造开关，启用={enabled}");
+        using var reopen = await PostAsync(client, "/batches/1/open", token,
+            new Dictionary<string, string> { ["version"] = "0000000000000001" });
+        Require(reopen.StatusCode == HttpStatusCode.BadRequest
+            && (await HtmlAsync(reopen)).Contains("审核开始不得早于报名结束"),
+            "冲突批次即使直接提交重开请求也必须返回稳定错误。");
+        batchStore.RejectOpen = false;
+        using (var opened = await PostAsync(client, "/batches/1/open?year=2030&page=2&pageSize=10", token,
+                   new Dictionary<string, string> { ["version"] = "0000000000000001" }))
+            Require(opened.StatusCode == HttpStatusCode.SeeOther && KeepsBatchQuery(opened),
+                "打开报名的 303 应保留筛选分页。");
+        using (var closed = await PostAsync(client, "/batches/1/close?year=2030&page=2&pageSize=10", token,
+                   new Dictionary<string, string> { ["version"] = "0000000000000001" }))
+            Require(closed.StatusCode == HttpStatusCode.SeeOther && KeepsBatchQuery(closed),
+                "关闭报名的 303 应保留筛选分页。");
+        using (var deleted = await PostAsync(client, "/batches/1/delete?year=2030&page=2&pageSize=10", token,
+                   new Dictionary<string, string> { ["version"] = "0000000000000001", ["confirmed"] = "true" }))
+            Require(deleted.StatusCode == HttpStatusCode.SeeOther && KeepsBatchQuery(deleted),
+                "删除批次的 303 应保留筛选分页。");
+        Console.WriteLine("PASS #37 默认强制顺序窗口：新增、编辑、重开、历史冲突与伪造配置均被拒绝；成功 303 保留筛选分页");
     }
 
     public static async Task AnonymousRequiresLoginAsync(HttpClient client)
@@ -160,8 +199,8 @@ internal static class BatchHttpTests
             ["SchoolYear"] = year.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["WishLimit"] = "1",
             ["RegStart"] = "2000-01-02T08:30",
-            ["RegEnd"] = "2099-01-02T08:30",
-            ["ReviewStart"] = "2000-01-01T08:30",
+            ["RegEnd"] = "2000-01-03T08:30",
+            ["ReviewStart"] = "2000-01-03T08:30",
             ["ReviewEnd"] = "2099-01-01T08:30"
         };
         using var confirm = await PostAsync(admin, "/batches", formToken, values);
@@ -173,6 +212,13 @@ internal static class BatchHttpTests
         Require(invalidLimit.StatusCode == HttpStatusCode.BadRequest, "必须拒绝非正 L。");
         values["WishLimit"] = "1";
         values["ConfirmZero"] = "true";
+        var reviewStart = values["ReviewStart"];
+        values["ReviewStart"] = "2000-01-01T08:30";
+        using var overlap = await PostAsync(admin, "/batches", formToken, values);
+        Require(overlap.StatusCode == HttpStatusCode.BadRequest
+            && (await HtmlAsync(overlap)).Contains("审核开始不得早于报名结束"),
+            "SQL 与 UI 均必须默认拒绝审核早于报名结束的批次。");
+        values["ReviewStart"] = reviewStart;
         var regEnd = values["RegEnd"];
         values["RegEnd"] = values["RegStart"];
         using var invalidWindow = await PostAsync(admin, "/batches", formToken, values);
@@ -247,5 +293,14 @@ internal static class BatchHttpTests
     {
         using var content = new FormUrlEncodedContent(fields.Append(new("__RequestVerificationToken", token)));
         return await client.PostAsync(path, content);
+    }
+
+    private static bool KeepsBatchQuery(HttpResponseMessage response)
+    {
+        var location = response.Headers.Location?.OriginalString;
+        return location?.StartsWith("/batches?", StringComparison.Ordinal) == true
+            && location.Contains("year=2030", StringComparison.Ordinal)
+            && location.Contains("page=2", StringComparison.Ordinal)
+            && location.Contains("pageSize=10", StringComparison.Ordinal);
     }
 }

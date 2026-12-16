@@ -51,3 +51,9 @@
 - 脚本取 `Graduation.Write.v1` 锁，确认 admin 启用、已完成首次改密、有停用权限且为唯一可用的 role.grant 持有人，再用原安全版本和 RV 调用 UserChange 停用本人。仅接受 RoleEnsureGrantAccess 抛出的 51074，若意外成功则回滚并报错。事后复核原账号、启用及改密状态、SessionVersion、RV 和两项权限。
 - 据主会话回传，部署者在 `Graduation_Test` 独立复验通过。首次执行时临时读取器异常已在工具侧修正。复验返回 `PASS / 51074`，唯一授权账号 admin 的停用请求被拒。回滚后 `@@TRANCOUNT=0`、`XACT_STATE()=0`，`SessionVersion` 和 `RV` 均未变化。
 - 结合前述越权请求被拒且目标版本未变的联调结果，第三项通过。#06 三项验收全部完成。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- 用户管理的停用与启用写成功返回 303，并保留原列表的 `q`、`enabled`、`page`、`pageSize`；列表页与操作表单继续回写筛选分页。重置密码因需要直接展示一次性临时密码，保留原有的签发结果页流程。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0；新增 `ReviewContractTests.FilteredRedirectsAsync` 断言 `/users/{id}/disable` 与 `/users/{id}/enable` 的 303 精确保留 `q=alice&enabled=true&page=2&pageSize=10`。
+- 未连接数据库。真实 TEST 的用户管理 303、筛选回显与并发版本冲突待主会话在 `Graduation_Test` 复测。

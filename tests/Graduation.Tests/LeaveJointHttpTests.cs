@@ -201,6 +201,32 @@ internal static class LeaveJointHttpTests
         }
         Require((await ReadAsync(joint, $"/topics/{b}/applications")).Contains("其他课题正常办理"), "乙题办理结果应保存。");
         Console.WriteLine("PASS 其他课题关系与管理不受影响，乙题仍可办理");
+
+        await using (var withdraw = db.CreateCommand())
+        {
+            withdraw.CommandText = """
+                UPDATE dbo.Topic SET State = 'Withdrawn', WithdrawnBy = @Lead, WithdrawnAt = SYSUTCDATETIME(),
+                    WithdrawReason = N'撤回后拒绝退出验收'
+                WHERE Id = @Topic AND State = 'Published';
+                """;
+            withdraw.Parameters.Add("@Lead", SqlDbType.BigInt).Value = leadBAccount.Account.Id;
+            withdraw.Parameters.Add("@Topic", SqlDbType.BigInt).Value = b;
+            Require(await withdraw.ExecuteNonQueryAsync() == 1, "撤回乙题夹具更新失败。");
+        }
+        var afterWithdrawInbox = await store.InboxAsync(jointKey, new("退出验收乙题", 1, 20), default);
+        Require(!afterWithdrawInbox.Rows.Single().CanLeave && !(await ReadAsync(joint, BQuery)).Contains("/leave"),
+            "已撤回课题的收件箱不得再提供联指退出入口。");
+        var deniedSql = await CallLeaveAsync(db, jointAccount.Account.Id, jointAccount.SessionVersion,
+            bRow.Id, bRow.Version);
+        using var deniedHttp = await PostLeaveAsync(joint, bRow.Id, Convert.ToHexString(bRow.Version), jointToken);
+        await using var stateCommand = db.CreateCommand();
+        stateCommand.CommandText = "SELECT State FROM dbo.Invitation WHERE Id = @Id";
+        stateCommand.Parameters.Add("@Id", SqlDbType.BigInt).Value = bRow.Id;
+        var untouchedState = await stateCommand.ExecuteScalarAsync();
+        Require(deniedSql == 51700 && deniedHttp.StatusCode == HttpStatusCode.Forbidden
+            && Equals(untouchedState, "Accepted"),
+            $"已撤回课题必须拒绝 LeaveJoint：SQL {deniedSql}，HTTP {(int)deniedHttp.StatusCode}。");
+        Console.WriteLine("PASS 撤回课题后隐藏退出入口，LeaveJoint 直调与旧页面均拒绝且关系不变");
     }
 
     private record TopicRef(long Id, string Title);

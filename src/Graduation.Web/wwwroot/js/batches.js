@@ -36,7 +36,7 @@ function validateOrder(start, end, allowEqual = false) {
 const { RegStart, RegEnd, ReviewStart, ReviewEnd } = batchForm.elements;
 validateOrder(RegStart, RegEnd);
 validateOrder(ReviewStart, ReviewEnd);
-if (document.querySelector("#review-order")) validateOrder(RegEnd, ReviewStart, true);
+validateOrder(RegEnd, ReviewStart, true);
 
 wishLimit.addEventListener("input", updateWishLimit);
 updateWishLimit();

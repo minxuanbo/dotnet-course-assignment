@@ -43,7 +43,6 @@ public static class Program
         builder.Services.AddControllersWithViews(options =>
         {
             options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
-            options.Filters.Add(new ResponseCacheAttribute { Location = ResponseCacheLocation.None, NoStore = true });
         });
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {
@@ -61,7 +60,7 @@ public static class Program
         builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
         builder.Services.AddSingleton<IResultReleaseStore>(new SqlResultReleaseStore(sql));
         builder.Services.AddSingleton<IFavoriteStore>(new SqlFavoriteStore(sql));
-        builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
+        builder.Services.AddBatchManagement(sql);
         builder.Services.AddSingleton<IStatisticsStore>(new SqlStatisticsStore(sql));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
         var pdfDirectory = builder.Configuration["Applications:PdfDirectory"];
@@ -69,6 +68,15 @@ public static class Program
             pdfDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "application-pdfs");
         builder.Services.AddSingleton(new ApplicationPdfs(pdfDirectory, builder.Environment.WebRootPath));
         var app = builder.Build();
+        app.Use(async (context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Task.CompletedTask;
+            });
+            await next(context);
+        });
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));
         app.UseHttpsRedirection();
@@ -98,7 +106,6 @@ public static class Program
             }
             catch (AuthenticationUnavailableException)
             {
-                context.Response.Headers.CacheControl = "no-store";
                 context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                 await context.Response.WriteAsync("登录服务暂不可用，请稍后重试。");
             }
@@ -113,7 +120,6 @@ public static class Program
             {
                 if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
                 {
-                    context.Response.Headers.CacheControl = "no-store";
                     context.Response.Redirect(CookieSessionEvents.PasswordPath);
                 }
                 else

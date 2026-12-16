@@ -11,7 +11,8 @@ public sealed class SqlStatisticsStore(string? configuration) : IStatisticsStore
     private readonly string? connectionString = string.IsNullOrWhiteSpace(configuration)
         ? null : GraduationSqlConnection.ForCourseDatabase(configuration).ConnectionString;
 
-    public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, CancellationToken cancellationToken)
+    public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, string search, int page, int pageSize,
+        CancellationToken cancellationToken)
     {
         if (connectionString is null)
             throw new StatisticsException(StatisticsFailure.Unavailable);
@@ -19,6 +20,9 @@ public sealed class SqlStatisticsStore(string? configuration) : IStatisticsStore
         return ExecuteAsync("dbo.GlobalStatistics", actor, async command =>
         {
             command.Parameters.Add("@Year", SqlDbType.SmallInt).Value = (object?)schoolYear ?? DBNull.Value;
+            command.Parameters.Add("@Query", SqlDbType.NVarChar, 120).Value = search;
+            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(page - 1) * pageSize;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var years = new List<short>();
             while (await reader.ReadAsync(cancellationToken))
@@ -34,11 +38,13 @@ public sealed class SqlStatisticsStore(string? configuration) : IStatisticsStore
                 var applications = reader.GetInt64(1);
                 var participating = reader.GetInt64(2);
                 var admitted = reader.GetInt64(3);
+                var unmatchedTotal = reader.GetInt64(4);
                 await reader.NextResultAsync(cancellationToken);
                 var unmatched = new List<UnmatchedStudent>();
                 while (await reader.ReadAsync(cancellationToken))
                     unmatched.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2)));
-                result = new(schoolYear.Value, topics, applications, participating, admitted, unmatched);
+                result = new(schoolYear.Value, topics, applications, participating, admitted, unmatched,
+                    unmatchedTotal, page, pageSize, search);
             }
 
             return new StatisticsPage(schoolYear, years, result);

@@ -20,7 +20,8 @@ public sealed record ResultReleaseBatch(long Id, short SchoolYear, DateTime Revi
         && ResultMode == ResultModes.AfterReview && !IsPublished;
 }
 
-public sealed record ResultReleasePage(short? Year, int Total, IReadOnlyList<ResultReleaseBatch> Batches);
+public sealed record ResultReleasePage(short? Year, int Total, IReadOnlyList<ResultReleaseBatch> Batches,
+    int Page = 1, int PageSize = 20);
 
 public interface IResultReleaseStore
 {

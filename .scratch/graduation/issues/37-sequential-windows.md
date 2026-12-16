@@ -51,3 +51,10 @@ Edge 无头加载离线测试渲染的编辑表单和实际 batches.js，用 che
 - `database/091-t37-review-order.sql`（SHA-256 `DB2B88E2A1DE3F1EDE6CA55F4802189D4D2BC0392EF7ECC53D4285775F34C08D`）三段 GO 批次在同一事务中部署成功，末段绑定现有受限 `@AppLogin`。
 - `tests/Graduation.Tests/Sql/ReviewOrderFixture.sql`（SHA-256 `65FBA414CE791EA13DB144BCEC76982C5FB23AFA1D9483695C24868700FAD5AA`）执行输出 `PASS`。夹具断言覆盖直接调用 `BatchSave` 提前审核返回 51206、默认关闭时重叠批次仍可保存、过滤空页仍回报历史冲突且不改原时间、时间相等和无缝切换可保存、留出间隔可保存、半开区间边界与报名开关关闭时审核不受影响，以及报名截止后待审学生可撤回且审核可办理。
 - 验收后 9998 学年无残留，`Graduation_Test` 空闲。
+
+### 2026-12-17 · 最终审查纠正：顺序窗口改为默认强制（待主会话在 TEST 复测）
+
+- 本节取代上面“通过 `Batches__RequireSequentialWindows` 启用、默认关闭”的旧说明。现在 `ReviewStart >= RegEnd` 始终强制，无配置开关：`SqlBatchStore`、`BatchServices`、`BatchForm`、`BatchesController` 均移除绕过分支；`database/091-t37-review-order.sql` 删除 `@RequireSequentialWindows`，`BatchRead` 始终报告全库冲突，`BatchSave` 对新增、编辑和重新开放冲突批次均以 51206 拒绝，历史冲突只提示并保留原值。
+- 更新后的 `tests/Graduation.Tests/BatchHttpTests.cs` 通过伪造旧配置 `false` 验证无法绕过，覆盖新建/编辑页面提示、提前审核 400 并定位审核开始、相等边界、留间隔、历史冲突提示、默认拒绝重新开放，以及保存、新增、开关和删除成功后的 303 筛选分页回写。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0，全部 PASS；`ReviewOrderFixture.sql` 已改为直接插入历史冲突记录后调用无配置参数的 `BatchRead`/`BatchSave`。
+- 未连接数据库。已有 TEST 验收基于旧的可选开关版本，不能作为本次修复的验收依据。待主会话在 `Graduation_Test` 重部署新 `091`，再执行更新后的 `ReviewOrderFixture.sql` 及批次 SQL/HTTP 复测。

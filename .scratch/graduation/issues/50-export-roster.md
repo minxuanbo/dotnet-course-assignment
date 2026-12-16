@@ -37,3 +37,9 @@
 - **真实 TEST 环境与命令**　数据库代理使用本机应用秘密配置连接 `Graduation_Test`，在仓库根目录以 Release 已构建产物执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --statistics-sql "<本机 TEST 应用秘密配置>"`，退出码 `0`。配置路径及凭据未输出或记录。
 - **真实结果**　PASS：管理员读取学年 `8535` 统计，课题 `1`、报名 `1`、录取 `0`、参与 `1178`；PASS：#50 XLSX 与数据库未匹配名单逐行逐列一致，学年 `8535`、`1178` 行、三列，中文和学号均按文本输出且无公式；PASS：`S01` 导出返回 `403`，非法或缺少学年返回 `400`；PASS：#49 `GlobalStatistics` 拒绝无权限学生及错误会话版本。
 - **范围与副作用**　此次为对真实 TEST 的只读验收，没有写入数据库，也未输出秘密。结合前述离线用例，验收条件已完成；导出组件仍为 SDK 随附 .NET API，无新增第三方依赖，版本与 MIT 许可记录见“导出实现与许可”。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- 根因修复：`/statistics/export` 现在重新读取当前会话、`year` 与 `q`，以 `pageSize = int.MaxValue` 查询完整匹配集，不再只导出当前列表页；学号/姓名/专业搜索和 `UnmatchedTotal` 与 #49 共用同一 `GlobalStatistics` 过程。查询参数中的 `page`/`pageSize` 不限制导出范围。
+- 默认离线套件中 `StatisticsHttpTests.OfflineAsync` 先请求 `/statistics/export?year=2027&q=分页&page=2&pageSize=10`，断言导出表头外仍有完整 12 行匹配集而非第 2 页 2 行；同时保留 XLSX 结构、文本单元格、中文、前导零、空名单、公式防护和权限拒绝断言。清除进程级数据库连接变量后 Release 构建通过（5 个项目、0 错误、0 警告），默认套件退出码 0，全部 PASS。
+- `--statistics-sql` 现新增真实 TEST 的 `q` 搜索完整导出对照，以及搜索总数和第一页/第二页核对。未连接数据库；待主会话重部署 `106` 后运行 `--statistics-sql <本机 TEST 应用秘密配置>` 并核对新增 PASS。

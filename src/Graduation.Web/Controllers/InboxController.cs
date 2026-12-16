@@ -40,9 +40,7 @@ public sealed class InboxController(ITopicStore store) : Controller
     public async Task<IActionResult> Leave([FromRoute] long id, [FromForm] string? version,
         [FromForm] bool confirmed, [FromQuery] InboxQuery query, CancellationToken token)
     {
-        var bytes = new byte[8];
-        if (!ModelState.IsValid || !query.IsValid || !confirmed || version?.Length != 16 ||
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+        if (!ModelState.IsValid || !query.IsValid || !confirmed || RowVersion.ParseHex(version) is not { } bytes)
             return BadRequest("请确认退出并刷新收件箱后重试。");
 
         try
@@ -60,9 +58,7 @@ public sealed class InboxController(ITopicStore store) : Controller
     private async Task<IActionResult> RespondAsync(InboxQuery query, long id, string? version, bool accept,
         CancellationToken token)
     {
-        var bytes = new byte[8];
-        if (!ModelState.IsValid || !query.IsValid || version?.Length != 16 ||
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+        if (!ModelState.IsValid || !query.IsValid || RowVersion.ParseHex(version) is not { } bytes)
             return BadRequest("邀请版本或筛选条件无效，请刷新收件箱后重试。");
 
         try

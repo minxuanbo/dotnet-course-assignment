@@ -116,13 +116,7 @@ public sealed class TopicsController(ITopicStore store) : Controller
         }
     }
 
-    private static byte[]? ReadVersion(string? version)
-    {
-        var bytes = new byte[8];
-        return version?.Length == 16 &&
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
-            ? bytes : null;
-    }
+    private static byte[]? ReadVersion(string? version) => RowVersion.ParseHex(version);
 
     private IActionResult BackToDetails(long id)
     {

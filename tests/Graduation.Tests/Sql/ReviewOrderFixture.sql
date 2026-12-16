@@ -14,7 +14,7 @@ BEGIN TRY
     BEGIN TRANSACTION;
     EXEC dbo.BatchSave @Admin, @Session, @SchoolYear = @Year, @WishLimit = 3,
         @RegStart = '20300601', @RegEnd = '20300602', @ReviewStart = '20300601',
-        @ReviewEnd = '20300603', @RequireSequentialWindows = 1;
+        @ReviewEnd = '20300603';
     THROW 53702, 'Early review must fail even on direct create.', 1;
 END TRY
 BEGIN CATCH
@@ -24,21 +24,21 @@ END CATCH;
 
 SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
 BEGIN TRANSACTION;
--- Default remains permissive. Even a filtered, empty page must report the newest conflict.
-EXEC dbo.BatchSave @Admin, @Session, @SchoolYear = @Year, @WishLimit = 3,
-    @RegStart = '20300601', @RegEnd = '20300602', @ReviewStart = '20300601', @ReviewEnd = '20300603';
+-- A historical conflict inserted outside BatchSave must still be reported on an empty filtered page.
+INSERT dbo.Batch(SchoolYear, RegStart, RegEnd, ReviewStart, ReviewEnd, RegistrationEnabled, WishLimit)
+VALUES (@Year, '20300601', '20300602', '20300601', '20300603', 0, 3);
 SELECT @Id = Id, @RV = RV FROM dbo.Batch WHERE SchoolYear = @Year;
 DECLARE @ConflictYear smallint;
-EXEC dbo.BatchRead @Admin, @Session, @SchoolYear = 0, @RequireSequentialWindows = 1,
+EXEC dbo.BatchRead @Admin, @Session, @SchoolYear = 0,
     @ConflictYear = @ConflictYear OUTPUT;
 IF ISNULL(@ConflictYear, 0) <> @Year OR NOT EXISTS
     (SELECT 1 FROM dbo.Batch WHERE Id = @Id AND RV = @RV AND ReviewStart = '20300601')
     THROW 53703, 'Historical conflict missing or changed.', 1;
 EXEC dbo.BatchSave @Admin, @Session, @Id, @RV, @Year, '20300601', '20300602', '20300602',
-    '20300604', 3, @RequireSequentialWindows = 1;
+    '20300604', 3;
 SELECT @RV = RV FROM dbo.Batch WHERE Id = @Id AND ReviewStart = RegEnd;
 EXEC dbo.BatchSave @Admin, @Session, @Id, @RV, @Year, '20300601', '20300602', '20300603',
-    '20300604', 3, @RequireSequentialWindows = 1;
+    '20300604', 3;
 IF NOT EXISTS (SELECT 1 FROM dbo.Batch WHERE Id = @Id AND ReviewStart = '20300603')
     THROW 53704, 'A gap must be accepted.', 1;
 ROLLBACK TRANSACTION;
@@ -68,7 +68,7 @@ SELECT @Lead = Id, @LeadSession = SessionVersion FROM dbo.Account WHERE Login = 
 BEGIN TRANSACTION;
 EXEC dbo.BatchSave @Admin, @Session, @SchoolYear = @Year, @WishLimit = 3,
     @RegStart = '20000101', @RegEnd = '20000102', @ReviewStart = '20000102',
-    @ReviewEnd = '99990101', @RequireSequentialWindows = 1;
+    @ReviewEnd = '99990101';
 SELECT @Id = Id FROM dbo.Batch WHERE SchoolYear = @Year;
 INSERT dbo.Topic(BatchId, LeadId, Title, Summary, Requirements, Quota, State, PublishedAt)
 VALUES (@Id,@Lead,N'T37-A',N'简介',N'要求',1,'Published','20000101'),

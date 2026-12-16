@@ -1,37 +1,59 @@
 @model Graduation.Application.Results.ResultReleasePage
 @{
-    var currentPage = Math.Max(1, int.TryParse(ViewContext.HttpContext.Request.Query["page"], out var p) ? p : 1);
-    var size = int.TryParse(ViewContext.HttpContext.Request.Query["pageSize"], out var s) ? s : 20;
+    var tailQuery = (Model.Year is short y ? $"year={y}&" : "") + $"page={Model.Page}&pageSize={Model.PageSize}";
+    string? PageUrl(int page) => Url.Action("Index", new { year = Model.Year, page, pageSize = Model.PageSize });
+    static string Text(DateTime utc) => Graduation.Web.Models.BeijingTime.Format(utc);
 }
 <section class="topic-panel catalog">
     <h1>结果公布</h1>
     <form method="get" action="/results">
-        <label>学年 <input type="number" name="year" value="@Model.Year" min="1" max="9998"></label>
+        <div class="field">
+            <label for="results-year">学年</label>
+            <input id="results-year" type="number" name="year" value="@Model.Year" min="1" max="9998">
+        </div>
+        <div class="field">
+            <label for="results-page-size">每页条数</label>
+            <select id="results-page-size" name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == Model.PageSize)">@size</option>
+                }
+            </select>
+        </div>
         <button>查询</button>
+        <a href="/results">重置</a>
     </form>
-    @if (Model.Batches.Count == 0) { <p>暂无批次</p> }
+    @if (Model.Batches.Count == 0) { <p>@(Model.Total == 0 ? "暂无批次" : "当前页没有批次。")</p> }
     @foreach (var batch in Model.Batches)
     {
         <article class="application">
             <h2>@batch.SchoolYear–@(batch.SchoolYear + 1) 学年</h2>
             <p>审核：@(batch.ReviewState switch { Graduation.Application.Batches.BatchWindowState.Ended => "已结束", Graduation.Application.Batches.BatchWindowState.Active => "进行中", _ => "未开始" }) · 模式：@(batch.ResultMode == "Immediate" ? "即时显示" : "审核结束后公布")</p>
-            @if (batch.IsPublished) { <p>已公布 · @batch.PublishedAt?.AddHours(8).ToString("yyyy-MM-dd HH:mm") · @batch.PublishedBy</p><p>结果已公布，显示模式已锁定。</p> }
+            @if (batch.IsPublished && batch.PublishedAt is DateTime publishedAt) { <p>已公布 · 公布时间（北京时间）：@Text(publishedAt) · @batch.PublishedBy</p><p>结果已公布，显示模式已锁定。</p> }
             else if (batch.ResultMode == "Immediate") { <p>即时可见</p> }
             else if (batch.CanPublish)
             {
                 <p>待公布，可立即统一公布</p>
-                <form method="post" action="/results/@batch.Id/publish" asp-antiforgery="true"><input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)"><button>公布结果</button></form>
+                <form method="post" action="/results/@batch.Id/publish?@tailQuery" asp-antiforgery="true"><input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)"><button>公布结果</button></form>
             }
             else { <p>未公布（审核结束后可公布）</p> }
             @if (!batch.IsPublished)
             {
-                <form method="post" action="/results/@batch.Id/mode" asp-antiforgery="true">
+                <form method="post" action="/results/@batch.Id/mode?@tailQuery" asp-antiforgery="true">
                     <input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)">
-                    <label>结果显示模式 <select name="resultMode"><option value="Immediate" selected="@(batch.ResultMode == "Immediate")">即时显示</option><option value="AfterReview" selected="@(batch.ResultMode == "AfterReview")">审核结束后公布</option></select></label>
+                    <div class="field">
+                        <label for="result-mode-@batch.Id">结果显示模式</label>
+                        <select id="result-mode-@batch.Id" name="resultMode"><option value="Immediate" selected="@(batch.ResultMode == "Immediate")">即时显示</option><option value="AfterReview" selected="@(batch.ResultMode == "AfterReview")">审核结束后公布</option></select>
+                    </div>
                     <button>保存模式</button>
                 </form>
             }
         </article>
     }
-    <p>共 @Model.Total 个批次 · 第 @currentPage 页（每页 @size 条）</p>
+    <nav aria-label="结果公布分页">
+        <span>共 @Model.Total 个批次 · 第 @Model.Page 页（每页 @Model.PageSize 条，时间均为北京时间）</span>
+        @if (Model.Page > 1) { <a href="@PageUrl(Model.Page - 1)">上一页</a> }
+        @if ((long)Model.Page * Model.PageSize < Model.Total) { <a href="@PageUrl(Model.Page + 1)">下一页</a> }
+        <a href="/results">重置</a>
+    </nav>
 </section>

@@ -3,13 +3,10 @@ using Graduation.Infrastructure.Batches;
 
 namespace Graduation.Web;
 
-public sealed record BatchRules(bool RequireSequentialWindows);
-
 internal static class BatchServices
 {
-    public static void AddBatchManagement(this IServiceCollection services, string? sql, bool requireSequentialWindows)
+    public static void AddBatchManagement(this IServiceCollection services, string? sql)
     {
-        services.AddSingleton(new BatchRules(requireSequentialWindows));
-        services.AddSingleton<IBatchStore>(new SqlBatchStore(sql, requireSequentialWindows));
+        services.AddSingleton<IBatchStore>(new SqlBatchStore(sql));
     }
 }

@@ -1,7 +1,6 @@
 @using Graduation.Application.Batches
 @using Graduation.Web.Models
 @model BatchList
-@inject Graduation.Web.BatchRules Rules
 @functions {
     static string WindowLabel(BatchWindowState state, bool review = false) => state switch
     {
@@ -16,7 +15,7 @@
 
 <section class="batch-panel" aria-labelledby="batch-title">
     <h1 id="batch-title">批次管理</h1>
-    @if (Rules.RequireSequentialWindows && Model.Results.ConflictYear is short year)
+    @if (Model.Results.ConflictYear is short year)
     {
         <p role="alert">存在审核开始早于报名结束的批次，原时间已保留。
             <a asp-action="Index" asp-route-year="@year">查看 @year–@(year + 1) 学年</a>
@@ -46,7 +45,10 @@
     <p id="loading" role="status" hidden>正在加载…</p>
 
     <div class="batch-actions">
-        <a class="batch-primary" asp-action="New">新增批次</a>
+        <a class="batch-primary" asp-action="New"
+           asp-route-year="@Model.Year"
+           asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+           asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">新增批次</a>
         <span>北京时间（UTC+8）</span>
     </div>
     @if (Model.Results.Batches.Count == 0)
@@ -78,19 +80,19 @@
                     @foreach (var batch in Model.Results.Batches)
                     {
                         var settings = batch.Settings;
-                        var conflict = Rules.RequireSequentialWindows && settings.ReviewStart < settings.RegEnd;
+                        var conflict = settings.ReviewStart < settings.RegEnd;
                         <tr>
                             <th scope="row">@settings.SchoolYear–@(settings.SchoolYear + 1)</th>
                             <td>
                                 <strong>@WindowLabel(batch.RegistrationState)</strong>
                                 <span class="batch-switch">开关@(batch.RegistrationEnabled ? "开" : "关")</span>
-                                <span class="batch-time">@BatchForm.Beijing(settings.RegStart)</span>
-                                <span class="batch-time">至 @BatchForm.Beijing(settings.RegEnd)</span>
+                                <span class="batch-time">@BeijingTime.Format(settings.RegStart)</span>
+                                <span class="batch-time">至 @BeijingTime.Format(settings.RegEnd)</span>
                             </td>
                             <td>
                                 <strong>@WindowLabel(batch.ReviewState, review: true)</strong>
-                                <span class="batch-time">@BatchForm.Beijing(settings.ReviewStart)</span>
-                                <span class="batch-time">至 @BatchForm.Beijing(settings.ReviewEnd)</span>
+                                <span class="batch-time">@BeijingTime.Format(settings.ReviewStart)</span>
+                                <span class="batch-time">至 @BeijingTime.Format(settings.ReviewEnd)</span>
                                 @if (conflict)
                                 {
                                     <span class="field-error">审核开始早于报名结束，请先调整审核时间。</span>
@@ -100,10 +102,16 @@
                             <td>@(settings.WishLimit - 1)</td>
                             <td>
                                 <div class="batch-actions">
-                                    <a asp-action="Edit" asp-route-id="@batch.Id">编辑批次</a>
+                                    <a asp-action="Edit" asp-route-id="@batch.Id"
+                                       asp-route-year="@Model.Year"
+                                       asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+                                       asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">编辑批次</a>
                                     @if (!conflict || batch.RegistrationEnabled)
                                     {
-                                        <form method="post" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id">
+                                        <form method="post" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id"
+                                              asp-route-year="@(Model.Year is null ? null : Model.Year)"
+                                              asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+                                              asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">
                                             <input type="hidden" name="Version" value="@Convert.ToHexString(batch.Version)">
                                             <button type="submit">@(batch.RegistrationEnabled ? "关闭报名" : "打开报名")</button>
                                         </form>
@@ -111,6 +119,9 @@
                                     @if (!batch.RegistrationEnabled)
                                     {
                                         <form method="post" asp-action="Delete" asp-route-id="@batch.Id"
+                                              asp-route-year="@(Model.Year is null ? null : Model.Year)"
+                                              asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+                                              asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)"
                                               data-confirm="确认删除该关闭批次？仅未使用且无课题的批次可删除。">
                                             <input type="hidden" name="Version" value="@Convert.ToHexString(batch.Version)">
                                             <button type="submit">删除批次</button>

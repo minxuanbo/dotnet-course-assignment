@@ -18,7 +18,18 @@
                 <option value="@year" selected="@(Model.SchoolYear == year)">@year–@(year + 1) 学年</option>
             }
         </select>
+        <label for="statistics-q">学号、姓名或专业</label>
+        <input id="statistics-q" type="search" name="q" maxlength="80" value="@(Model.Result?.Search)"
+               placeholder="输入关键词">
+        <label for="statistics-page-size">每页条数</label>
+        <select id="statistics-page-size" name="pageSize">
+            @foreach (var size in new[] { 10, 20, 50 })
+            {
+                <option value="@size" selected="@(Model.Result?.PageSize == size || Model.Result is null && size == 20)">@size</option>
+            }
+        </select>
         <button type="submit">查看统计</button>
+        <a href="/statistics">重置</a>
     </form>
 
     @if (Model.Years.Count == 0)
@@ -67,10 +78,20 @@
         </p>
 
         <h2>未匹配学生名单</h2>
-        <p><a class="button" href="/statistics/export?year=@result.SchoolYear">导出当前名单（Excel）</a></p>
+        <p>
+            <a class="button" href="@Url.Action("Export", new { year = result.SchoolYear, q = result.Search.Length == 0 ? null : result.Search })">导出当前名单（Excel）</a>
+        </p>
+        <p>共 @result.UnmatchedTotal 条未匹配学生 · 第 @result.Page 页（每页 @result.PageSize 条）</p>
         @if (result.Unmatched.Count == 0)
         {
-            <p>没有未匹配学生。</p>
+            @if (result.Search.Length > 0)
+            {
+                <p>没有符合条件的未匹配学生。<a href="@Url.Action("Index", new { year = result.SchoolYear, pageSize = result.PageSize })">清空搜索</a></p>
+            }
+            else
+            {
+                <p>没有未匹配学生。</p>
+            }
         }
         else
         {
@@ -96,5 +117,17 @@
                 </table>
             </div>
         }
+        <nav class="statistics-filter" aria-label="未匹配学生分页">
+            @if (result.Page > 1)
+            {
+                <a href="@Url.Action("Index", new { year = result.SchoolYear, q = result.Search.Length == 0 ? null : result.Search, page = result.Page - 1, pageSize = result.PageSize })">上一页</a>
+            }
+            <span>第 @result.Page 页</span>
+            @if ((long)result.Page * result.PageSize < result.UnmatchedTotal)
+            {
+                <a href="@Url.Action("Index", new { year = result.SchoolYear, q = result.Search.Length == 0 ? null : result.Search, page = result.Page + 1, pageSize = result.PageSize })">下一页</a>
+            }
+            <a href="/statistics">重置</a>
+        </nav>
     }
 </section>

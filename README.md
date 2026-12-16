@@ -8,6 +8,8 @@
 - 官方必做 22 项功能、V01–V22 和 X01–X11 已按 [#28 基线验收](.scratch/graduation/issues/28-baseline-acceptance.md) 记录通过。N05 真人易用性仍由 #27 跟踪；N08 换机复现由 #31 跟踪；现场 8 分钟演示由 #32 跟踪。
 - 录音补充 #33–#39 与官方选做 #40–#50 均已实现并单独验收，范围与边界见[完整设计方案](毕设报名管理系统_完整设计方案.md) §12 和[工单总览](工单总览.md)。
 - #25 已按用户授权调整为“本机 Release Web 连接远端 `Graduation_Test`”，不再要求 Web 与 SQL Server 同机。最终 2540 复测：目录 200 次 P95 为 311.2101 ms、全部 200；报名 200 次 P95 为 2531.1643 ms、全部 303、0 次 503。
+- 当前实现默认强制“先报名后审核”（`ReviewStart >= RegEnd`，无配置开关）。结果公布列表和统计未匹配名单均支持筛选、总数、每页 10/20/50 条及前后页；统计导出按当前学年和搜索词重新读取完整匹配集。所有 HTTP 响应设置 `Cache-Control: no-store`；界面时间统一按北京时间 `yyyy-MM-dd HH:mm` 显示并标明“北京时间”，表单使用显式标签关联，日志与退出记录提供 `role="status"` 加载提示。
+- `Graduation-21c376350ef5.zip` 是 #29 的历史交付包，不包含后续代码审查修复。最终交付包与 SHA-256 须由主会话在最终冻结提交后重新运行 `./tools/New-Delivery.ps1` 生成并补记。
 
 ## 前置环境
 
@@ -50,11 +52,18 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build
 ./tests/Test-DeploymentPlan.ps1
 ```
 
-默认无参数测试不读取数据库配置、不连接数据库，使用测试宿主和合成夹具检查认证、HTTP 状态、视图、权限、防伪和主要业务契约。需要检查额外无库入口时可运行：
+离线测试前应清除进程级 `ConnectionStrings__Graduation`。默认无参数测试不读取数据库配置、不连接数据库，使用测试宿主和合成夹具检查认证、HTTP 状态、视图、权限、防伪和主要业务契约。需要检查额外无库入口时可运行：
 
 ```powershell
 dotnet run --project tests/Graduation.Tests -c Release --no-build -- --roles-http
 dotnet run --project tests/Graduation.Tests -c Release --no-build -- --menu-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --favorites-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --catalog-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --exit-history-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --audit-log-http
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --remove-joint-check
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --transfer-lead-offline database/107-transfer-lead.sql
 ```
 
 `./tests/Test-DeploymentPlan.ps1` 只用临时脚本检查部署顺序、数字扩展自动发现、`GO` 分批与 `@AppLogin` 绑定，不连接数据库。更新依赖时应先运行 `dotnet restore Graduation.sln --force-evaluate`，审查五个 `packages.lock.json` 与 `third_party/` 后一并提交。
@@ -65,11 +74,11 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --menu-http
 ./tools/New-Delivery.ps1
 ```
 
-脚本从 `git archive HEAD` 导出已提交源码，在独立目录锁定还原、Release 构建、运行无库测试和部署计划检查，输出 `TestResults/delivery-*/Graduation-*.zip` 与 SHA-256。交付包包含 `COMMIT.txt`、源码、数据库脚本、测试、`third_party/` 和发布站点 `web/`，不包含未提交改动、本机秘密配置、PDB/PFX 或测试宿主。
+脚本从 `git archive HEAD` 导出已提交源码，在独立目录锁定还原、Release 构建、运行无库测试和部署计划检查，输出 `TestResults/delivery-*/Graduation-*.zip` 与 SHA-256。交付包包含 `COMMIT.txt`、源码、数据库脚本、测试、`third_party/` 和发布站点 `web/`，不包含未提交改动、本机秘密配置、PDB/PFX 或测试宿主。仓库中已有的 `Graduation-21c376350ef5.zip` 仅为 #29 历史包；主会话须在最终冻结提交后重新运行脚本并补记真实最终包路径与 SHA-256。
 
 ## 连接配置、秘密与 TLS
 
-仓库只提交无密结构示例：[tools/app.example.json](tools/app.example.json) 和 [tools/deployment.example.json](tools/deployment.example.json)。禁止提交真实连接串、密码、PFX 或包含秘密的日志。
+仓库只提交无密结构示例：[tools/app.example.json](tools/app.example.json) 和 [tools/deployment.example.json](tools/deployment.example.json)。`tcp:l.kpoier.com,1344` 是老师/负责人授权且非秘密的测试实例地址；禁止入库的是真实登录凭据、密码、证书/私钥或生产秘密，以及包含这些内容的连接串和日志。
 
 ### 生成受限秘密目录
 
@@ -92,7 +101,7 @@ $deploymentSecretPath = Join-Path $secretDir 'deployment.json'
 Server=tcp:l.kpoier.com,1344;Database=Graduation_Demo;User ID=<login>;Password=<password>;Encrypt=Mandatory;TrustServerCertificate=False;ServerCertificate=<verified-leaf-absolute-path>
 ```
 
-- `Server` 为远端地址时使用 `tcp:l.kpoier.com,1344`；本机实例可改为本机地址，但不得把真实地址、登录或密码写入仓库。
+- `Server` 为远端地址时使用获授权的 `tcp:l.kpoier.com,1344`；本机实例可改为本机地址。该测试实例地址不是秘密，但真实登录、密码、证书/私钥与生产秘密不得写入仓库。[tools/Test-RemoteSql.cs](tools/Test-RemoteSql.cs) 的只读检查固定目标为 `tcp:l.kpoier.com,1344` 与 `Graduation_Test`，不得放宽该目标约束。
 - 自签或私有 CA 环境须通过可信渠道核对服务器公开叶证书，把其绝对路径填入 `ServerCertificate`；JSON 中反斜线需转义。
 - 系统已信任且名称匹配的证书链可省略 `ServerCertificate`，但仍保持 `Encrypt=Mandatory;TrustServerCertificate=False`。
 - `GraduationSqlConnection` 只接受 `Graduation_Dev`、`Graduation_Demo`、`Graduation_Test`，并拒绝 `TrustServerCertificate=True` 与 `Encrypt=Optional`。当前实现不支持明文数据库连接，也不能通过“关闭证书校验”接入。
@@ -146,7 +155,7 @@ $deploymentJson | ./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath '-' 
 - 初始密码只存在负责人本机受限目录的 `app.json` `Passwords` 对象中，不写入仓库、命令历史、日志或聊天。由负责人在本机读取并通过安全渠道交给使用者。
 - 首次登录后系统只允许进入 `/account/password` 改密或登出；改密后旧密码和旧会话失效。
 - 忘记密码时由管理员在 `/users` 执行重置；临时密码仍要求首次改密。`admin` 同时是权限维护入口，重置或停用前须确认仍有其他可维护授权的启用账号。
-- 登录失败按账号与客户端 IP 分别限流，每五分钟最多 5 次与 30 次。
+- 登录限流只统计失败，不消耗成功登录额度。账号连续失败达到 5 次或同一规范化来源地址失败达到 30 次后，在五分钟窗口内阻断；成功登录清除该账号的连续失败计数。
 
 ### Demo 初始状态
 
@@ -196,10 +205,12 @@ try {
 
 |验证项|环境与命令|结果与证据|
 |---|---|---|
-|Release 构建|Windows，SDK 10.0.401；`dotnet build Graduation.sln -c Release --no-restore`|5 个项目，0 错误、0 警告；#30 最终离线验证记录见 [#30](.scratch/graduation/issues/30-delivery-docs.md)|
-|默认离线测试|`dotnet run --project tests/Graduation.Tests -c Release --no-build`|不连接数据库；当前通过项以 #30 最终运行输出为准|
+|Release 构建|Windows，SDK 10.0.401；`dotnet build Graduation.sln -c Release --no-restore`|5 个项目全部成功，0 错误、0 警告；#30 最终离线验证记录见 [#30](.scratch/graduation/issues/30-delivery-docs.md)|
+|默认离线测试|`dotnet run --project tests/Graduation.Tests -c Release --no-build`|不连接数据库；当前代码审查修复的默认套件与专项入口全部 PASS，历史 #30 输出见对应工单|
 |部署计划|`./tests/Test-DeploymentPlan.ps1`|基线、授权、扩展排序、`GO` 分批、`@AppLogin` 与 Demo/TEST 差异全部通过|
-|洁净交付包|`./tools/New-Delivery.ps1`|29 条离线 PASS，包 `Graduation-21c376350ef5.zip` SHA-256 `15DC547482D66B0C470B0B061716B4E88A4E5791739D572296D4E3FE915DE89B`；[构建日志](.scratch/graduation/evidence/29/build-release.txt) · [交付记录](.scratch/graduation/evidence/29/delivery.md)|
+|代码审查修复离线回归|清除 `ConnectionStrings__Graduation` 后运行 Release 构建、默认套件、全部无库专项入口与部署计划检查|全部通过，不连接数据库；覆盖默认强制顺序窗口、撤回题 Leave/Remove 契约、登录失败限流、全局 no-store、303 筛选回写、结果/统计分页与导出、共享 RowVersion、显式标签/北京时间/加载节点。真实 TEST 复测待主会话执行|
+|历史洁净交付包（#29）|`./tools/New-Delivery.ps1`|历史包 `Graduation-21c376350ef5.zip` SHA-256 `15DC547482D66B0C470B0B061716B4E88A4E5791739D572296D4E3FE915DE89B`，仅对应 #29 冻结提交，不作为当前最终包；[构建日志](.scratch/graduation/evidence/29/build-release.txt) · [交付记录](.scratch/graduation/evidence/29/delivery.md)|
+|最终交付包（待生成）|最终冻结提交后运行 `./tools/New-Delivery.ps1`|尚未生成；主会话须重新运行并补记实际包路径与 SHA-256|
 |官方必做验收|#28 两阶段 TEST 实测|V01–V22、X01–X11 通过；[基线验收记录](.scratch/graduation/issues/28-baseline-acceptance.md) · [100 轮并发](.scratch/graduation/evidence/28/race8533/rounds.jsonl) · [边界与回滚](.scratch/graduation/evidence/28/race8533/edges.jsonl)|
 |并发与故障注入|#23 独立 SQL 会话 100 轮 + 故障注入|双审、抢位、重复报名、越志愿均零违规；[并发记录](.scratch/graduation/evidence/23/n02.jsonl) · [边界记录](.scratch/graduation/evidence/23/edges.jsonl)|
 |权限与会话|#24、#28 X09/X10|跨题、伪造路径、撤权、旧票据全部拒绝，无目标数据泄露；[#24](.scratch/graduation/issues/24-access-checks.md) · [8532 快照](.scratch/graduation/evidence/28/access8532.db.json)|
@@ -241,3 +252,5 @@ try {
 - 性能结果只适用于本次 Windows Web 主机到远端 SQL Server 的实测拓扑；不能外推到其他网络或更大数据量。
 - 140 张完整浏览器截图未入库；可提交证据为结果 JSON 与 13 张独立夹具 PNG。
 - `Graduation_Test` 的真实测试均使用独立学年、账号和题目夹具；部署到新环境前须重新确认目标库空闲与授权范围。
+- 代码审查修复涉及的数据库迁移（`030`、`091`、`103`、`105`、`106`）以及撤回课题后 `LeaveJoint`/`RemoveJoint` 拒绝、顺序窗口、统计分页导出和结果分页仍待主会话在 `Graduation_Test` 复测。
+- 最终交付包及 SHA-256 须在主会话冻结最终提交后重新运行 `./tools/New-Delivery.ps1` 生成并补记；`Graduation-21c376350ef5.zip` 只是历史记录。

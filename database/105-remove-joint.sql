@@ -79,6 +79,7 @@ BEGIN
             JOIN dbo.Account a ON a.Id = t.LeadId
             JOIN dbo.EffectivePermission p ON p.UserId = a.Id
             WHERE i.Id = @InvitationId AND t.LeadId = @UserId AND i.InviteeId <> t.LeadId
+              AND t.State = 'Published'
               AND a.Enabled = 1 AND a.MustChangePassword = 0 AND a.SessionVersion = @SessionVersion
               AND p.PermissionCode = 'invite.send'
               AND EXISTS (SELECT 1 FROM dbo.TopicScope(@UserId) s WHERE s.Id = t.Id)
@@ -91,11 +92,13 @@ BEGIN
             RETURN;
         END;
 
-        UPDATE dbo.Invitation
+        UPDATE i
         SET State = 'Ended', EndedAt = SYSUTCDATETIME(), EndedBy = @UserId,
             EndReason = N'主指导移除联合指导'
-        WHERE Id = @InvitationId AND State = 'Accepted'
-          AND DATALENGTH(@Version) = 8 AND RV = @Version;
+        FROM dbo.Invitation i
+        JOIN dbo.Topic t ON t.Id = i.TopicId
+        WHERE i.Id = @InvitationId AND i.State = 'Accepted' AND t.State = 'Published'
+          AND DATALENGTH(@Version) = 8 AND i.RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51801, 'Invitation no longer available.', 1;
         COMMIT TRANSACTION;
     END TRY

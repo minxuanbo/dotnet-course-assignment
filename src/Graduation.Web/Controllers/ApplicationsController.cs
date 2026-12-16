@@ -90,7 +90,7 @@ public sealed class ApplicationsController(IApplicationStore store, ApplicationP
         catch (RegistrationException error)
         {
             if (error.Failure == ApplicationFailure.Forbidden) return Forbid();
-            Response.StatusCode = error.Failure == ApplicationFailure.Changed ? 409 : 503;
+            Response.StatusCode = ApplicationHttpStatus.For(error.Failure);
             return View();
         }
     }
@@ -144,12 +144,7 @@ public sealed class ApplicationsController(IApplicationStore store, ApplicationP
             catch (RegistrationException error)
             {
                 if (error.Failure == ApplicationFailure.Forbidden) return Forbid();
-                Response.StatusCode = error.Failure switch
-                {
-                    ApplicationFailure.Invalid => 400,
-                    ApplicationFailure.Unavailable => 503,
-                    _ => 409
-                };
+                Response.StatusCode = ApplicationHttpStatus.For(error.Failure);
                 ViewData["Conflict"] = error.Failure switch
                 {
                     ApplicationFailure.Invalid => "请填写不超过 2000 字的个人陈述。",

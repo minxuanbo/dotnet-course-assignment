@@ -8,14 +8,14 @@ namespace Graduation.Web.Controllers;
 
 [Route("batches")]
 [RequiresPermission("batch.manage")]
-public sealed class BatchesController(IBatchStore store, BatchRules rules) : Controller
+public sealed class BatchesController(IBatchStore store) : Controller
 {
     private SessionKey Actor => CookieSessionEvents.ReadKey(User)!.Value;
 
     [HttpGet]
     public async Task<IActionResult> Index(short? year, int page = 1, int pageSize = 20)
     {
-        if (!ModelState.IsValid || year is < 1 or > 9998 || page < 1 || pageSize is not (10 or 20 or 50))
+        if (!ValidQuery(year, page, pageSize))
             return BadRequest("请检查学年和分页条件。");
 
         try
@@ -31,19 +31,29 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
     }
 
     [HttpGet("new")]
-    public IActionResult New() => View("Form", new BatchForm());
+    public IActionResult New([FromQuery] short? year, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        if (!ValidQuery(year, page, pageSize))
+            return BadRequest("请检查学年和分页条件。");
+        KeepListQuery(year, page, pageSize);
+        return View("Form", new BatchForm());
+    }
 
     [HttpGet("{id:long}/edit")]
-    public async Task<IActionResult> Edit(long id)
+    public async Task<IActionResult> Edit(long id, [FromQuery] short? year, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
+        if (!ValidQuery(year, page, pageSize))
+            return BadRequest("请检查学年和分页条件。");
         try
         {
             var result = await store.ReadAsync(Actor, id, null, 0, 1, HttpContext.RequestAborted);
             if (result.Batches.Count == 0)
                 return NotFound();
             var batch = result.Batches[0];
-            if (rules.RequireSequentialWindows && batch.Settings.ReviewStart < batch.Settings.RegEnd)
+            if (batch.Settings.ReviewStart < batch.Settings.RegEnd)
                 ModelState.AddModelError(nameof(BatchForm.ReviewStart), "当前审核开始时间早于报名结束，请核对并调整。");
+            KeepListQuery(year, page, pageSize);
             return View("Form", BatchForm.From(batch));
         }
         catch (BatchException error)
@@ -53,20 +63,27 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
     }
 
     [HttpPost]
-    public Task<IActionResult> Create(BatchForm form) => SaveAsync(null, form);
+    public Task<IActionResult> Create(BatchForm form, [FromQuery] short? year, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20) => SaveAsync(null, form, year, page, pageSize);
 
     [HttpPost("{id:long}/edit")]
-    public Task<IActionResult> Update(long id, BatchForm form) => SaveAsync(id, form);
+    public Task<IActionResult> Update(long id, BatchForm form, [FromQuery] short? year, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20) => SaveAsync(id, form, year, page, pageSize);
 
     [HttpPost("{id:long}/open")]
-    public Task<IActionResult> Open(long id, string? version) => SetRegistrationAsync(id, version, true);
+    public Task<IActionResult> Open(long id, string? version, [FromQuery] short? year, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20) => SetRegistrationAsync(id, version, true, year, page, pageSize);
 
     [HttpPost("{id:long}/close")]
-    public Task<IActionResult> Close(long id, string? version) => SetRegistrationAsync(id, version, false);
+    public Task<IActionResult> Close(long id, string? version, [FromQuery] short? year, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20) => SetRegistrationAsync(id, version, false, year, page, pageSize);
 
     [HttpPost("{id:long}/delete")]
-    public async Task<IActionResult> Delete(long id, [FromForm] string? version, [FromForm] bool confirmed)
+    public async Task<IActionResult> Delete(long id, [FromForm] string? version, [FromForm] bool confirmed,
+        [FromQuery] short? year, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
+        if (!ValidQuery(year, page, pageSize))
+            return BadRequest("请检查学年和分页条件。");
         var rv = ReadVersion(version);
         if (!confirmed || rv is null)
             return BadRequest("请刷新批次列表并确认删除。");
@@ -74,7 +91,7 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         try
         {
             await store.DeleteAsync(Actor, id, rv, HttpContext.RequestAborted);
-            return Saved("已删除批次。");
+            return Saved("已删除批次。", year, page, pageSize);
         }
         catch (BatchException error)
         {
@@ -82,16 +99,18 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         }
     }
 
-    private async Task<IActionResult> SaveAsync(long? id, BatchForm form)
+    private async Task<IActionResult> SaveAsync(long? id, BatchForm form, short? year, int page, int pageSize)
     {
+        if (!ValidQuery(year, page, pageSize))
+            return BadRequest("请检查学年和分页条件。");
         form.Id = id;
         var version = ReadVersion(form.Version);
         if (id.HasValue && version is null)
             ModelState.AddModelError(string.Empty, "缺少有效版本，请重新打开批次。");
 
-        var settings = form.ReadSettings(ModelState, rules.RequireSequentialWindows);
+        var settings = form.ReadSettings(ModelState);
         if (settings is null)
-            return FormError(form, StatusCodes.Status400BadRequest);
+            return FormError(form, StatusCodes.Status400BadRequest, year, page, pageSize);
 
         try
         {
@@ -99,19 +118,19 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
             if (affected > 0)
             {
                 ModelState.AddModelError(nameof(form.WishLimit), $"有 {affected} 名学生的待审份数超过新上限，请调整志愿数。");
-                return FormError(form, StatusCodes.Status409Conflict);
+                return FormError(form, StatusCodes.Status409Conflict, year, page, pageSize);
             }
-            return Saved("已保存批次。");
+            return Saved("已保存批次。", year, page, pageSize);
         }
         catch (BatchException error) when (error.Failure == BatchFailure.DuplicateYear)
         {
             ModelState.AddModelError(nameof(form.SchoolYear), "该学年已有批次。");
-            return FormError(form, StatusCodes.Status409Conflict);
+            return FormError(form, StatusCodes.Status409Conflict, year, page, pageSize);
         }
         catch (BatchException error) when (error.Failure == BatchFailure.Stale)
         {
             ModelState.AddModelError(string.Empty, "批次已被修改，请重新打开并核对当前设置。");
-            return FormError(form, StatusCodes.Status409Conflict);
+            return FormError(form, StatusCodes.Status409Conflict, year, page, pageSize);
         }
         catch (BatchException error)
         {
@@ -119,8 +138,11 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         }
     }
 
-    private async Task<IActionResult> SetRegistrationAsync(long id, string? value, bool open)
+    private async Task<IActionResult> SetRegistrationAsync(long id, string? value, bool open, short? year,
+        int page, int pageSize)
     {
+        if (!ValidQuery(year, page, pageSize))
+            return BadRequest("请检查学年和分页条件。");
         var version = ReadVersion(value);
         if (version is null)
             return BadRequest("缺少有效版本，请刷新批次列表。");
@@ -128,7 +150,7 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         try
         {
             await store.SetRegistrationAsync(Actor, id, version, open, HttpContext.RequestAborted);
-            return Saved(open ? "已打开报名开关。" : "已关闭报名开关。");
+            return Saved(open ? "已打开报名开关。" : "已关闭报名开关。", year, page, pageSize);
         }
         catch (BatchException error)
         {
@@ -136,17 +158,30 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         }
     }
 
-    private IActionResult Saved(string message)
+    private IActionResult Saved(string message, short? year, int page, int pageSize)
     {
         TempData["BatchMessage"] = message;
-        Response.Headers.Location = Url.Action(nameof(Index));
+        Response.Headers.Location = Url.Action(nameof(Index), new
+        {
+            year,
+            page = page > 1 ? page : (int?)null,
+            pageSize = pageSize == 20 ? (int?)null : pageSize
+        });
         return StatusCode(StatusCodes.Status303SeeOther);
     }
 
-    private IActionResult FormError(BatchForm form, int status)
+    private IActionResult FormError(BatchForm form, int status, short? year, int page, int pageSize)
     {
+        KeepListQuery(year, page, pageSize);
         Response.StatusCode = status;
         return View("Form", form);
+    }
+
+    private void KeepListQuery(short? year, int page, int pageSize)
+    {
+        ViewData["ListYear"] = year;
+        ViewData["ListPage"] = page > 1 ? page : (int?)null;
+        ViewData["ListPageSize"] = pageSize == 20 ? null : (int?)pageSize;
     }
 
     private IActionResult Failure(BatchException error) => error.Failure switch
@@ -161,12 +196,8 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         _ => StatusCode(StatusCodes.Status503ServiceUnavailable, "批次服务暂不可用，请刷新批次列表后重试。")
     };
 
-    private static byte[]? ReadVersion(string? value)
-    {
-        if (value?.Length != 16)
-            return null;
+    private static bool ValidQuery(short? year, int page, int pageSize) =>
+        year is null or >= 1 and <= 9998 && page >= 1 && pageSize is 10 or 20 or 50;
 
-        try { return Convert.FromHexString(value); }
-        catch (FormatException) { return null; }
-    }
+    private static byte[]? ReadVersion(string? value) => RowVersion.ParseHex(value);
 }

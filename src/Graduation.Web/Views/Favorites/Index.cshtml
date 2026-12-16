@@ -3,7 +3,6 @@
 @{
     var f = Model.Filter;
     string? PageUrl(int page) => Url.Action("Index", "Favorites", f with { Page = page });
-    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
 <link rel="stylesheet" href="~/css/topics.css">
 <link rel="stylesheet" href="~/css/discovery.css">
@@ -14,17 +13,19 @@
         <p role="status">@message</p>
     }
     <form action="/me/favorites" method="get" class="catalog-filters">
-        <label class="field">题名关键词
-            <input type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
-        </label>
-        <label class="field">每页条数
-            <select name="pageSize">
+        <div class="field">
+            <label for="favorites-q">题名关键词</label>
+            <input id="favorites-q" type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
+        </div>
+        <div class="field">
+            <label for="favorites-page-size">每页条数</label>
+            <select id="favorites-page-size" name="pageSize">
                 @foreach (var size in new[] { 10, 20, 50 })
                 {
                     <option value="@size" selected="@(size == f.PageSize)">@size</option>
                 }
             </select>
-        </label>
+        </div>
         <div class="topic-actions">
             <button type="submit">查询</button>
             <a href="/me/favorites">重置</a>
@@ -54,7 +55,7 @@
                             <td>@row.Lead</td>
                             <td>@row.Year–@(row.Year + 1) 学年</td>
                             <td><span class="@(row.Withdrawn ? "Withdrawn" : null)">@row.Status</span></td>
-                            <td>@Beijing(row.CreatedAt)</td>
+                            <td>@Graduation.Web.Models.BeijingTime.Format(row.CreatedAt)</td>
                             <td>
                                 <div class="favorite-actions">
                                     @if (row.Withdrawn)

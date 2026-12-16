@@ -16,7 +16,10 @@ GO
 CREATE OR ALTER PROCEDURE dbo.GlobalStatistics
     @UserId bigint,
     @SessionVersion int,
-    @Year smallint = NULL
+    @Year smallint = NULL,
+    @Query nvarchar(120) = N'',
+    @Offset bigint = 0,
+    @PageSize int = 20
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -37,6 +40,8 @@ BEGIN
 
         IF @Year IS NOT NULL AND @Year NOT BETWEEN 1 AND 9998
             THROW 52002, 'Invalid school year.', 1;
+        IF @Query IS NULL OR LEN(@Query) > 120 OR @Offset < 0 OR @PageSize < 1
+            THROW 52002, 'Invalid statistics query.', 1;
 
         SELECT b.SchoolYear
         FROM dbo.Batch AS b
@@ -63,19 +68,8 @@ BEGIN
               WHERE p.UserId = a.Id AND p.PermissionCode = 'application.mine'
           );
 
-        SELECT
-            (SELECT COUNT_BIG(*) FROM dbo.Topic AS t WHERE t.BatchId = @BatchId) AS TopicCount,
-            (SELECT COUNT_BIG(*)
-             FROM dbo.Application AS a
-             INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
-             WHERE t.BatchId = @BatchId) AS ApplicationCount,
-            (SELECT COUNT_BIG(*) FROM #Participants) AS ParticipatingCount,
-            (SELECT COUNT_BIG(DISTINCT a.StudentId)
-             FROM dbo.Application AS a
-             INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
-             WHERE t.BatchId = @BatchId AND a.State = 'Approved') AS AdmittedCount;
-
-        SELECT s.StudentNo, u.DisplayName, m.Name AS Major
+        SELECT s.StudentNo, u.DisplayName, m.Name AS Major, p.UserId
+        INTO #Unmatched
         FROM #Participants AS p
         INNER JOIN dbo.Student AS s ON s.UserId = p.UserId
         INNER JOIN dbo.Account AS u ON u.Id = p.UserId
@@ -87,7 +81,26 @@ BEGIN
             INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
             WHERE a.StudentId = p.UserId AND t.BatchId = @BatchId AND a.State = 'Approved'
         )
-        ORDER BY s.StudentNo, p.UserId;
+          AND (@Query = N'' OR CHARINDEX(@Query, s.StudentNo) > 0
+               OR CHARINDEX(@Query, u.DisplayName) > 0 OR CHARINDEX(@Query, m.Name) > 0);
+
+        SELECT
+            (SELECT COUNT_BIG(*) FROM dbo.Topic AS t WHERE t.BatchId = @BatchId) AS TopicCount,
+            (SELECT COUNT_BIG(*)
+             FROM dbo.Application AS a
+             INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
+             WHERE t.BatchId = @BatchId) AS ApplicationCount,
+            (SELECT COUNT_BIG(*) FROM #Participants) AS ParticipatingCount,
+            (SELECT COUNT_BIG(DISTINCT a.StudentId)
+             FROM dbo.Application AS a
+             INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
+             WHERE t.BatchId = @BatchId AND a.State = 'Approved') AS AdmittedCount,
+            (SELECT COUNT_BIG(*) FROM #Unmatched) AS UnmatchedTotal;
+
+        SELECT StudentNo, DisplayName, Major
+        FROM #Unmatched
+        ORDER BY StudentNo, UserId
+        OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
 
         COMMIT TRANSACTION;
     END TRY
