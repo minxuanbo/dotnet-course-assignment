@@ -98,6 +98,12 @@ if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" o
     return;
 }
 
+if (args is ["--catalog-sql", var catalogPath])
+{
+    await PermissionCatalogTests.SqlAsync(catalogPath);
+    return;
+}
+
 if (args is ["--roles-http"] or ["--roles-sql", _])
 {
     await RoleHttpTests.RunAsync(args.ElementAtOrDefault(1));
@@ -207,6 +213,12 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     EnvironmentName = "Production"
 });
 builder.Logging.ClearProviders();
+
+if (args is ["--catalog-http"])
+{
+    await PermissionCatalogTests.OfflineAsync(builder);
+    return;
+}
 
 if (args is ["--menu-http"])
 {

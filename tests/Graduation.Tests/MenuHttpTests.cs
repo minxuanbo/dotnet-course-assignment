@@ -43,7 +43,7 @@ internal static class MenuHttpTests
         Console.WriteLine("PASS #33 角色菜单可见时新建页仍须独立授权，/roles/new 403→200→403，撤权后 /roles 403");
     }
 
-    private sealed class MenuAccounts : IAccountAuthStore
+    internal sealed class MenuAccounts : IAccountAuthStore
     {
         private readonly Account[] accounts = [new(1, "student"), new(2, "admin"), new(3, "teacher")];
         public string Password { get; } = Guid.NewGuid().ToString("N");
@@ -61,7 +61,7 @@ internal static class MenuHttpTests
             HashSet<string>? permissions = key switch
             {
                 (1, 1) => ["account.self", "topic.catalog", "application.mine", "result.mine"],
-                (2, 1) => ["account.self", "user.read", "user.create", "role.manage", "role.grant", "batch.manage", "topic.catalog"],
+                (2, 1) => ["account.self", "user.read", "user.create", "role.manage", "role.grant", "batch.manage", "topic.catalog", .. ExtraPermissions],
                 (3, 1) => ["account.self", "topic.participating", "topic.publish", "invite.respond", "result.advisees", .. ExtraPermissions],
                 _ => null
             };
