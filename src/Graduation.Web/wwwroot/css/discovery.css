@@ -16,6 +16,12 @@
 .catalog th { background: var(--page); }
 .catalog td:nth-child(-n+3) { white-space: normal; min-width: 100px; max-width: 24em; }
 .catalog :is(th,td):nth-child(n+4):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
+.favorites-table :is(th,td):nth-child(n+4) { text-align: left; }
+.favorite-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.favorite-actions form { display: inline-flex; gap: 0; }
+.favorite-actions button { width: auto; height: 32px; padding: 0 10px; }
+.topic-actions form { display: inline-flex; gap: 0; }
+.Withdrawn { color: var(--muted); font-weight: 600; }
 .catalog nav { margin-top: 24px; }
 .catalog nav a:last-child { margin-inline-start: auto; }
 @media (max-width: 600px) {
