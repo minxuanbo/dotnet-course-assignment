@@ -98,10 +98,30 @@ if (args is ["--roles-http"] or ["--roles-sql", _])
     return;
 }
 
+if (args is ["--deployment-plan", var folder, var targetDatabase])
+{
+    foreach (var (name, batches) in AuthDatabaseDeployment.Plan(folder, targetDatabase))
+    {
+        var bindings = batches.Index().Where(item => item.Item.BindLogin).Select(item => item.Index + 1);
+        Console.WriteLine(name + (bindings.Any() ? " @AppLogin=" + string.Join(",", bindings) : ""));
+    }
+    return;
+}
+
 if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, .. var flags]
     && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
 {
-    await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1);
+    try { await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1); }
+    catch (InvalidOperationException error)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.ExitCode = 1;
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"部署失败，请检查文件、环境和配置（{error.GetType().Name}）。");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 
@@ -184,6 +204,12 @@ await app.StartAsync();
 
 using var client = Create(new Uri(app.Urls.Single()));
 
+foreach (var path in new[] { "/Home/Privacy", "/WeatherForecast", "/swagger/index.html", "/debug", "/test/permission/account.self" })
+{
+    using var page = await client.GetAsync(path);
+    Require(page.StatusCode == HttpStatusCode.NotFound, $"生产站点不应公开 {path}。");
+}
+Console.WriteLine("PASS 模板、调试及测试路由均返回 404");
 await LoginPageShowsChineseFormWithLabeledFields();
 await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
 await LoginUnavailableDoesNotStartSession();
