@@ -155,6 +155,12 @@ if (args is ["--leave-joint-sql", var leaveJointPath])
     return;
 }
 
+if (args is ["--remove-joint-check"])
+{
+    RemoveJointTests.OfflineContract();
+    return;
+}
+
 if (args is ["--several-topics-sql", var severalTopicsPath])
 {
     await SeveralTopicsHttpTests.RunSqlAsync(severalTopicsPath);
@@ -280,6 +286,9 @@ await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
 await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
 await LeaveJointHttpTests.AnonymousRequiresLoginAsync(client);
+using (var removeJoint = await client.PostAsync("/topics/1/invitations/1/remove", null))
+    Require(removeJoint.StatusCode == HttpStatusCode.Unauthorized, $"匿名移除联指应返回 401，实际 {(int)removeJoint.StatusCode}。");
+Console.WriteLine("PASS 匿名移除联指返回 401");
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);

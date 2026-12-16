@@ -25,3 +25,5 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+- 2026-12-16：新增 [105-remove-joint.sql](../../../database/105-remove-joint.sql)、主指导邀请进度的移除表单及专用 `dbo.RemoveJoint`。过程在 `Graduation.Write.v1` 锁内复核会话、`invite.send`、主指导身份和 `TopicScope`；按邀请 ID 与 RV 只结束本题 `Accepted` 关系，保留 `HandledAt` 和结束人/原因/时间，并拒绝将主指导本人作为对象。重放同一主指导已完成的移除成功返回且不再写行；其他状态或陈旧 RV 返回 51801。所有既有参与范围与指导组查询继续以 `Accepted` 判定，权限和展示立即随状态变化。Windows、SDK 10.0.401；Release 构建与离线测试通过，SQL 仅做离线部署计划和静态契约检查，未连接数据库。实际数据库部署与端到端行为仍待 TEST 验收，故本票验收框保持未勾选。

@@ -29,6 +29,14 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task RemoveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) =>
+        ExecuteAsync("dbo.RemoveJoint", actor, command =>
+        {
+            command.Parameters.Add("@InvitationId", SqlDbType.BigInt).Value = invitationId;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
     public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) =>
         ExecuteAsync("dbo.InvitationInbox", actor, async command =>
         {
@@ -72,7 +80,8 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             await reader.NextResultAsync(token);
             while (await reader.ReadAsync(token))
                 rows.Add(new InvitationRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4)));
+                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+                    reader.IsDBNull(5) ? null : reader.GetFieldValue<byte[]>(5), reader.GetBoolean(6)));
             return list;
         }, token);
 
