@@ -25,6 +25,28 @@ public sealed class UsersController(IUserStore store) : Controller
         catch (UserOperationException ex) { return Failure(ex); }
     }
 
+    [HttpGet("{id:long}/roles"), RequiresPermission("user.grant")]
+    public async Task<IActionResult> Roles([FromRoute] long id, CancellationToken ct)
+    {
+        try { return View(await store.RolesAsync(Actor, id, ct)); }
+        catch (UserOperationException ex) { return Failure(ex); }
+    }
+
+    [HttpPost("{id:long}/roles"), RequiresPermission("user.grant")]
+    public async Task<IActionResult> SaveRoles([FromRoute] long id, [FromForm] string? version,
+        [FromForm] long[] roleIds, [FromQuery] string? returnUrl, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || ParseVersion(version) is not { } bytes)
+            return Error(400, "请刷新授权页，核对角色后重新提交。");
+        try
+        {
+            await store.SaveRolesAsync(Actor, id, bytes, roleIds, ct);
+            Response.Headers.Location = Url.Action(nameof(Roles), new { id, returnUrl });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (UserOperationException ex) { return Failure(ex); }
+    }
+
     [HttpGet("new"), RequiresPermission("user.create")]
     public Task<IActionResult> New(CancellationToken ct) => Editor(new UserForm(), ct);
 
@@ -86,11 +108,17 @@ public sealed class UsersController(IUserStore store) : Controller
     public Task<IActionResult> Reset([FromRoute] long id, [FromForm] string? version, [FromForm] bool confirmed, CancellationToken ct) =>
         Change(id, version, "reset", confirmed, ct);
 
-    private async Task<IActionResult> Change(long id, string? version, string action, bool confirmed, CancellationToken ct)
+    private static byte[]? ParseVersion(string? version)
     {
         var bytes = new byte[8];
-        if (!confirmed || !ModelState.IsValid || version?.Length != 16 ||
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+        return version?.Length == 16 &&
+            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
+            ? bytes : null;
+    }
+
+    private async Task<IActionResult> Change(long id, string? version, string action, bool confirmed, CancellationToken ct)
+    {
+        if (!confirmed || !ModelState.IsValid || ParseVersion(version) is not { } bytes)
             return Error(400, "请刷新列表，核对目标账号并确认操作。");
         try
         {
@@ -109,7 +137,7 @@ public sealed class UsersController(IUserStore store) : Controller
     {
         UserFailure.Forbidden => Forbid(),
         UserFailure.Role => Error(409, "请先为该用户分配含本人改密权限的有效角色。"),
-        UserFailure.LastGrant => Error(409, "不能停用最后一个可维护角色授权的账号。"),
+        UserFailure.LastGrant => Error(409, "不能移除最后一个可维护角色授权的账号。"),
         UserFailure.Stale => Error(409, "账号状态已变化，请刷新后重新确认。"),
         UserFailure.Invalid => Error(400, "提交内容无效，请检查后重试。"),
         _ => Error(503, "暂时无法确认操作结果，请刷新列表核对账号状态。")

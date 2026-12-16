@@ -1,0 +1,31 @@
+@using Graduation.Application.Authentication
+@model Graduation.Application.Users.UserRoles
+@{
+    var returnUrl = Context.Request.Query["returnUrl"].ToString();
+    if (!Url.IsLocalUrl(returnUrl)) returnUrl = "/users";
+}
+<link rel="stylesheet" href="~/css/roles.css">
+<section class="login-panel roles-panel" aria-labelledby="roles-title">
+    <h1 id="roles-title">分配用户角色</h1>
+    @if (Context.Features.Get<AccountSession>()!.Permissions.Contains("user.read"))
+    {
+        <p><a href="@returnUrl">返回用户列表</a></p>
+    }
+    <p>@Model.DisplayName（@Model.Login） · @(Model.Enabled ? "启用" : "停用")</p>
+    <form method="post" asp-antiforgery="true" data-role-editor>
+        <input type="hidden" name="version" value="@Model.Version">
+        <fieldset aria-describedby="role-impact">
+            <legend>该账号的角色</legend>
+            <p id="role-impact">保存后仅保留勾选的角色。下次请求起，账号拥有全部启用角色的权限。全部取消将收回所有权限，包括本人改密。</p>
+            @foreach (var role in Model.Roles)
+            {
+                <div class="permission-choice">
+                    <input id="role-@role.Id" type="checkbox" name="roleIds" value="@role.Id" checked="@role.Selected">
+                    <label for="role-@role.Id">@role.Name@(!role.Enabled ? "（已停用，重新启用后生效）" : "")</label>
+                </div>
+            }
+        </fieldset>
+        <button type="submit">保存角色</button>
+    </form>
+</section>
+<script src="~/js/roles.js" defer></script>
