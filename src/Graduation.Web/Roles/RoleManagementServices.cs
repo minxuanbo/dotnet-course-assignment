@@ -6,5 +6,7 @@ namespace Graduation.Web;
 internal static class RoleManagementServices
 {
     public static IServiceCollection AddRoleManagement(this IServiceCollection services, string? sql) =>
-        services.AddSingleton<IRoleStore>(_ => new SqlRoleStore(sql));
+        services.AddSingleton(_ => new SqlRoleStore(sql))
+            .AddSingleton<IRoleStore>(sp => sp.GetRequiredService<SqlRoleStore>())
+            .AddSingleton<IPermissionCatalog>(sp => sp.GetRequiredService<SqlRoleStore>());
 }

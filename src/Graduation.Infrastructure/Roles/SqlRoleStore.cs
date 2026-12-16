@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Graduation.Infrastructure.Roles;
 
-public sealed class SqlRoleStore(string? configuration) : IRoleStore
+public sealed class SqlRoleStore(string? configuration) : IRoleStore, IPermissionCatalog
 {
     private readonly string? connectionString = string.IsNullOrWhiteSpace(configuration)
         ? null : GraduationSqlConnection.ForCourseDatabase(configuration).ConnectionString;
@@ -70,6 +70,27 @@ public sealed class SqlRoleStore(string? configuration) : IRoleStore
             command.Parameters.Add("@RoleId", SqlDbType.BigInt).Value = id;
             command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
             command.Parameters.Add("@Permissions", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(permissions);
+            return command.ExecuteNonQueryAsync(cancellationToken);
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<PermissionEntry>> ListAsync(SessionKey actor, CancellationToken cancellationToken) =>
+        ExecuteAsync<IReadOnlyList<PermissionEntry>>("dbo.PermissionList", actor, async command =>
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var items = new List<PermissionEntry>();
+            while (await reader.ReadAsync(cancellationToken))
+                items.Add(new(reader.GetString(0), reader.GetString(1), reader.GetBoolean(2),
+                    reader.GetFieldValue<byte[]>(3), reader.GetInt32(4)));
+            return items;
+        }, cancellationToken);
+
+    public Task SaveAsync(SessionKey actor, string code, string label, bool enabled, byte[]? version, CancellationToken cancellationToken) =>
+        ExecuteAsync("dbo.PermissionSave", actor, command =>
+        {
+            command.Parameters.Add("@Code", SqlDbType.NVarChar, -1).Value = code;
+            command.Parameters.Add("@Label", SqlDbType.NVarChar, -1).Value = label;
+            command.Parameters.Add("@Enabled", SqlDbType.Bit).Value = enabled;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = (object?)version ?? DBNull.Value;
             return command.ExecuteNonQueryAsync(cancellationToken);
         }, cancellationToken);
 

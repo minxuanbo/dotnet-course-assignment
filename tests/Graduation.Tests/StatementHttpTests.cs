@@ -46,10 +46,12 @@ internal static class StatementHttpTests
         var topic = await topics.PublishAsync(lead, batch.Id,
             new($"陈述验收{year}", "简介", "要求", 1, [options.Majors.First().Id]), default);
         await batches.SetRegistrationAsync(admin, batch.Id, batch.Version, true, default);
-        await applications.SubmitAsync(owner, topic, "首次陈述", null, default);
+        await TopicChangeHttpTests.Post(student, $"/topics/{topic}/applications", new() { ["Statement"] = "首次陈述" }, 303);
         Task<ApplicationList> Mine() => applications.MineAsync(owner, new(year), default);
         var before = await Mine();
         var original = before.Rows.Single();
+        Require(original is { State: "Pending", Statement: "首次陈述" }, "报名提交后应有一份待审核记录。");
+        Console.WriteLine($"PASS #29 TEST 学年 {year} HTTPS 登录与提交报名 303，核对一份待审核");
         var list = $"/me/applications?year={year}&state=Pending";
         var action = $"/me/applications/{original.Id}/statement?year={year}&state=Pending";
         using var page = await student.GetAsync(list);

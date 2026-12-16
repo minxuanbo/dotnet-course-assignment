@@ -1,58 +1,76 @@
-
 # 毕设报名管理系统
 
-## 构建和本地检查
+## 从提交生成运行包
 
-使用 .NET 10 SDK。仅在本机 HTTPS 开发证书尚未受信任时，执行 `dotnet dev-certs https --trust` 并确认系统提示。
+在 Windows 上使用 PowerShell 7.4+、.NET 10 SDK 和 Git。在 Git 工作树执行 `./tools/New-Delivery.ps1`。打包器从 HEAD 导出洁净源码，在独立目录锁定还原、构建、无库测试和发布，最后输出 `TestResults/delivery-*/Graduation-*.zip` 与 SHA-256。只分发该 ZIP。包根的 `COMMIT.txt` 记录源提交，`web/` 是依赖 ASP.NET Core 10 共享运行时的 Release 站点。未提交改动、本机配置和构建缓存不随包分发。
+
+解压后在包根或源码根执行下列命令。若证书未受信任，执行 `dotnet dev-certs https --trust` 并确认系统提示。部署前应将 .NET 10 共享运行时更新至 10.0.16 或更新的受支持补丁。 [Microsoft 安全公告](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)
 
 ```powershell
-dotnet restore Graduation.sln
+dotnet restore Graduation.sln --locked-mode
 dotnet build Graduation.sln -c Release --no-restore
 dotnet run --project tests/Graduation.Tests -c Release --no-build
+./tests/Test-DeploymentPlan.ps1
+./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Demo
 dotnet dev-certs https --check --trust
 ```
 
-无参数验收入口用本机 Kestrel 随机端口检查匿名请求、中文表单、防伪和无数据库时的 503。部署前应将 .NET 10 共享运行时更新至 10.0.16 或更新的受支持补丁。 [Microsoft 安全公告](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)
+无参数测试在随机端口检查登录、无库 503、匿名请求、模板与测试路由。预览仅显示执行顺序和需要绑定 `@AppLogin` 的批号，不读取凭据、不连接数据库。更新依赖时用 `dotnet restore Graduation.sln --force-evaluate`，审查各项目的 `packages.lock.json` 后一并提交。
 
-## 初始化认证数据库
+## 初始化已有空库
 
-作业库为 `Graduation_Dev`、`Graduation_Demo` 和 `Graduation_Test`。数据库负责人先为目标库创建独立 SQL 登录，设置默认库为目标库。部署身份在目标库执行建表、部署过程、种子写入和授权。Web 登录只需得到指定过程的 `EXECUTE`。数据库边界和远端证书证据见 [#02](.scratch/graduation/issues/02-db-access.md)。
-
-1. 用 `tools/New-AuthSecretDirectory.ps1` 创建当前 Windows 用户专用的临时目录，或使用同等保护的仓库外目录。应用 JSON 包含 `ConnectionString` 和 `Passwords`。`Passwords` 以 `admin`、`T01`–`T03`、`S01`–`S05` 为键，每个值是本地交付的 10–128 字符口令。表、过程和种子脚本在 `database/`。
-2. 由数据库负责人提供部署连接。专用部署身份可使用仓库外的受保护 JSON，只需 `ConnectionString`。若负责人使用仅限进程内的已授权凭据，将内存中的部署 JSON 通过 PowerShell 管道交给脚本。应用进程始终使用应用专用账号。
+仅由数据库负责人部署。准备 SQL Server 2022、独立的 `Graduation_Demo` 或 `Graduation_Test`，开启 `ALLOW_SNAPSHOT_ISOLATION`，为每个库建立默认库指向该库的独立 SQL 应用登录。部署身份须能核对登录、创建对象和数据库用户并授予过程执行权。Web 仅使用应用登录。远端证书和权限边界见 [#02](.scratch/graduation/issues/02-db-access.md) 与 [#04](.scratch/graduation/issues/04-remote-smoke.md)，#04 的只读冒烟只验证过 TEST。
 
 ```powershell
-$deploymentJson | .\tools\Initialize-AuthDatabase.ps1 -DeploymentSecretPath '-' -AppSecretPath $appSecretPath
+$dir = ./tools/New-AuthSecretDirectory.ps1 -PrepareDeployment
+$appSecretPath = Join-Path $dir 'app.json'
+$deploymentSecretPath = Join-Path $dir 'deployment.json'
 ```
 
-迁移在目标库内以一个事务应用。首次建入角色、权限、测试人名与专业资料。重跑更新认证过程和授权并保留现有种子、密码及角色分配。添加 `-ReadyTestAccounts` 可在**首次部署 Graduation_Test** 时预置八个已满足首次改密条件的账号，S05 保留临时密码状态。开发与演示的初始账号均需首次改密。
-
-连接字符串可按以下格式填写。证书路径指向可信渠道确认的 SQL 对端公开叶证书。使用系统已信任且名称匹配的证书链时，可以省略 `ServerCertificate`。
+新目录只授权当前 Windows 用户，包含 [应用配置](tools/app.example.json) 和 [部署配置](tools/deployment.example.json) 两种结构。首次使用生成 9 个独立随机初始密码。使用已有配置时直接指定原受限路径。分别在本地填入两个 `ConnectionString`，同一服务器、同一目标库、不同身份。连接格式如下。自签环境必须通过可信渠道核对公开叶证书，填写其绝对路径并按 JSON 规则转义反斜线。名称匹配且系统已信任的证书链可省略 `ServerCertificate`。
 
 ```text
-Server=tcp:<host>,<port>;Database=Graduation_Test;User ID=<app-login>;Password=<password>;Encrypt=Mandatory;TrustServerCertificate=False;ServerCertificate=<verified-leaf-path>
+Server=tcp:<host>,<port>;Database=Graduation_Demo;User ID=<login>;Password=<password>;Encrypt=Mandatory;TrustServerCertificate=False;ServerCertificate=<verified-leaf-path>
 ```
 
-## HTTPS 登录和真实 SQL 验收
+```powershell
+./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentSecretPath -AppSecretPath $appSecretPath
+```
+
+若部署身份只允许进程内使用，由负责人将内存中单条 JSON 通过 `$deploymentJson | ./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath '-' -AppSecretPath $appSecretPath` 传入。管理口令不落盘、不写命令文本或日志。仅 TEST 首次部署可加 `-ReadyTestAccounts`，S05 仍须改密。
+
+部署器在同一事务内取得写锁，执行 001–003、Grant-AppPermissions、010、Grant-RolePermissions、015–085。随后按文件名顺序执行 `database/090-*.sql` 起的数字前缀扩展，按独行 GO 分批，对使用 `@AppLogin` 的批次绑定应用登录。新扩展须可重跑。保留 `900-demo-seed.sql` 给 Demo 最后执行。额外的 Grant 文件、非数字脚本和 `tests/` 夹具不参与。SQL 错误会回滚，按脚本名、错误号和行号排查，52904 表示需核对快照隔离。
+
+## 演示与恢复
+
+- 实际登录名沿用 003 种子。管理员 `admin`，教师 `T01`–`T03`，学生 `S01`–`S05`。由负责人在受限目录取初始密码，首次登录进入 `/account/password`。彩排前完成改密，忘记密码由管理员在用户管理重置。重跑部署保留既有密码和角色分配。
+- 由负责人在 Demo 执行只读 [Verify-Demo.sql](tools/Verify-Demo.sql)。预期快照隔离 ON，3 个内置角色、26 个基线权限点（扩展可增加权限）、1/3/5 人、两个有效唯一筛选索引。2026 学年 L=3，报名开启，初装前后各一天可报，随后两天审核。乙“实验室预约数据分析”由 T03 指导，名额 2。丙“图书借阅趋势分析”由 T02 指导，名额 1。两题面向软件工程与计算机科学与技术。报名和邀请均为零，甲“校园能耗可视化”留给 T01 现场发布。
+- **保存和恢复初态。** 首登改密并核对上述结果后，由数据库负责人按授权在演示前保存独立 Demo 备份，记录时间和包的 COMMIT。彩排后停站、关闭连接，由负责人核对库名、独占权和备份版本，在获准的隔离演示环境还原该备份，复核应用登录映射、快照隔离与只读结果。重新启动并用新浏览器会话登录，管理员按当天时间调整报名与审核窗口。未获准还原时保留现库，使用另行准备的独立空 Demo。重跑种子不会清除现场记录。测试报名、并发与负载数据仅进入 TEST。
+
+## HTTPS 启动
 
 ```powershell
-dotnet run --project tests/Graduation.Tests -c Release --no-build -- --sql $appSecretPath
-
 $appConfig = Get-Content -LiteralPath $appSecretPath -Raw | ConvertFrom-Json
+$previous = $env:ConnectionStrings__Graduation
 try {
     $env:ConnectionStrings__Graduation = $appConfig.ConnectionString
-    dotnet run --project src/Graduation.Web -c Release --no-build --urls https://localhost:7141
+    if (Test-Path ./web/Graduation.Web.dll) {
+        Push-Location web
+        try { dotnet Graduation.Web.dll --urls https://localhost:7141 } finally { Pop-Location }
+    } else {
+        dotnet run --project src/Graduation.Web -c Release --no-build --urls https://localhost:7141
+    }
 } finally {
-    Remove-Item Env:ConnectionStrings__Graduation -ErrorAction SilentlyContinue
+    $env:ConnectionStrings__Graduation = $previous
     Remove-Variable appConfig
 }
 ```
 
-打开 <https://localhost:7141/login>。在 Graduation_Test 中用已预置的 `admin`、`T01`、`S01` 分别验证三类身份。连续尝试受账号及客户端 IP 两个窗口限制，每五分钟最多分别尝试 5 次和 30 次。工作区显示本人姓名，登出清除 Cookie 并结束同一账号的旧会话。
-
-[首次改密和本人改密](.scratch/graduation/issues/05-change-password.md)接续 `/account/password`。登入临时账号后，服务端只允许进入此页或登出，实际改密表单由 #05 交付。该票复用 `CookieSessionEvents.ReadKey`、`AccountPasswords` 和 `IAccountAuthStore` 的本人读密文及条件改密方法。后续受保护动作通过 `[RequiresPermission("权限码")]` 使用每次请求重新查询的权限。
+打开 <https://localhost:7141/login>。在 TEST 使用独立演练批次，由管理员开启报名，教师发布一题，学生登录后在目录打开详情、填写个人陈述并提交，到“我的报名”确认待审核。账号及客户端 IP 每五分钟分别最多尝试 5 次和 30 次。
 
 ## AI 与依赖
+
+Codex 参与了 #29 的部署器、Demo 种子、锁文件与打包流程。用上述无库命令检查脚本计划和构建，真实库验证结果见 [#29](.scratch/graduation/issues/29-delivery-build.md)。
 
 Codex 参与了 #12 的学生报名表单、我的报名、050 数据库过程和回归测试。部署顺序、独立测试数据和受限验收命令见 [#12 工单](.scratch/graduation/issues/12-apply.md)。
 
