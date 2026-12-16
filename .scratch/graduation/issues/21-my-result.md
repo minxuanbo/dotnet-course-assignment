@@ -31,3 +31,11 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 080 已就绪，请主会话部署
+
+#25 释放后仅对 Graduation_Test 操作。070 后执行本树 [080-my-result.sql](../../../database/080-my-result.sql)，按 GO 分两批置于同一部署事务。第一批无部署参数，第二批绑定 @AppLogin nvarchar(128) 为 #03 的专用应用数据库用户，仅授予 dbo.MyResult 的 EXECUTE。运行时只传 @UserId bigint、@SessionVersion int，均取登录会话。无效身份、会话或权限返回 51500。独立夹具随后追加，等待主会话部署并明确放行后联调。
+
+### 2026-12-16 · #21 夹具已就绪，请主会话在 080 后部署
+
+080 SHA256 前缀 9BC48ED09F3B。仅在 Graduation_Test 单批运行一次 [ResultFixture.sql](../../../tests/Graduation.Tests/Sql/ResultFixture.sql)，自带事务。唯一参数 @FixtureHashes nvarchar(max)，用受限配置 T01 测试口令独立加盐生成 **9** 个 Identity 哈希，按 JSON 数组传入。仅新增 fixture21-0 至 8，2221、2321 学年和配套数据，不改原种子。5 用于一次通过和退出，6、7、8 保留为无联指、有两位联指、未匹配的可重复对照。

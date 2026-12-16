@@ -15,6 +15,8 @@ public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool O
     public int Remaining => !Open || Admitted ? 0 : Maximum - Pending;
 }
 
+public sealed record MyResult(string State, string? Title, string? Lead, string? Joint);
+
 public sealed record MyApplication(short Year, string Title, string Statement, string State,
     DateTime SubmittedAt, DateTime? HandledAt, string? Reason, long Id, byte[] Version);
 
@@ -48,6 +50,7 @@ public interface IApplicationStore
     Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
+    Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token);
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
 }
 

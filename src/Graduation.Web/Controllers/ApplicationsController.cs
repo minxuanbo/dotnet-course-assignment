@@ -9,6 +9,10 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
 {
     private SessionKey Actor => CookieSessionEvents.ReadKey(User)!.Value;
 
+    [HttpGet("/me/result")]
+    [RequiresPermission("result.mine")]
+    public IActionResult Result() => View();
+
     [HttpGet("/me/applications")]
     [RequiresPermission("application.mine")]
     public async Task<IActionResult> Index([FromQuery] ApplicationFilter filter, CancellationToken token)
