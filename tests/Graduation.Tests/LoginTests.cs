@@ -211,6 +211,12 @@ await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.InvalidStatementAsync();
+await PdfTests.InvalidUploadsAsync();
+await PdfTests.StorageAsync();
+using var pdf = await client.GetAsync("/applications/1/pdf");
+Require(pdf.StatusCode == HttpStatusCode.Redirect && pdf.Headers.Location?.AbsolutePath == "/login",
+    $"匿名下载附件应跳转登录，实际 {(int)pdf.StatusCode}。");
+Console.WriteLine("PASS 匿名下载附件跳转登录");
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 ResponseTimeTests.CheckReport();

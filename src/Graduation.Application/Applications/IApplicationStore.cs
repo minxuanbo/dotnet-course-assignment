@@ -18,7 +18,7 @@ public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool O
 public sealed record MyResult(string State, string? Title, string? Lead, string? Joint);
 
 public sealed record MyApplication(short Year, string Title, string Statement, string State,
-    DateTime SubmittedAt, DateTime? HandledAt, string? Reason, long Id, byte[] Version);
+    DateTime SubmittedAt, DateTime? HandledAt, string? Reason, long Id, byte[] Version, bool HasPdf);
 
 public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowance> Batches,
     int Total, List<MyApplication> Rows)
@@ -33,7 +33,7 @@ public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowan
 public sealed record RosterRow(long Id, byte[] Version, string StudentNo, string Name, string Major,
     string Statement, string State, DateTime SubmittedAt, string? Reviewer, DateTime? ReviewedAt,
     string? RejectReason, DateTime? WithdrawnAt, DateTime? ClosedAt, string? CloseReason,
-    string? ExitTeacher, DateTime? ExitedAt, string? ExitReason, bool IsSelf);
+    string? ExitTeacher, DateTime? ExitedAt, string? ExitReason, bool IsSelf, bool HasPdf);
 
 public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title, int Quota, int Approved,
     string TopicState, int ReviewState, int Total, List<RosterRow> Rows)
@@ -62,8 +62,10 @@ public interface IApplicationStore
     Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token);
     Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token);
     Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
-    Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
-    Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, CancellationToken token);
+    Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token);
+    Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+        Guid? pdfKey, CancellationToken token);
+    Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token);
     Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token);

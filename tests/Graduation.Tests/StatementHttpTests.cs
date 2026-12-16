@@ -46,7 +46,7 @@ internal static class StatementHttpTests
         var topic = await topics.PublishAsync(lead, batch.Id,
             new($"陈述验收{year}", "简介", "要求", 1, [options.Majors.First().Id]), default);
         await batches.SetRegistrationAsync(admin, batch.Id, batch.Version, true, default);
-        await applications.SubmitAsync(owner, topic, "首次陈述", default);
+        await applications.SubmitAsync(owner, topic, "首次陈述", null, default);
         Task<ApplicationList> Mine() => applications.MineAsync(owner, new(year), default);
         var before = await Mine();
         var original = before.Rows.Single();
