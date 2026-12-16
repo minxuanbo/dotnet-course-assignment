@@ -190,6 +190,8 @@ await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
+await BatchHttpTests.ReviewOrderAsync(true);
+await BatchHttpTests.ReviewOrderAsync(false);
 await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
 await ReplyHttpTests.AnonymousRequiresLoginAsync(client);

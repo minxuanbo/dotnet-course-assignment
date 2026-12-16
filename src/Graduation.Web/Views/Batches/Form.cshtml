@@ -1,5 +1,6 @@
 @using Graduation.Web.Models
 @model BatchForm
+@inject Graduation.Web.BatchRules Rules
 @{
     var editing = Model.Id.HasValue;
 }
@@ -9,6 +10,10 @@
 <section class="batch-panel batch-editor" aria-labelledby="batch-title">
     <a asp-action="Index">返回批次列表</a>
     <h1 id="batch-title">@(editing ? "编辑批次" : "新增批次")</h1>
+    @if (Rules.RequireSequentialWindows)
+    {
+        <p id="review-order">审核开始不得早于报名结束。两个时段可以相接，也可以留出间隔。</p>
+    }
     <form method="post" asp-action="@(editing ? "Update" : "Create")" asp-route-id="@Model.Id" id="batch-form">
         <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
         @if (editing)

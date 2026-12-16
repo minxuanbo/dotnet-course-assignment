@@ -18,12 +18,12 @@ function showFieldError(input) {
     input.setAttribute("aria-invalid", String(!input.validity.valid));
 }
 
-for (const prefix of ["Reg", "Review"]) {
-    const start = batchForm.elements[`${prefix}Start`];
-    const end = batchForm.elements[`${prefix}End`];
+function validateOrder(start, end, allowEqual = false) {
     const update = () => {
-        const reversed = start.value && end.value && end.valueAsNumber <= start.valueAsNumber;
-        end.setCustomValidity(reversed ? "结束须晚于开始。" : "");
+        const delta = end.valueAsNumber - start.valueAsNumber;
+        const reversed = allowEqual ? delta < 0 : delta <= 0;
+        const message = allowEqual ? "审核开始不得早于报名结束。" : "结束须晚于开始。";
+        end.setCustomValidity(reversed ? message : "");
     };
     start.addEventListener("input", () => {
         update();
@@ -32,6 +32,11 @@ for (const prefix of ["Reg", "Review"]) {
     end.addEventListener("input", update);
     update();
 }
+
+const { RegStart, RegEnd, ReviewStart, ReviewEnd } = batchForm.elements;
+validateOrder(RegStart, RegEnd);
+validateOrder(ReviewStart, ReviewEnd);
+if (document.querySelector("#review-order")) validateOrder(RegEnd, ReviewStart, true);
 
 wishLimit.addEventListener("input", updateWishLimit);
 updateWishLimit();

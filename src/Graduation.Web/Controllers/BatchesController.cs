@@ -8,7 +8,7 @@ namespace Graduation.Web.Controllers;
 
 [Route("batches")]
 [RequiresPermission("batch.manage")]
-public sealed class BatchesController(IBatchStore store) : Controller
+public sealed class BatchesController(IBatchStore store, BatchRules rules) : Controller
 {
     private SessionKey Actor => CookieSessionEvents.ReadKey(User)!.Value;
 
@@ -39,7 +39,12 @@ public sealed class BatchesController(IBatchStore store) : Controller
         try
         {
             var result = await store.ReadAsync(Actor, id, null, 0, 1, HttpContext.RequestAborted);
-            return result.Batches.Count == 0 ? NotFound() : View("Form", BatchForm.From(result.Batches[0]));
+            if (result.Batches.Count == 0)
+                return NotFound();
+            var batch = result.Batches[0];
+            if (rules.RequireSequentialWindows && batch.Settings.ReviewStart < batch.Settings.RegEnd)
+                ModelState.AddModelError(nameof(BatchForm.ReviewStart), "当前审核开始时间早于报名结束，请核对并调整。");
+            return View("Form", BatchForm.From(batch));
         }
         catch (BatchException error)
         {
@@ -66,7 +71,7 @@ public sealed class BatchesController(IBatchStore store) : Controller
         if (id.HasValue && version is null)
             ModelState.AddModelError(string.Empty, "缺少有效版本，请重新打开批次。");
 
-        var settings = form.ReadSettings(ModelState);
+        var settings = form.ReadSettings(ModelState, rules.RequireSequentialWindows);
         if (settings is null)
             return FormError(form, StatusCodes.Status400BadRequest);
 
@@ -131,6 +136,7 @@ public sealed class BatchesController(IBatchStore store) : Controller
         BatchFailure.Forbidden => Forbid(),
         BatchFailure.Missing => NotFound(),
         BatchFailure.Invalid => BadRequest("批次设置无效，请核对后重试。"),
+        BatchFailure.ReviewOrder => BadRequest("审核开始不得早于报名结束，请先编辑批次并调整时间。"),
         BatchFailure.Stale => StatusCode(StatusCodes.Status409Conflict, "批次已被修改，请刷新批次列表。"),
         _ => StatusCode(StatusCodes.Status503ServiceUnavailable, "批次服务暂不可用，请刷新批次列表后重试。")
     };
