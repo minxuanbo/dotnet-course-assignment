@@ -11,7 +11,18 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
 
     [HttpGet("/me/result")]
     [RequiresPermission("result.mine")]
-    public IActionResult Result() => View();
+    public async Task<IActionResult> Result(CancellationToken token)
+    {
+        try
+        {
+            return View(await store.ResultAsync(Actor, token));
+        }
+        catch (RegistrationException error)
+        {
+            return error.Failure == ApplicationFailure.Forbidden
+                ? Forbid() : StatusCode(503, "暂时无法查询毕设归属，请稍后刷新重试。");
+        }
+    }
 
     [HttpGet("/me/applications")]
     [RequiresPermission("application.mine")]

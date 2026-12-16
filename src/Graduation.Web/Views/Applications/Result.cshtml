@@ -1,0 +1,30 @@
+@model Graduation.Application.Applications.MyResult
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<section class="topic-panel" aria-labelledby="result-title">
+    <h1 id="result-title">我的毕设</h1>
+    @if (Model?.State == "Approved")
+    {
+        <p>已通过</p>
+        <dl>
+            <dt>归属课题</dt><dd>@Model.Title</dd>
+            <dt>主指导</dt><dd>@Model.Lead</dd>
+            <dt>联合指导</dt><dd>@(Model.Joint ?? "—")</dd>
+        </dl>
+    }
+    else if (Model?.State == "Exited")
+    {
+        <p>已退出，当前没有归属课题。</p>
+    }
+    else
+    {
+        <p>尚未匹配，当前没有归属课题。</p>
+    }
+    <nav class="topic-actions">
+        @if (Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("application.mine"))
+        {
+            <a href="/me/applications">查看我的报名</a>
+        }
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>
