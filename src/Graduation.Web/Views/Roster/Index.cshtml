@@ -104,6 +104,29 @@
                     </form>
                 }
             }
+            @if (row.State == "Approved" && !row.IsSelf && permissions.Contains("exit.record"))
+            {
+                <form method="post" asp-action="Exit" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
+                      asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize"
+                      data-exit>
+                    <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
+                    <label class="field" for="exit-@row.Id">退出理由 *（最多 500 字，学生可见）
+                        <textarea id="exit-@row.Id" name="Reason" rows="2" required maxlength="500" aria-describedby="error-@row.Id"></textarea>
+                        <span id="error-@row.Id" class="field-error" role="alert"></span>
+                    </label>
+                    <button type="button" aria-haspopup="dialog">办理退出</button>
+                    <dialog aria-labelledby="confirm-@row.Id">
+                        <h2 id="confirm-@row.Id">确认办理退出</h2>
+                        <p>请确认已与 @row.Name（@row.StudentNo）线下沟通，同意退出《@Model.Title》。</p>
+                        <p>退出理由：<strong></strong></p>
+                        <p>将释放 1 个名额。原志愿不会恢复，该生今后也不能再报名。</p>
+                        <div class="topic-actions">
+                            <button type="button" autofocus>取消</button>
+                            <button type="submit" name="Confirmed" value="true">确认办理退出</button>
+                        </div>
+                    </dialog>
+                </form>
+            }
         </article>
     }
     <nav class="topic-actions" aria-label="报名名单分页">

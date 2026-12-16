@@ -4,6 +4,12 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
+if (args is ["--exit-sql", var exitPath, .. var exitOptions] && exitOptions is [] or ["--x06"])
+{
+    await ExitHttpTests.RunSqlAsync(exitPath, exitOptions.Length == 1);
+    return;
+}
+
 if (args is ["--approve-sql", var approvalPath, .. var options] && options is [] or ["--exclusive"])
 {
     await ApprovalHttpTests.RunSqlAsync(approvalPath, options.Length == 1);
@@ -98,7 +104,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --apply-sql / --withdraw-sql / --roster-sql / --approve-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --apply-sql / --withdraw-sql / --roster-sql / --approve-sql / --exit-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -128,6 +134,7 @@ await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 ResponseTimeTests.CheckReport();
+await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {
