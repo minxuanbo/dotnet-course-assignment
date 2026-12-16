@@ -33,4 +33,10 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 050 就绪，请主会话部署
+
+仅 Graduation_Test。020、030、035、040 已提交且 SNAPSHOT 已开启后，在同一连接、同一事务按 GO 顺序执行 [050-applications.sql](../../../database/050-applications.sql) 四批。仅末批绑定 `@AppLogin nvarchar(128)` 为 #03 现有受限数据库用户。只授 dbo.SubmitApplication 和 dbo.MyApplications 的 EXECUTE，沿用 #11 的 dbo.Application 与 TopicCounts、#08 的 BatchWindowState 和 BatchSave，不重建表、不改种子。受限部署前两过程授权测试均为 SQL 2812。
+
+### 2026-12-16 · 独立夹具就绪，请主会话初始化一次
+
+050 提交后单独执行 [ApplicationFixture.sql](../../../tests/Graduation.Tests/Sql/ApplicationFixture.sql)，单批自管事务，参数 `@FixtureHashes nvarchar(max)` 为 JSON 字符串数组，用本机 Test 的 T01 测试口令生成 5 个独立加盐的 Identity 哈希，下标 0–4。预期 5 个独立账号、2312 和 2313 两学年、14 题、13 份历史记录。HTTP 回归使用这些账号另建独立批次。

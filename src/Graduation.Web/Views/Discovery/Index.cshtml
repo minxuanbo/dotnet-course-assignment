@@ -60,7 +60,7 @@
             <a href="/topics">重置</a>
         </div>
     </form>
-    <p role="status" hidden>正在加载…</p>
+    <p id="loading" role="status" hidden>正在加载…</p>
     @if (Model.Rows.Count == 0)
     {
         <p>@(Model.Years.Count == 0 ? "暂无课题" : "没有符合条件的记录") <a href="/topics">清空筛选</a></p>
@@ -100,10 +100,4 @@
         <a href="/workspace">返回工作区</a>
     </nav>
 </section>
-<script>
-    const loading = document.querySelector('.catalog [role=status]');
-    document.querySelector('.catalog-filters').addEventListener('submit', () => loading.hidden = false);
-    document.querySelectorAll('.catalog nav a').forEach(link =>
-        link.addEventListener('click', () => loading.hidden = false));
-    window.addEventListener('pageshow', () => loading.hidden = true);
-</script>
+<script src="~/js/catalog.js" defer></script>

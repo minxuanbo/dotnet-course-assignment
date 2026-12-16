@@ -1,4 +1,6 @@
 
+using Graduation.Application.Applications;
+using Graduation.Infrastructure.Applications;
 using Graduation.Application.Users;
 using Graduation.Infrastructure.Users;
 using Graduation.Application.Authentication;
@@ -47,6 +49,7 @@ public static class Program
             options.EventsType = typeof(CookieSessionEvents);
         });
 
+        builder.Services.AddSingleton<IApplicationStore>(new SqlApplicationStore(sql));
         builder.Services.AddBatchManagement(sql);
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
         var app = builder.Build();

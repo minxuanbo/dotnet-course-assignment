@@ -1,0 +1,76 @@
+using Graduation.Application.Applications;
+using Graduation.Application.Authentication;
+using Graduation.Web.Authentication;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Graduation.Web.Controllers;
+
+public sealed class ApplicationsController(IApplicationStore store) : Controller
+{
+    private SessionKey Actor => CookieSessionEvents.ReadKey(User)!.Value;
+
+    [HttpGet("/me/applications")]
+    [RequiresPermission("application.mine")]
+    public async Task<IActionResult> Index([FromQuery] ApplicationFilter filter, CancellationToken token)
+    {
+        if (!ModelState.IsValid || filter.Year is < 1 or > 9998 || filter.Q?.Length > 120
+            || filter.State is not null && !ApplicationList.States.ContainsKey(filter.State)
+            || filter.Page < 1 || filter.PageSize is not (10 or 20 or 50))
+            return BadRequest("请检查报名筛选条件和分页。");
+        try
+        {
+            return View(await store.MineAsync(Actor, filter, token));
+        }
+        catch (RegistrationException error)
+        {
+            return error.Failure == ApplicationFailure.Forbidden
+                ? Forbid() : StatusCode(503, "报名服务暂不可用，请稍后刷新重试。");
+        }
+    }
+
+    [HttpPost("/topics/{id:long}/applications")]
+    [RequiresPermission("application.submit")]
+    public async Task<IActionResult> Submit([FromRoute] long id, [FromForm] string? statement, CancellationToken token)
+    {
+        var value = statement?.ReplaceLineEndings("\n").Trim();
+        if (string.IsNullOrEmpty(value) || value.Length > 2000)
+        {
+            ViewData["Error"] = string.IsNullOrEmpty(value) ? "请填写个人陈述。" : "个人陈述不能超过 2000 字。";
+            Response.StatusCode = 400;
+        }
+        else
+        {
+            try
+            {
+                await store.SubmitAsync(Actor, id, value, token);
+                var canRead = HttpContext.Features.Get<AccountSession>()!.Permissions.Contains("application.mine");
+                if (canRead) TempData["ApplicationMessage"] = "报名已提交，等待审核。";
+                Response.Headers.Location = canRead ? "/me/applications" : "/workspace";
+                return StatusCode(303);
+            }
+            catch (RegistrationException error)
+            {
+                if (error.Failure == ApplicationFailure.Forbidden) return Forbid();
+                Response.StatusCode = error.Failure switch
+                {
+                    ApplicationFailure.Invalid => 400,
+                    ApplicationFailure.Unavailable => 503,
+                    _ => 409
+                };
+                ViewData["Conflict"] = error.Failure switch
+                {
+                    ApplicationFailure.Invalid => "请填写不超过 2000 字的个人陈述。",
+                    ApplicationFailure.Topic => "课题未发布或已撤回。",
+                    ApplicationFailure.Closed => "当前未开放报名，请核对报名时间。",
+                    ApplicationFailure.Admitted => "已有通过记录，不能再次报名。",
+                    ApplicationFailure.Duplicate => "已报过该课题，不能重复报名。",
+                    ApplicationFailure.Limit => "本批次待审志愿已达上限。",
+                    ApplicationFailure.Full => "课题名额已满。",
+                    _ => "暂时无法确认提交结果，请先刷新我的报名，再决定是否重试。"
+                };
+            }
+        }
+        ViewData["Statement"] = statement;
+        return View(id);
+    }
+}
