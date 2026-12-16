@@ -33,3 +33,23 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 实现与无库验证（真实 TEST 待验）
+
+**代码状态**　分支 `codex/graduation-43`，起点 `181b89b913bbb3f03982a8391246360abc4220a6`。实现提交 `854d9c7e6b3180698a8e4285aa8bad5545863251`；已合并最新 `codex/graduation-integration` `630222915009ef688cf448cd0d98962fb196b986`（含 #45），合并提交 `e812769d071ffa0a38603fdf85426a74f3cd1220`。本轮未连接数据库、未输出秘密，未向集成、远端或其他工作树写入。
+
+**实现范围**　新增 `admission.correct`，只在首次引导时授予管理员角色，重跑不撤销后续调整。管理员入口 `/admissions` 与提交 `/admissions/{id}/correct` 均校验数据库侧会话、有效权限、显式确认、1–500 字理由及报名 RV；页面列出当前有效录取、已更正记录和全部记录，显示首次通过、原审核人及更正留痕，仅当前 `Approved` 行提供带二次确认的理由表单。`CorrectAdmission` 在 `Graduation.Write.v1` 写锁内只接受 `Approved → Corrected`，同一事务改状态并插入以 `ApplicationId` 唯一的 `AdmissionCorrection`；重复、过期或并发更正返回冲突且不再次释放名额。`ReviewedBy`、`ReviewedAt`、`ApprovedAt`、原报名及 `AdmissionCorrection` 保留；`UX_Application_EverApproved` 与 `TopicCounts` 口径不变，已更正学生仍受 R5 跨批次禁报，其他待审不自动录取，原失效志愿不恢复。学生我的毕设/我的报名与教师名单分别显示“已更正”和“已退出”，已更正行无退出或撤回入口。
+
+**脚本与测试文件**　[database/099-admission-correction.sql](../../../database/099-admission-correction.sql)（SHA-256 `977B663FD8EF48AEC6055CCD30195AF12186072B25E54CB8BD44DA842049E2F9`）共 7 个 `GO` 批次，约定同一连接和事务执行，仅末批绑定 `@AppLogin`，只新增两个过程的 `EXECUTE`。真实 TEST 配套夹具 [AdmissionCorrectionFixture.sql](../../../tests/Graduation.Tests/Sql/AdmissionCorrectionFixture.sql)（SHA-256 `7406F46D1A1CC823C7480748409E49608544D800D9CDF7FAA0B09BB05FE8A1A7`）；测试源码 [AdmissionCorrectionHttpTests.cs](../../../tests/Graduation.Tests/AdmissionCorrectionHttpTests.cs)（SHA-256 `BB3345BA12217182CA2D2038063D9B998BAF106D3CBF7889E0FB5082DBA5E996`）；本轮 Release 测试程序集 `Graduation.Tests.dll`（SHA-256 `89F882AC74EB6227DAD4989618F6585E50DC58F2713F73D30EAE3905D15893A1`）。
+
+**本轮实测**　Windows，.NET SDK `10.0.401`，共享 ASP.NET Core `10.0.12`。清洁后 `dotnet build Graduation.sln -c Release --no-restore` 为 6 个项目、0 错误、0 警告。合并 #45 后的 Release 测试程序集无库结果：无参数 30 项、`--correction-http` 6 项、`--exit-history-http` 4 项、`--roles-http` 1 项、`--menu-http` 3 项、`--catalog-http` 2 项、`--race-check` 1 项（仅复核既有竞争证据，本轮未重跑真实并发）全部通过；`node --check src/Graduation.Web/wwwroot/js/application-confirm.js` 通过。`--correction-http` 覆盖仅授权账号可见入口、学生/教师 403、当前录取列表与二次确认表单、空白/超长/未确认/坏版本 400、303 保留筛选且只提交会话操作者与显式参数、冲突 409、数据库不可用 503、撤权后立即隐藏并拒绝，以及学生/教师页面区分“已更正”和“已退出”并保留原审核与理由。`--deployment-plan database Graduation_Test` 确认 `092` 后为 `099-admission-correction.sql @AppLogin=7`，随后 `102-exit-history.sql @AppLogin=2`，仅各自末批绑定。
+
+**真实 TEST 验收（待执行）**　由部署方仅在隔离 `Graduation_Test`、`092` 之后按 `GO` 在同一连接和事务部署 `099-admission-correction.sql`（当前集成会接着部署 `102`），末批绑定现有受限应用数据库用户；再执行同一脚本一次确认重复部署幂等且不重置后续撤权。首次部署核对：`admission.correct` 只新增一次并初始授予管理员角色，受限应用用户仅新增 `dbo.AdmissionCorrectionList`、`dbo.CorrectAdmission` 的 `EXECUTE`，无基表权限。随后仅由部署方单轮执行一次 `AdmissionCorrectionFixture.sql`，参数 `@FixtureHashes nvarchar(max)` 为用既有受限配置的 `T01` 测试口令生成的 5 个独立随机盐 Identity 哈希组成的 JSON 数组（沿用 #03/#15 方式，不输出秘密）；夹具只允许 `Graduation_Test`，新增 `fixture43-*` 与 2243、2343 学年，已有保留学年或账号会拒绝。该夹具仅适用于单轮，验收后目标录取已是 `Corrected`，不能直接用同一现场再次通过 `--correction-sql`。
+
+凭据沿用主会话持有的既有本机受限应用配置文件路径，即下例 `$appPath`，其中需包含 `Graduation_Test` 连接串及 `Passwords.T01`（真实路径和口令不入库，本轮未获得新的具体路径）：
+
+```powershell
+dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-sql $appPath
+```
+
+该入口先断言连接库名为 `Graduation_Test`，再验证无效数据库会话读取/更正均返回 `51600`，并用真实 HTTPS 页面、真实数据库过程与夹具账号覆盖：无权限教师/学生 403、管理员可发现当前录取、非法理由/未确认版本不变、同版本并发恰一 `303` 与一 `409`、原审核/首次通过/唯一更正记录保留、持最新 RV 重复更正仍 `409`、已更正离开教师当前指导名单且不自动录取其他待审、名单显示 `0/1`、学生页明确区分“已更正”与“已退出”且无退出/撤回入口、教师名单区分更正记录与退出记录、R5 跨批次详情禁报及直报 409、补录原待审成功后仅占用释放的一个名额。真实库部署、重复部署幂等、权限与夹具、`--correction-sql` 全部验收断言及真实浏览器二次确认交互尚未在此实现子代理执行；待主会话/数据库代理回填证据前，三个验收项保持未勾选。
