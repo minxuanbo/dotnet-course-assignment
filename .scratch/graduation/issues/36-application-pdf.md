@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　录音补充 · 录音补充 · 基线验收后按需纳入  
 **需求**　S3 · P07 · P09 · P10 · R9  
@@ -15,9 +15,9 @@
 
 ## 验收条件
 
-- [ ] 仅收单个不超过 5 MB 的 PDF，同时验证类型、文件头和长度。无附件仍可报名。
-- [ ] 随机存储键、静态公开目录之外保存。下载按每次请求校验身份和课题，不能跨学生或跨题读取，失败不留孤立文件。
-- [ ] 与 #35 同时交付时，替换后保持报名编号不变，编辑失败保留原附件并清理临时文件。
+- [x] 仅收单个不超过 5 MB 的 PDF，同时验证类型、文件头和长度。无附件仍可报名。
+- [x] 随机存储键、静态公开目录之外保存。下载按每次请求校验身份和课题，不能跨学生或跨题读取，失败不留孤立文件。
+- [x] 与 #35 同时交付时，替换后保持报名编号不变，编辑失败保留原附件并清理临时文件。
 
 ## 交接
 
@@ -45,4 +45,12 @@
 
   `$appSecretPath` 为本机 ACL 保护的 `Graduation_Test` 应用配置 `app.json` 路径（由负责人用 `tools/New-AuthSecretDirectory.ps1 -PrepareDeployment` 创建或现有受限路径）；口令只由进程从该 JSON 读取，不写入命令或报告。本工作树未发现或读取秘密文件。
 
-- `--pdf-sql` 将走真实 HTTPS 和 `Graduation_Test`：验证旧调用与无效会话；非法文件头 400 且不落库/落盘；带 PDF 与无附件报名；仅改陈述保留键；替换更新键并删除旧文件且报名编号、首次时间不变；本人、主指导、已接受联指可下载，其他学生与跨题教师 403；旧版本替换 409、其他学生替换 403 且原附件保留、临时文件回收。脚本使用独立学年 `3550–3564` 和系统临时目录 `%TEMP%\graduation-pdf-36\<runId>`，通过后关闭批次并输出标记与附件目录，仍待指定 db agent 执行并回填结果。
+- 当时计划由 db agent 通过 `--pdf-sql` 验证真实 HTTPS 与 `Graduation_Test`。结果已在下方 2026-12-16 TEST 验收记录中完成回填。
+
+### 2026-12-16 · TEST 数据库验收及集成收尾
+
+- 指定 database agent 已在真实隔离 TEST 环境完成验证。数据库操作由该 agent 执行；本次 implementer 收尾未连接或修改数据库。
+- `database/096-t36-application-pdf.sql` SHA-256 为 `8B81BCF4E028FDE7C60913E10CDF0C560D951BD17DE9146330026B042FFC8C32`。8 个 GO 批次在单一外层事务中部署两次均成功；最后一批绑定应用用户。`Application.PdfKey` 为 16 字节。`SubmitApplication`、`MyApplications`、`EditApplicationStatement`、`ApplicationRoster`、`ReadApplicationPdf` 均存在，应用用户对五个过程均有 EXECUTE 权限。
+- TEST 命令 `--pdf-sql` 退出码 0，8 项 PASS：无效会话；兼容无附件报名；非 PDF 文件头返回 400 且不写数据库/文件；有效 PDF 提交返回 303 并存储随机键；只改陈述保持报名编号、首次提交时间和原附件；替换更新键并删除旧文件；本人/主指导/已接受联指可下载而其他学生/跨题教师 403；无附件的两条下载路径均 404 且不生成链接；过期版本 409、其他学生 403，均保留原附件并回收临时文件。
+- TEST 清理后基线计数恢复、临时文件已删除，无残留会话或事务。
+- 合入 `codex/graduation-integration` 的 `6302229`。唯一文本冲突是 `LoginTests.cs` 参数帮助，合并保留 PDF、catalog 与 exit-history 两边命令；接口变更后补齐两个测试替身的缺失成员。合并后 `dotnet build Graduation.sln -c Release --no-restore`：6 项目、0 警告、0 错误；`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`：29 项 PASS（含 PDF 离线行为及 #45 退出记录回归）。`git diff --check` 通过。

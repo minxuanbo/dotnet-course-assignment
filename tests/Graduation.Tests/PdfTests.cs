@@ -289,6 +289,8 @@ internal static class PdfTests
         public Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token) => throw new NotSupportedException();
         public Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter,
             CancellationToken token) => throw new NotSupportedException();
+        public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter,
+            CancellationToken token) => throw new NotSupportedException();
         public Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter,
             CancellationToken token) => throw new NotSupportedException();
     }
