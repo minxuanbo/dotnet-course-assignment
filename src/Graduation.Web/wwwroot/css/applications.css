@@ -6,3 +6,4 @@
 .application h2 .Rejected { color: var(--danger); }
 .application h2 .Invalidated { color: #92400e; }
 .application p { color: var(--muted); }
+.application button { width: auto; background: var(--danger); margin-bottom: 16px; }

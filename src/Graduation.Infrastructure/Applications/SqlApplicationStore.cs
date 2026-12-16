@@ -16,6 +16,14 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
+        ExecuteAsync("dbo.WithdrawApplication", actor, command =>
+        {
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
     public Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token) =>
         ExecuteAsync<ApplicationList>("dbo.MyApplications", actor, async command =>
         {
@@ -34,7 +42,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             while (await reader.ReadAsync(token))
                 rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                     reader.GetDateTime(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6)));
+                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8]));
             return new(filter, batches, total, rows);
         }, token);
 
@@ -96,7 +104,6 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             {
                 51500 or 51600 => ApplicationFailure.Forbidden,
                 51501 or 51603 => ApplicationFailure.Invalid,
-                51601 => ApplicationFailure.ReviewChanged,
                 51602 => ApplicationFailure.ReviewClosed,
                 51502 => ApplicationFailure.Topic,
                 51503 => ApplicationFailure.Closed,
@@ -104,6 +111,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51505 or 2601 or 2627 => ApplicationFailure.Duplicate,
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
+                51509 or 51601 => ApplicationFailure.Changed,
                 _ => ApplicationFailure.Unavailable
             });
         }
