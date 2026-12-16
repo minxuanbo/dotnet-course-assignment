@@ -16,6 +16,7 @@
         ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),
         ("/me/advisees", "我指导的学生", Model.Contains("result.advisees")),
         ("/me/applications", "我的报名", Model.Contains("application.mine")),
+        ("/me/favorites", "我的收藏", Model.Contains("favorite.manage")),
         ("/me/result", "我的毕设", Model.Contains("result.mine"))
     };
     var visible = links.Where(link => link.Visible).ToArray();

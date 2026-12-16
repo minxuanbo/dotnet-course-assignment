@@ -45,7 +45,8 @@ public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(l
 public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
     DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction,
     byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason,
-    DateTime? ClosedAt, string? ClosedBy);
+    DateTime? ClosedAt, string? ClosedBy, bool IsFavorite = false);
+
 
 public interface ITopicStore
 {
