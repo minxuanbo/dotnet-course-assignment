@@ -219,7 +219,7 @@ internal static class TransferLeadTests
         using var transfer = await PostTransferAsync(leadClient, a.Id, aJ1.Id,
             aJ1Form.InvitationVersion, aJ1Form.TopicVersion, leadToken);
         Require(transfer.StatusCode == HttpStatusCode.SeeOther
-            && transfer.Headers.Location?.AbsolutePath == $"/topics/{a.Id}",
+            && transfer.Headers.Location?.OriginalString == $"/topics/{a.Id}",
             $"主指导移交应返回 303 到课题详情，实际 {(int)transfer.StatusCode}。");
         var j1Ended = await ReadInvitationAsync(store, keys[1], a.Title, aJ1.Id);
         Require(j1Ended.State == "Ended" && j1Ended.SentAt == j1Original.SentAt
