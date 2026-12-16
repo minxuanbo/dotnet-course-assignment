@@ -43,7 +43,8 @@ public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(l
 
 public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
     DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction,
-    byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason);
+    byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason,
+    DateTime? ClosedAt, string? ClosedBy);
 
 public interface ITopicStore
 {
@@ -56,6 +57,7 @@ public interface ITopicStore
     Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token);
     Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token);
     Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token);
+    Task CloseAsync(SessionKey actor, long id, byte[] version, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long id, byte[] version, string reason, CancellationToken token);
     Task EditAsync(SessionKey actor, long id, byte[] version, TopicInput topic, CancellationToken token);
     Task<long> PublishAsync(SessionKey actor, long batchId, TopicInput topic, CancellationToken token);

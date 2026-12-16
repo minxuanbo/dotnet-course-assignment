@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　F3 · R8 · R9  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 只有本人有效联指关系可结束，记录结束时间并保留历次办理人。主指导不能借此离任。
-- [ ] 原联指刷新后失去本题管理权，旧页面写入被拒。学生指导组同步更新，其他课题不受影响。
+- [x] 只有本人有效联指关系可结束，记录结束时间并保留历次办理人。主指导不能借此离任。
+- [x] 原联指刷新后失去本题管理权，旧页面写入被拒。学生指导组同步更新，其他课题不受影响。
 
 ## 交接
 
@@ -52,3 +52,12 @@
 - Release 构建：`dotnet build Graduation.sln -c Release --no-restore`，通过，0 警告、0 错误。
 - 离线验证：测试宿主无参数（29 项）、`--roles-http`、`--menu-http`、`--race-check`、`./tests/Test-DeploymentPlan.ps1` 及 103 部署计划检查均通过；SQL 批次静态边界检查通过。
 - 本次未连接数据库，未运行真实 SQL 夹具或部署；两项验收继续保持未勾选，等待数据库代理在 TEST 部署、幂等重跑并验收。
+
+### 2026-12-16 · 实现者收尾与 TEST 验收
+
+随后数据库代理已在 TEST 完成真实部署和端到端验收；以下记录取代上一节“等待数据库代理”的状态。本次 worktree `codex/graduation-46` 合入 `codex/graduation-integration`（合入前 `81cc3c22aac2ef8d6e848af75f3b0695144584e2`，含 #36/#42）。唯一冲突在 `tests/Graduation.Tests/LoginTests.cs` 的无效参数提示，合并后保留双方测试开关，包括 `--leave-joint-sql`、`--close-topic-sql`、`--statement-sql` 和 `--pdf-sql`。
+
+- TEST 部署核验：`database/103-leave-joint.sql` SHA-256 `383561219966B13668B8CFA9B652B03D4C8B3FC31D1D8676E7F420FA577FE026`；5 个 GO 批次在一个外层事务中部署并成功重跑，只有末批绑定 `@AppLogin`。`EndedAt`、`EndedBy`、`EndReason` 三列、`FK_Invitation_EndedBy`、`CK_Invitation_End`、`dbo.LeaveJoint` 和应用身份 EXECUTE 授权均存在。
+- TEST 夹具使用 8 个独立盐值 Identity 散列，成功运行一次。Release `--leave-joint-sql` 退出码 0，4 组验证通过：无效身份/权限/旧会话/主指导调用以 51700 拒绝；待处理或版本冲突以 51801 拒绝；双会话并发退出得到且仅得到 303+409，旧表单重放为 409；收件箱保留接受与结束历史并移除退出入口，主指导进度显示已结束且可重邀。刷新后原联指失去详情、名单和目录访问，旧页面批准/拒绝/退出写入均为 403；学生指导组已更新，同账号仍可管理另一课题。
+- 早先一次 TEST 断言失败源于测试断言回显搜索输入的缺陷，已在 `32d0246` 修正并重跑通过。清理后基线计数恢复为 batches=94、accounts=1595、teachers=103、students=1494、roles=58、majors=28、topics=4618、applications=32178、invitations=287；无夹具残留，也无其他会话或事务。
+- 合并后本机验证：Windows，.NET SDK 10.0.401；`dotnet build Graduation.sln -c Release` 通过，6 个项目、0 警告、0 错误。`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll` 无参数离线套件通过，34 项。上述 TEST 数据库证据由数据库代理提供；本次实现者收尾未连接数据库。
