@@ -1,4 +1,4 @@
--- After 090 (and 091). Deploy all GO batches atomically. Bind @AppLogin only in the last batch.
+-- After 092. Deploy all GO batches atomically. Bind @AppLogin only in the last batch.
 SET XACT_ABORT ON;
 GO
 IF COL_LENGTH(N'dbo.Application', N'PdfKey') IS NULL
@@ -157,7 +157,7 @@ BEGIN
         UPDATE dbo.Application SET Statement = @Statement, PdfKey = COALESCE(@PdfKey, PdfKey)
         WHERE Id = @ApplicationId AND StudentId = @UserId AND State = 'Pending' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51509, 'Application changed.', 1;
-        SELECT @PreviousPdfKey AS PreviousPdfKey;
+        SELECT CASE WHEN @PdfKey IS NOT NULL THEN @PreviousPdfKey END AS PreviousPdfKey;
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

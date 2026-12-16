@@ -67,6 +67,6 @@ public sealed class ApplicationPdfs
             throw;
         }
 
-        if (previous.HasValue) File.Delete(PathFor(previous.Value));
+        if (previous.HasValue && previous.Value != key) File.Delete(PathFor(previous.Value));
     }
 }

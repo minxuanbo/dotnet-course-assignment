@@ -86,6 +86,12 @@ if (args is ["--statement-sql", var statementPath])
     return;
 }
 
+if (args is ["--pdf-sql", var pdfPath])
+{
+    await PdfHttpTests.RunSqlAsync(pdfPath);
+    return;
+}
+
 if (args is ["--apply-sql", var applyPath])
 {
     await ApplicationHttpTests.RunSqlAsync(applyPath);
@@ -226,7 +232,7 @@ if (args is ["--menu-http"])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http 或 --catalog-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -255,8 +261,7 @@ await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.InvalidStatementAsync();
-await PdfTests.InvalidUploadsAsync();
-await PdfTests.StorageAsync();
+await PdfTests.OfflineAsync();
 using var pdf = await client.GetAsync("/applications/1/pdf");
 Require(pdf.StatusCode == HttpStatusCode.Redirect && pdf.Headers.Location?.AbsolutePath == "/login",
     $"匿名下载附件应跳转登录，实际 {(int)pdf.StatusCode}。");
