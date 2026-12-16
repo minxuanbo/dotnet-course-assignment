@@ -66,7 +66,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             var batches = new List<BatchAllowance>();
             while (await reader.ReadAsync(token))
                 batches.Add(new(reader.GetInt16(0), reader.GetInt32(1), reader.GetInt32(2),
-                    reader.GetInt32(3) == 2, reader.GetBoolean(4)));
+                    reader.GetInt32(3) == 2, reader.GetBoolean(4), reader.GetBoolean(5)));
             await reader.NextResultAsync(token);
             await reader.ReadAsync(token);
             var total = reader.GetInt32(0);
@@ -113,6 +113,37 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetBoolean(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetDateTime(6)));
             return new(filter, topics, total, rows);
+        }, token);
+
+    public Task<AdmissionCorrectionList> AdmissionCorrectionsAsync(SessionKey actor,
+        AdmissionCorrectionFilter filter, CancellationToken token) =>
+        ExecuteAsync<AdmissionCorrectionList>("dbo.AdmissionCorrectionList", actor, async command =>
+        {
+            command.Parameters.Add("@Status", SqlDbType.VarChar, 16).Value = filter.Status;
+            AddSearch(command, filter.Q, filter.Page, filter.PageSize);
+            using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var total = reader.GetInt32(0);
+            await reader.NextResultAsync(token);
+            string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+            DateTime? Time(int i) => reader.IsDBNull(i) ? null : reader.GetDateTime(i);
+            var rows = new List<AdmissionCorrectionRow>();
+            while (await reader.ReadAsync(token))
+                rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetInt16(3),
+                    reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7),
+                    Text(8), Time(9), reader.GetDateTime(10), Text(11), Time(12), Text(13)));
+            return new(filter, total, rows);
+        }, token);
+
+    public Task CorrectAdmissionAsync(SessionKey actor, long applicationId, byte[] version, bool confirmed,
+        string reason, CancellationToken token) =>
+        ExecuteAsync("dbo.CorrectAdmission", actor, command =>
+        {
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            command.Parameters.Add("@Version", SqlDbType.VarBinary, 8).Value = version;
+            command.Parameters.Add("@Confirmed", SqlDbType.Bit).Value = confirmed;
+            command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = reason;
+            return command.ExecuteNonQueryAsync(token);
         }, token);
 
     public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
@@ -177,7 +208,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 roster.Rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7),
                     Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16),
-                    reader.GetBoolean(17), reader.GetBoolean(18)));
+                    reader.GetBoolean(17), reader.GetBoolean(18), Text(19), Time(20), Text(21)));
             return roster;
         }, token);
 
@@ -210,7 +241,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
                 51509 or 51601 => ApplicationFailure.Changed,
-                51510 => ApplicationFailure.TopicClosed,
+                51510 => ApplicationFailure.Unpublished,
+                51511 => ApplicationFailure.TopicClosed,
                 _ => ApplicationFailure.Unavailable
             });
         }

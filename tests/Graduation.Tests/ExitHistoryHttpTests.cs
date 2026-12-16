@@ -394,6 +394,10 @@ internal static class ExitHistoryHttpTests
         public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
             Task.FromResult(Query(filter));
         public Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token) => throw new NotSupportedException();
+        public Task<AdmissionCorrectionList> AdmissionCorrectionsAsync(SessionKey actor, AdmissionCorrectionFilter filter,
+            CancellationToken token) => throw new NotSupportedException();
+        public Task CorrectAdmissionAsync(SessionKey actor, long applicationId, byte[] version, bool confirmed,
+            string reason, CancellationToken token) => throw new NotSupportedException();
 
         private ExitHistory Query(ExitHistoryFilter filter)
         {

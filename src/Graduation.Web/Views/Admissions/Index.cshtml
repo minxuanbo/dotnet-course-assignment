@@ -1,0 +1,130 @@
+@using Graduation.Application.Applications
+@model AdmissionCorrectionList
+@{
+    var f = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", new { status = f.Status, q = f.Q, page, pageSize = f.PageSize });
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/applications.css">
+<section class="topic-panel catalog">
+    <h1>管理员录取更正</h1>
+    <p>仅可更正当前有效的已通过录取。更正会释放 1 个名额，但原通过记录保留，该生仍不能再次报名，已失效志愿不会恢复。</p>
+    @if (TempData["AdmissionCorrectionMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
+    <form action="/admissions" method="get" class="catalog-filters">
+        <label class="field" for="status">范围
+            <select id="status" name="status">
+                @foreach (var (status, label) in AdmissionCorrectionFilter.Statuses)
+                {
+                    <option value="@status" selected="@(status == f.Status)">@label</option>
+                }
+            </select>
+        </label>
+        <label class="field" for="q">学生或课题
+            <input id="q" type="search" name="q" maxlength="120" value="@f.Q" placeholder="学号、姓名或题名">
+        </label>
+        <label class="field" for="pageSize">每页条数
+            <select id="pageSize" name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="/admissions">重置</a>
+        </div>
+    </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(f.Status == "Current" && f.Q == null && f.Page == 1 ? "暂无有效录取"
+              : f.Status == "Corrected" && f.Q == null && f.Page == 1 ? "暂无更正记录" : "没有符合条件的记录")
+            <a href="/admissions">清空筛选</a></p>
+    }
+    else
+    {
+        <div class="catalog-table">
+            <table aria-label="录取及更正记录">
+                <thead>
+                    <tr>
+                        <th>状态</th><th>学年</th><th>课题</th><th>学生</th><th>学号</th><th>专业</th>
+                        <th>审核人</th><th>首次通过时间（北京时间）</th><th>更正记录</th><th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td><span class="ApplicationState @row.State">@ApplicationList.States[row.State]</span></td>
+                            <td>@row.Year–@(row.Year + 1)</td>
+                            <td>@row.TopicTitle</td>
+                            <td>@row.StudentName</td>
+                            <td>@row.StudentNo</td>
+                            <td>@row.Major</td>
+                            <td>@(row.Reviewer ?? "—")</td>
+                            <td>@Beijing(row.ApprovedAt)</td>
+                            <td>
+                                @if (row.CorrectedAt is DateTime correctedAt)
+                                {
+                                    <span>@row.CorrectedBy · @Beijing(correctedAt) · @row.CorrectionReason</span>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td>
+                                @if (row.State == "Approved")
+                                {
+                                    <details>
+                                        <summary>更正此录取</summary>
+                                        <form method="post" asp-action="Correct" asp-route-id="@row.Id"
+                                              asp-route-status="@f.Status" asp-route-q="@f.Q"
+                                              asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize"
+                                              data-admission-correction data-reason-label="更正理由">
+                                            <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
+                                            <label class="field" for="correction-@row.Id">更正理由 *（1 至 500 字）
+                                                <textarea id="correction-@row.Id" name="Reason" rows="2" required
+                                                          maxlength="500" aria-describedby="correction-error-@row.Id"></textarea>
+                                                <span id="correction-error-@row.Id" class="field-error" role="alert"></span>
+                                            </label>
+                                            <button type="button" aria-haspopup="dialog">更正录取</button>
+                                            <dialog aria-labelledby="correction-confirm-@row.Id">
+                                                <h2 id="correction-confirm-@row.Id">确认更正录取</h2>
+                                                <p>确认更正 @row.StudentName（@row.StudentNo）对《@row.TopicTitle》的录取？</p>
+                                                <p>更正理由：<strong></strong></p>
+                                                <p>将释放 1 个名额。原通过记录保留，该生仍不能再次报名，已失效志愿不恢复。</p>
+                                                <div class="topic-actions">
+                                                    <button type="button" autofocus>取消</button>
+                                                    <button type="submit" name="Confirmed" value="true">确认更正</button>
+                                                </div>
+                                            </dialog>
+                                        </form>
+                                    </details>
+                                }
+                                else
+                                {
+                                    <span>原记录仅可核对</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <nav class="topic-actions" aria-label="录取更正分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1) { <a href="@PageUrl(f.Page - 1)">上一页</a> }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total) { <a href="@PageUrl(f.Page + 1)">下一页</a> }
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>
+<script src="~/js/application-confirm.js" defer></script>
