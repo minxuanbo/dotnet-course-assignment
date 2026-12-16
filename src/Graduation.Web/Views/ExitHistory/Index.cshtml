@@ -1,0 +1,101 @@
+@using System.Globalization
+@using Graduation.Application.Applications
+@model ExitHistory
+@{
+    var f = Model.Filter;
+    var filtered = f.Topic is not null || f.Handler is not null || f.From is not null || f.To is not null;
+    static string Beijing(DateTime utc) =>
+        utc.AddHours(8).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    static string? LocalInput(DateTime? local) =>
+        local?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+    string? PageUrl(int page) => Url.Action("Index", "ExitHistory", new
+    {
+        topic = f.Topic, handler = f.Handler, from = LocalInput(f.From), to = LocalInput(f.To),
+        page, pageSize = f.PageSize
+    });
+}
+<link rel="stylesheet" href="~/css/users.css">
+<section class="login-panel users exit-history" aria-labelledby="exit-history-title">
+    <h1 id="exit-history-title">退出记录</h1>
+    <form method="get" action="/exit-history" class="filters">
+        <div class="field">
+            <label for="topic">课题</label>
+            <input id="topic" name="topic" maxlength="120" value="@f.Topic" placeholder="题名关键词">
+        </div>
+        <div class="field">
+            <label for="handler">办理人</label>
+            <input id="handler" name="handler" maxlength="80" value="@f.Handler" placeholder="姓名或工号">
+        </div>
+        <div class="field">
+            <label for="from">退出时间起（北京时间）</label>
+            <input id="from" type="datetime-local" name="from" value="@LocalInput(f.From)"
+                   min="0001-01-01T08:00" max="9999-12-31T23:59">
+        </div>
+        <div class="field">
+            <label for="to">退出时间止（北京时间）</label>
+            <input id="to" type="datetime-local" name="to" value="@LocalInput(f.To)"
+                   min="0001-01-01T08:00" max="9999-12-31T23:59">
+        </div>
+        <div class="field">
+            <label for="pageSize">每页条数</label>
+            <select id="pageSize" name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </div>
+        <button type="submit">查询</button>
+        <a href="/exit-history">重置</a>
+    </form>
+    <div class="summary"><span>共 @Model.Total 条</span></div>
+    @if (Model.Total == 0)
+    {
+        <p>
+            @(filtered ? "没有符合条件的记录。" : "暂无退出记录。")
+            @if (filtered)
+            {
+                <a href="/exit-history">清空筛选</a>
+            }
+        </p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table aria-label="退出记录">
+                <thead>
+                    <tr>
+                        <th>学生</th><th>课题</th><th>办理人</th>
+                        <th>退出时间（北京时间）</th><th>退出理由</th><th>原通过时间（北京时间）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td>@row.StudentName（@row.StudentNo）</td>
+                            <td>@row.TopicTitle</td>
+                            <td>@row.HandlerName（@row.HandlerNo）</td>
+                            <td>@Beijing(row.ExitedAt)</td>
+                            <td class="reason">@row.Reason</td>
+                            <td>@Beijing(row.ApprovedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <nav aria-label="退出记录分页">
+            <span>共 @Model.Total 条</span>
+            @if (f.Page > 1)
+            {
+                <a href="@PageUrl(f.Page - 1)">上一页</a>
+            }
+            <span>第 @f.Page 页</span>
+            @if ((long)f.Page * f.PageSize < Model.Total)
+            {
+                <a href="@PageUrl(f.Page + 1)">下一页</a>
+            }
+            <a href="/workspace">返回工作区</a>
+        </nav>
+    }
+</section>
