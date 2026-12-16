@@ -4,7 +4,7 @@
 
 **Blocked by:** [#49 管理员查看批次统计和未匹配名单](49-global-statistics.md)
 
-**Status:** in-progress
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　G4 · T3  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 导出时重新校验权限和筛选范围，行数与数据库结果一致，仅含必要字段，不暴露口令和无关学生信息。
-- [ ] 姓名等用户输入按文本保存，核对空结果、中文和学号前导零。登记导出组件的版本和原始许可。
+- [x] 导出时重新校验权限和筛选范围，行数与数据库结果一致，仅含必要字段，不暴露口令和无关学生信息。
+- [x] 姓名等用户输入按文本保存，核对空结果、中文和学号前导零。登记导出组件的版本和原始许可。
 
 ## 交接
 
@@ -31,8 +31,9 @@
 - **离线验证环境**　Windows PowerShell `7.7.0`、.NET SDK `10.0.401`。`dotnet build Graduation.sln -c Release`：6 个项目，0 警告、0 错误。`dotnet run --project tests/Graduation.Tests -c Release --no-build`：默认离线套件通过。新增检查解包并读取 XLSX XML，覆盖工作簿部件和内容类型、三列最少数据、文本单元格及公式防护、中文、学号 `002026` 前导零、空名单、当前身份和筛选重新查询、无效学年、存储拒绝和撤权。
 - **未验证范围**　本工作树未连接数据库。实际 TEST 的名单与数据库快照一致性留给数据库验收代理核对；导出和相关授权均只经离线 HTTP / 假存储行为测试。
 
-### 2026-12-16 · TEST HTTP 导出验收入口
+### 2026-12-16 · TEST HTTP 导出验收
 
 - **入口**　`LoginTests` 增加 `--statistics-sql <本机应用秘密配置路径>`，转发至 `StatisticsHttpTests.RunSqlAsync`。SQL 验收通过真实管理员 Cookie 请求 `/statistics/export?year={year}`，要求 200、XLSX MIME、文件名含学年，并把工作表每行三列与 `GlobalStatistics.Unmatched` 精确比较；S01 导出应为 403，缺少或非法学年应为 400。离线与 SQL 共用 XLSX 解包和文本单元格断言。
-- **数据库代理命令**　在本机秘密配置指向已授权的 `Graduation_Test` 且包含 `admin`、`S01` 已改密账号后，从本仓库根目录执行：`dotnet run --project tests/Graduation.Tests -c Release --no-build -- --statistics-sql "<本机应用秘密配置路径>"`。将占位路径替换为代理本机配置文件路径。
-- **状态**　保留上方离线实现及离线测试证据。本次未连接数据库；真实 `Graduation_Test` 验收仍待数据库代理执行。结果取得前，本票保持 `in-progress` 且验收框未勾选。代理通过后由主会话回填 TEST 环境、命令和脱敏结果并更新验收状态。
+- **真实 TEST 环境与命令**　数据库代理使用本机应用秘密配置连接 `Graduation_Test`，在仓库根目录以 Release 已构建产物执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --statistics-sql "<本机 TEST 应用秘密配置>"`，退出码 `0`。配置路径及凭据未输出或记录。
+- **真实结果**　PASS：管理员读取学年 `8535` 统计，课题 `1`、报名 `1`、录取 `0`、参与 `1178`；PASS：#50 XLSX 与数据库未匹配名单逐行逐列一致，学年 `8535`、`1178` 行、三列，中文和学号均按文本输出且无公式；PASS：`S01` 导出返回 `403`，非法或缺少学年返回 `400`；PASS：#49 `GlobalStatistics` 拒绝无权限学生及错误会话版本。
+- **范围与副作用**　此次为对真实 TEST 的只读验收，没有写入数据库，也未输出秘密。结合前述离线用例，验收条件已完成；导出组件仍为 SDK 随附 .NET API，无新增第三方依赖，版本与 MIT 许可记录见“导出实现与许可”。
