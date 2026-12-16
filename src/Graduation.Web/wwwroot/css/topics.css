@@ -55,3 +55,11 @@
     margin: 0;
     white-space: pre-wrap;
 }
+.withdraw-topic {
+    margin-top: 24px;
+}
+
+.withdraw-topic button {
+    width: fit-content;
+    background: var(--danger);
+}

@@ -130,8 +130,8 @@ internal static class RosterHttpTests
         var options = await topics.OptionsAsync(leadKey, default);
         async Task<long> CreateChoice(string suffix)
         {
-            var id = await topics.PublishAsync(leadKey, new(options.Batches.Single(b => b.Year == 2214).Id,
-                marker + suffix, "名单测试", "方向", 1, [options.Majors.Single(m => m.Name == "名单验收专业").Id]), default);
+            var id = await topics.PublishAsync(leadKey, options.Batches.Single(b => b.Year == 2214).Id,
+                new(marker + suffix, "名单测试", "方向", 1, [options.Majors.Single(m => m.Name == "名单验收专业").Id]), default);
             await applications.SubmitAsync(studentKey, id, "陈述" + suffix, default);
             return id;
         }
