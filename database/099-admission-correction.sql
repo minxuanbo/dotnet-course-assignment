@@ -235,7 +235,8 @@ BEGIN
         SELECT COUNT(*) FROM #Mine;
         SELECT m.SchoolYear, m.Title, a.Statement, a.State, a.SubmittedAt,
                COALESCE(a.ExitedAt,a.ClosedAt,a.WithdrawnAt,a.CorrectedAt,a.ReviewedAt) AS HandledAt,
-               COALESCE(a.ExitReason,a.CloseReason,a.CorrectionReason,a.RejectReason) AS Reason, a.Id, a.RV
+               COALESCE(a.ExitReason,a.CloseReason,a.CorrectionReason,a.RejectReason) AS Reason, a.Id, a.RV,
+               CONVERT(bit, IIF(a.PdfKey IS NOT NULL, 1, 0)) AS HasPdf
         FROM #Mine m JOIN dbo.Application a ON a.Id = m.Id
         ORDER BY a.SubmittedAt DESC, a.Id DESC OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
         COMMIT TRANSACTION;

@@ -61,3 +61,15 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correctio
 **TEST 根因与修复**　`FindTopicAsync` 读取带 `q` 的目录结果，但匹配式要求详情链接在数字 ID 后立即闭合引号。目录链接会保留查询串，导致课题未匹配。正则现允许可选查询串，同时仍只捕获 `/topics/{id}`。
 
 **离线验证**　Windows，.NET SDK `10.0.401`。`dotnet build Graduation.sln -c Release`：6 项目、0 错误、0 警告。以下均通过：`dotnet run --project tests/Graduation.Tests -c Release --no-build`、带 `--correction-http`、`--catalog-http`、`--menu-http`、`--exit-history-http`。本轮未提供或使用数据库连接配置，未连接数据库；真实 TEST 验收仍待部署方按上文流程执行。
+
+### 2026-12-16 · 修复合并后 MyApplications 列契约遗漏
+
+**根因与修改**　合并 #36 PDF 后，`SqlApplicationStore.MineAsync` 按 10 列读取个人报名结果，第 10 列为 `HasPdf`；`099-admission-correction.sql` 的最终 `dbo.MyApplications` SELECT 仍只有 9 列，致使 `/me/applications` 在 `reader.GetBoolean(9)` 抛错并返回 503。仅在最终 SELECT 追加 `CONVERT(bit, IIF(a.PdfKey IS NOT NULL, 1, 0)) AS HasPdf`，维持其余字段顺序、#43 的 `Corrected` 状态及 `CorrectedAt`/`CorrectionReason` 处理和原 `RV`。同时真实 HTTP 测试在既有页面断言前检查 `/me/applications` 返回 200，失败信息包含实际状态码与名称。
+
+**列契约复核**　`MyApplications` 现输出 10 列，对应 reader 索引 0–9。#43 的 `ApplicationRoster` 输出 22 列，对应 reader 索引 0–21，`IsSelf`、`HasPdf`、更正管理员、`CorrectedAt` 和 `CorrectionReason` 均在预期位置；无需修改。未连接数据库。
+
+**本地验证**　Windows，.NET SDK `10.0.401`。`dotnet build Graduation.sln -c Release`：6 项目、0 错误、0 警告。默认离线 `dotnet run --project tests/Graduation.Tests -c Release --no-build` 通过；`dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-http` 通过，包含新增的 `/me/applications` HTTP 200 检查及原业务断言。以上均为本地离线结果，不代表真实 TEST 验收。
+
+**本轮 SHA-256**　`database/099-admission-correction.sql`：`6D3E735B65994B2646A088CCDFF7A725A9A65AF6A9CCE1D0A61E8D020A3B56AC`；`tests/Graduation.Tests/AdmissionCorrectionHttpTests.cs`：`C614A6EA05E460E6626F2F69FFEA5649F0571CC58517CA6FF60274618A81D2CB`；Release `Graduation.Tests.dll`：`27DF7F39F75243B071F965EC308AF3811F79F81BF4E85E669C69050599692D7C`。
+
+**真实 TEST 状态：未完成**　由于已部署脚本缺少 `HasPdf`，部署方需在隔离 `Graduation_Test` 按原授权流程重新部署本次新 SHA 的 `099-admission-correction.sql`：`092` 之后按 `GO` 在同一连接和事务执行，末批绑定现有受限应用数据库用户；随后按既有步骤再次部署一次以核验幂等及不重置后续撤权。之后仅执行一轮 `AdmissionCorrectionFixture.sql`，再运行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-sql $appPath`。夹具单轮限制及安全要求沿用上文；此前未验证的真实库部署、幂等、权限、夹具、完整 `--correction-sql` 与浏览器确认验收仍须由部署方执行。本次没有勾选任何验收框，三个验收条件保持未勾选。

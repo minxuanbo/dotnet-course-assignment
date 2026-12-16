@@ -269,6 +269,8 @@ internal static class AdmissionCorrectionHttpTests
             && resultHtml.Contains("当前没有归属课题") && !resultHtml.Contains("已退出，当前没有归属课题"),
             "真实学生毕设页必须把管理员更正与正常退出区分。");
         using var mine = await student.GetAsync("/me/applications?q=%E6%9B%B4%E6%AD%A3%E9%AA%8C%E6%94%B6");
+        Require(mine.StatusCode == HttpStatusCode.OK,
+            $"真实学生我的报名应返回 200，实际状态：{(int)mine.StatusCode} {mine.StatusCode}。");
         var mineHtml = await HtmlAsync(mine);
         Require(mineHtml.Contains(">已更正</span>") && mineHtml.Contains("fixture43 异常更正")
             && mineHtml.Contains("已被其他课题录取") && !mineHtml.Contains(">已退出</span>")
