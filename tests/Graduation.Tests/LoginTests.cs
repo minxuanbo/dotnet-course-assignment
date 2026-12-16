@@ -243,7 +243,6 @@ if (args is ["--exit-history-sql", var exitHistoryPath])
 }
 if (args.Length != 0)
     throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --catalog-sql / --exit-history-sql 和本机秘密文件路径。");
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --catalog-sql / --exit-history-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");

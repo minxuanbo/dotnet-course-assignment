@@ -37,7 +37,8 @@ INSERT dbo.UserRole(UserId,RoleId)
         CASE WHEN p.N IN (3,4) THEN N'学生' WHEN p.N = 7 THEN N'退出验收无响应权' ELSE N'教师' END;
 INSERT dbo.Teacher(UserId,EmployeeNo)
     SELECT Id,Login FROM @People WHERE N IN (0,1,2,5,6,7);
-INSERT dbo.Major(Name) VALUES(N'退出验收专业');
+DECLARE @MajorName nvarchar(80) = CONCAT(N'退出验收专业-', CONVERT(nvarchar(36), NEWID()));
+INSERT dbo.Major(Name) VALUES(@MajorName);
 DECLARE @Major bigint = SCOPE_IDENTITY();
 INSERT dbo.Student(UserId,StudentNo,MajorId)
     SELECT Id,Login,@Major FROM @People WHERE N IN (3,4);

@@ -5,6 +5,7 @@ IF COL_LENGTH(N'dbo.Invitation', N'EndedBy') IS NULL
     ALTER TABLE dbo.Invitation ADD EndedBy bigint NULL;
 IF COL_LENGTH(N'dbo.Invitation', N'EndReason') IS NULL
     ALTER TABLE dbo.Invitation ADD EndReason nvarchar(500) NULL;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_Invitation_EndedBy' AND parent_object_id = OBJECT_ID(N'dbo.Invitation'))
     ALTER TABLE dbo.Invitation ADD CONSTRAINT FK_Invitation_EndedBy FOREIGN KEY (EndedBy) REFERENCES dbo.Teacher(UserId);
 

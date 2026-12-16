@@ -40,7 +40,15 @@
 
 凭据沿用指定 db agent 本机受 ACL 保护的既有 `Graduation_Test` 秘密文件：`$deploymentPath` 为部署身份 JSON（若只在内存提供，按工具约定将单条 JSON 经 stdin 传入），`$appPath` 为受限应用身份 JSON（含 `ConnectionString` 与九个测试口令）。秘密内容或具体路径值不写入仓库和报告，由 db agent 在自己的进程中注入；验收只允许 `Graduation_Test`。
 
-1. 独占确认后，部署者在仓库根目录执行 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 核对 103 排序，再执行 `./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentPath -AppSecretPath $appPath`（或仅将 103 的四段 GO 批次置于同一事务，末段绑定 `@AppLogin`）。同参数再执行一次 103 验证幂等。核对新增两列、外键与两项 CHECK、`InvitationInbox`/`LeaveJoint` 可执行，受限应用仍无表 DML 权限。
+1. 独占确认后，部署者在仓库根目录执行 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 核对 103 排序，再执行 `./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentPath -AppSecretPath $appPath`（或仅将 103 的五段 GO 批次置于同一事务，末段绑定 `@AppLogin`）。同参数再执行一次 103 验证幂等。核对新增两列、外键与两项 CHECK、`InvitationInbox`/`LeaveJoint` 可执行，受限应用仍无表 DML 权限。
 2. 仅由部署者用 `$deploymentPath` 在空闲的 `Graduation_Test` 执行 `tests/Graduation.Tests/Sql/LeaveJointFixture.sql`。脚本自带事务并要求 2646 学年及 `fixture46-` 账号未占用；`@FixtureHashes` 绑定由本机 T01 测试口令生成的 8 条独立随机盐 Identity 散列。该夹具会一次性结束甲题关系并在乙题办理拒绝，不用于重复运行。
 3. 用 `$appPath` 执行真实 HTTPS 与 SQL 验收：`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll --leave-joint-sql $appPath`。预期退出码 0，并输出过程权限/RV 51700/51801、双会话 303+409、旧页三写入 403、学生指导组同步更新及乙题仍可办理等 PASS。
 4. 测后由部署者只读核对：甲题邀请为 `Ended` 且 `HandledAt` 保持原接受值，`EndedAt` 非空且不早于 `HandledAt`，`EndedBy` 为联指账号，`EndReason=N'本人退出联合指导'`；乙题仍为 `Accepted`；所有验收连接和事务释放后再勾选本票。
+
+### 2026-12-16 · #46 SQL 部署修复（离线）
+
+基于数据库代理报告的 TEST 错误 SQL 207（批次 1 第 23 行），在三列幂等添加后插入 `GO`，使外键和 CHECK 约束在下一批编译。离线核对拆分为 5 批：列批不含约束、过程或登录变量；约束位于第 2 批；仅末批绑定 `@AppLogin`。部署计划输出 `103-leave-joint.sql @AppLogin=5`，部署器仍在一个外层事务中顺序执行各批。夹具专业名改为固定前缀加 GUID，避免 `UQ_Major_Name` 冲突且不读取或清理无关数据。
+
+- Release 构建：`dotnet build Graduation.sln -c Release --no-restore`，通过，0 警告、0 错误。
+- 离线验证：测试宿主无参数（29 项）、`--roles-http`、`--menu-http`、`--race-check`、`./tests/Test-DeploymentPlan.ps1` 及 103 部署计划检查均通过；SQL 批次静态边界检查通过。
+- 本次未连接数据库，未运行真实 SQL 夹具或部署；两项验收继续保持未勾选，等待数据库代理在 TEST 部署、幂等重跑并验收。
