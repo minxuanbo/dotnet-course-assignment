@@ -173,7 +173,8 @@ internal static class LeaveJointHttpTests
             && !(await HtmlAsync(forbiddenRoster)).Contains("退出学生"),
             "退出后旧页面三项写入及刷新详情、名单均应 403 且不泄露数据。");
         var catalog = await ReadAsync(joint, "/topics?q=退出验收甲题");
-        Require(catalog.Contains("共 0 条") && !catalog.Contains("退出验收甲题"), "退出后目录不得再展示甲题。");
+        Require(catalog.Contains("共 0 条") && !Regex.IsMatch(catalog, $"""href="/topics/{a}(?:/|")"""),
+            "退出后目录不得再展示甲题。");
         var afterResult = await ReadAsync(student, "/me/result");
         Require(afterResult.Contains("<dt>联合指导</dt><dd>—</dd>") && !afterResult.Contains("联合退出教师"),
             "学生指导组应同步移除退出联指。");
