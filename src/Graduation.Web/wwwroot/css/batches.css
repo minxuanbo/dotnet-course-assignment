@@ -56,6 +56,14 @@
     width: auto;
 }
 
+.batch-actions form[data-confirm] button {
+    background: var(--danger);
+}
+
+.batch-actions form[data-confirm] button:hover {
+    background: #912018;
+}
+
 .batch-panel a.batch-primary {
     display: inline-flex;
     align-items: center;

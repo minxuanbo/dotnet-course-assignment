@@ -45,6 +45,9 @@ internal static class BatchHttpTests
 
         public Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task DeleteAsync(SessionKey actor, long id, byte[] version,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     public static async Task ReviewOrderAsync(bool enabled)
@@ -108,6 +111,9 @@ internal static class BatchHttpTests
         Require(response.StatusCode == HttpStatusCode.Redirect
             && response.Headers.Location?.AbsolutePath == "/login",
             $"匿名访问批次管理应跳转登录，实际为 {(int)response.StatusCode}。");
+        using var delete = await client.PostAsync("/batches/1/delete", null);
+        Require(delete.StatusCode == HttpStatusCode.Unauthorized,
+            $"匿名删除批次应返回 401，实际为 {(int)delete.StatusCode}。");
         Console.WriteLine("PASS GET /batches 匿名访问需登录");
     }
 

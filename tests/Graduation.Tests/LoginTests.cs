@@ -201,6 +201,12 @@ if (args is ["--batch-sql", var batchSecretPath])
     return;
 }
 
+if (args is ["--manage-sql", var manageSecretPath])
+{
+    await CoreRecordsHttpTests.RunSqlAsync(manageSecretPath);
+    return;
+}
+
 if (args is [var command, var secretPath] && command is "--sql" or "--password-sql" or "--first-password-sql" or "--auth28-sql")
 {
     await AuthSqlHttpTests.RunAsync(secretPath, command);
@@ -226,7 +232,7 @@ if (args is ["--menu-http"])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --manage-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -245,6 +251,7 @@ await EmptyPasswordReturnsFieldErrorAndKeepsAccount();
 await LoginUnavailableDoesNotStartSession();
 await LoginWithoutAntiforgeryTokenIsRejected();
 await AnonymousWorkspaceRequiresLogin();
+await CoreRecordsHttpTests.RunAsync();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
 await BatchHttpTests.ReviewOrderAsync(true);
 await BatchHttpTests.ReviewOrderAsync(false);
