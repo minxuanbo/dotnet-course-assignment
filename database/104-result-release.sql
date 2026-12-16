@@ -1,8 +1,7 @@
 -- Apply after 092. For an existing database, run this migration first, then redeploy the changed
--- 040-topic-discovery.sql, 050-applications.sql and 080-my-result.sql procedures. On a clean install
+-- 040-topic-discovery.sql, 050-applications.sql, 080-my-result.sql and 098-t42-close-topic.sql procedures. On a clean install
 -- the ordered scripts already consume the columns added by 020. Bind @AppLogin in the final batch.
 SET XACT_ABORT ON;
-BEGIN TRANSACTION;
 IF COL_LENGTH('dbo.Batch', 'ResultMode') IS NULL
     ALTER TABLE dbo.Batch ADD ResultMode varchar(16) NOT NULL
         CONSTRAINT DF_Batch_ResultMode DEFAULT 'Immediate';
@@ -10,6 +9,7 @@ IF COL_LENGTH('dbo.Batch', 'ResultsPublishedAt') IS NULL
     ALTER TABLE dbo.Batch ADD ResultsPublishedAt datetime2(3) NULL;
 IF COL_LENGTH('dbo.Batch', 'ResultsPublishedBy') IS NULL
     ALTER TABLE dbo.Batch ADD ResultsPublishedBy bigint NULL;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Batch_ResultsPublishedBy')
     ALTER TABLE dbo.Batch ADD CONSTRAINT FK_Batch_ResultsPublishedBy
         FOREIGN KEY (ResultsPublishedBy) REFERENCES dbo.Account(Id);
@@ -25,7 +25,6 @@ INSERT dbo.RolePermission (RoleId, PermissionCode)
     SELECT r.Id, 'result.publish' FROM dbo.Role r
     WHERE r.Name = N'管理员' AND NOT EXISTS
         (SELECT 1 FROM dbo.RolePermission rp WHERE rp.RoleId = r.Id AND rp.PermissionCode = 'result.publish');
-COMMIT TRANSACTION;
 GO
 CREATE OR ALTER PROCEDURE dbo.ResultReleaseRead
     @UserId bigint, @SessionVersion int, @SchoolYear smallint = NULL, @Offset bigint = 0, @PageSize int = 20
