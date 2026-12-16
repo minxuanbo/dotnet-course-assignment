@@ -78,7 +78,7 @@ internal static class SeveralTopicsHttpTests
         }
     }
 
-    private static async Task NewStudentAsync(HttpClient admin, HttpClient student, string id, string major)
+    internal static async Task NewStudentAsync(HttpClient admin, HttpClient student, string id, string major)
     {
         using var editor = await admin.GetAsync("/users/new");
         var html = await HtmlAsync(editor);

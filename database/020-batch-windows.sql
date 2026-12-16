@@ -14,11 +14,18 @@ BEGIN
         ReviewEnd datetime2(7) NOT NULL,
         RegistrationEnabled bit NOT NULL CONSTRAINT DF_Batch_RegistrationEnabled DEFAULT 0,
         WishLimit int NOT NULL,
+        ResultMode varchar(16) NOT NULL CONSTRAINT DF_Batch_ResultMode DEFAULT 'Immediate',
+        ResultsPublishedAt datetime2(3) NULL,
+        ResultsPublishedBy bigint NULL CONSTRAINT FK_Batch_ResultsPublishedBy REFERENCES dbo.Account(Id),
         RV rowversion NOT NULL,
         CONSTRAINT CK_Batch_SchoolYear CHECK (SchoolYear BETWEEN 1 AND 9998),
         CONSTRAINT CK_Batch_WishLimit CHECK (WishLimit > 0),
         CONSTRAINT CK_Batch_RegWindow CHECK (RegStart < RegEnd),
-        CONSTRAINT CK_Batch_ReviewWindow CHECK (ReviewStart < ReviewEnd)
+        CONSTRAINT CK_Batch_ReviewWindow CHECK (ReviewStart < ReviewEnd),
+        CONSTRAINT CK_Batch_ResultPublication CHECK
+            (ResultMode IN ('Immediate','AfterReview') AND
+             ((ResultsPublishedAt IS NULL AND ResultsPublishedBy IS NULL) OR
+              (ResultMode='AfterReview' AND ResultsPublishedAt IS NOT NULL AND ResultsPublishedBy IS NOT NULL)))
     );
 END;
 GO

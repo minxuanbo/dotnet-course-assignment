@@ -14,7 +14,8 @@ public sealed record Publication(string Title, string Summary, string Requiremen
 
 public sealed record InvitationQuery(long TopicId, bool Candidates, string Search, int Page, int PageSize);
 
-public sealed record InvitationRow(long Id, string Name, string EmployeeNo, string? State, DateTime? SentAt, byte[]? Version);
+public sealed record InvitationRow(long Id, string Name, string EmployeeNo, string? State, DateTime? SentAt,
+    byte[]? Version, bool CanRemove);
 
 public sealed record InvitationList(InvitationQuery Query, string Title, int Total, byte[] TopicVersion, IReadOnlyList<InvitationRow> Rows);
 
@@ -44,13 +45,15 @@ public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(l
 public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
     DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction,
     byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason,
-    DateTime? ClosedAt, string? ClosedBy);
+    DateTime? ClosedAt, string? ClosedBy, bool IsFavorite = false);
+
 
 public interface ITopicStore
 {
     Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token);
     Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token);
     Task TransferLeadAsync(SessionKey actor, long topicId, long invitationId, byte[] invitationVersion, byte[] topicVersion, CancellationToken token);
+    Task RemoveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token);
     Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token);
     Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);

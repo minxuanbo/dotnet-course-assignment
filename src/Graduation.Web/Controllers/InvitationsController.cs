@@ -59,7 +59,7 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         [FromForm] string? invitationVersion, [FromForm] string? topicVersion,
         [FromForm] bool confirmed, CancellationToken token)
     {
-        if (!confirmed || ReadVersion(invitationVersion) is not { } invitationRv
+        if (!ModelState.IsValid || !confirmed || ReadVersion(invitationVersion) is not { } invitationRv
             || ReadVersion(topicVersion) is not { } topicRv)
             return BadRequest("请确认移交，并刷新页面获取有效版本。");
         try
@@ -78,10 +78,30 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         }
     }
 
+    [HttpPost("invitations/{invitationId:long}/remove")]
+    public async Task<IActionResult> RemoveJoint([FromRoute] long id, [FromRoute] long invitationId,
+        [FromForm] string? version, [FromForm] bool confirmed, CancellationToken token)
+    {
+        if (!ModelState.IsValid || !confirmed || ReadVersion(version) is not { } bytes)
+            return BadRequest("请确认移除并刷新邀请进度后重试。");
+
+        try
+        {
+            await store.RemoveJointAsync(Actor, invitationId, bytes, token);
+            Response.Headers.Location = Url.Action(nameof(Index), new { id });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
     private static byte[]? ReadVersion(string? value)
     {
         var bytes = new byte[8];
-        return value?.Length == 16 && Convert.FromHexString(value.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
+        return value?.Length == 16 &&
+            Convert.FromHexString(value.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
             ? bytes : null;
     }
 

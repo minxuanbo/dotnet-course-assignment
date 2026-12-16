@@ -108,6 +108,14 @@
                                             <button type="submit">@(batch.RegistrationEnabled ? "关闭报名" : "打开报名")</button>
                                         </form>
                                     }
+                                    @if (!batch.RegistrationEnabled)
+                                    {
+                                        <form method="post" asp-action="Delete" asp-route-id="@batch.Id"
+                                              data-confirm="确认删除该关闭批次？仅未使用且无课题的批次可删除。">
+                                            <input type="hidden" name="Version" value="@Convert.ToHexString(batch.Version)">
+                                            <button type="submit">删除批次</button>
+                                        </form>
+                                    }
                                 </div>
                             </td>
                         </tr>
