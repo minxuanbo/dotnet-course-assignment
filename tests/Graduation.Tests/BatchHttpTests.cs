@@ -1,14 +1,107 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Graduation.Application.Authentication;
+using Graduation.Application.Batches;
 using Graduation.Infrastructure.Authentication;
+using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
 internal static class BatchHttpTests
 {
+    private sealed class TestAdmin : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, run) =>
+            {
+                context.User = CookieSessionEvents.CreateTicket(new(1, 1));
+                context.Features.Set(new AccountSession("测试管理员", false, new HashSet<string> { "batch.manage" }));
+                return run(context);
+            });
+            next(app);
+        };
+    }
+
+    private sealed class BatchFixture : IBatchStore
+    {
+        public Task<BatchPage> ReadAsync(SessionKey actor, long? id, short? schoolYear, long offset, int pageSize,
+            CancellationToken cancellationToken)
+        {
+            var start = new DateTime(2030, 6, 1);
+            var settings = new BatchSettings(2030, start, start.AddHours(1), start.AddMinutes(59), start.AddHours(2), 3, false);
+            var batch = new Batch(1, settings, false, BitConverter.GetBytes(1L), BatchWindowState.Closed, BatchWindowState.NotStarted);
+            return Task.FromResult(schoolYear is 2031 ? new BatchPage(0, [], 2030) : new BatchPage(1, [batch], 2030));
+        }
+
+        public Task<int> SaveAsync(SessionKey actor, long? id, byte[]? version, BatchSettings settings,
+            CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    public static async Task ReviewOrderAsync(bool enabled)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(WebProgram).Assembly.GetName().Name, EnvironmentName = "Production"
+        });
+        builder.Configuration["ConnectionStrings:Graduation"] = null;
+        builder.Configuration["Batches:RequireSequentialWindows"] = enabled.ToString();
+        builder.Services.AddSingleton<IStartupFilter, TestAdmin>();
+        builder.Host.ConfigureContainer<IServiceCollection>((_, services) => services.AddSingleton<IBatchStore, BatchFixture>());
+        builder.Logging.ClearProviders();
+        await using var app = WebProgram.Build(builder);
+        app.Urls.Add("http://127.0.0.1:0");
+        await app.StartAsync();
+        using var client = Create(new Uri(app.Urls.Single()));
+        using var page = await client.GetAsync("/batches/new");
+        page.EnsureSuccessStatusCode();
+        Require((await HtmlAsync(page)).Contains("审核开始不得早于报名结束") == enabled,
+            "新增页应按开关说明审核开始时间限制。");
+        var token = await TokenAsync(page);
+        var fields = new Dictionary<string, string>
+        {
+            ["SchoolYear"] = "2030", ["WishLimit"] = "3", ["Version"] = "0000000000000001",
+            ["RegStart"] = "2030-06-01T08:00", ["RegEnd"] = "2030-06-01T09:00",
+            ["ReviewStart"] = "2030-06-01T08:59", ["ReviewEnd"] = "2030-06-01T10:00",
+            ["RequireSequentialWindows"] = "false"
+        };
+        foreach (var path in new[] { "/batches", "/batches/1/edit" })
+        {
+            using var response = await PostAsync(client, path, token, fields);
+            Require(enabled ? response.StatusCode == HttpStatusCode.BadRequest
+                && Regex.IsMatch(await HtmlAsync(response), "data-valmsg-for=\"ReviewStart\"[^>]*>审核开始不得早于报名结束")
+                : response.StatusCode == HttpStatusCode.SeeOther,
+                $"{path} 重叠校验与规则开关 {enabled} 不符，实际 {(int)response.StatusCode}。");
+        }
+        foreach (var time in new[] { "09:00", "09:01" })
+        {
+            fields["ReviewStart"] = "2030-06-01T" + time;
+            using var saved = await PostAsync(client, "/batches/1/edit", token, fields);
+            Require(saved.StatusCode == HttpStatusCode.SeeOther, $"审核从 {time} 开始应允许保存。");
+        }
+        using var edit = await client.GetAsync("/batches/1/edit");
+        var html = await HtmlAsync(edit);
+        Require(html.Contains("2030-06-01T08:59") && html.Contains("2030-06-01T09:00")
+            && html.Contains("当前审核开始时间早于报名结束") == enabled, "编辑应按开关提示历史冲突并保留原始时间。");
+        using var list = await client.GetAsync("/batches");
+        var listing = await HtmlAsync(list);
+        Require(listing.Contains("请先调整审核时间") == enabled && listing.Contains("打开报名") != enabled,
+            "启用时应提示历史冲突并阻止重新开放。");
+        using var filtered = await client.GetAsync("/batches?year=2031");
+        Require((await HtmlAsync(filtered)).Contains("查看 2030") == enabled,
+            "筛选后仍应能定位其他学年的冲突。");
+        Console.WriteLine($"PASS #37 新增、编辑、相等、间隔、历史时间和伪造开关，启用={enabled}");
+    }
+
     public static async Task AnonymousRequiresLoginAsync(HttpClient client)
     {
         using var response = await client.GetAsync("/batches");

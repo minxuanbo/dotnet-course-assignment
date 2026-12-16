@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Graduation.Infrastructure.Batches;
 
-public sealed class SqlBatchStore(string? sql) : IBatchStore
+public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = false) : IBatchStore
 {
     private readonly string? connectionString = string.IsNullOrWhiteSpace(sql)
         ? null : GraduationSqlConnection.ForCourseDatabase(sql).ConnectionString;
@@ -19,6 +19,12 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
             command.Parameters.Add("@SchoolYear", SqlDbType.SmallInt).Value = (object?)schoolYear ?? DBNull.Value;
             command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = offset;
             command.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+            SqlParameter? conflictYear = null;
+            if (requireSequentialWindows && id is null)
+            {
+                conflictYear = command.Parameters.Add("@ConflictYear", SqlDbType.SmallInt);
+                conflictYear.Direction = ParameterDirection.Output;
+            }
 
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
@@ -33,7 +39,8 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
                     reader.GetFieldValue<byte[]>(8), (BatchWindowState)reader.GetInt32(9), (BatchWindowState)reader.GetInt32(10)));
             }
 
-            return new BatchPage(total, batches);
+            await reader.CloseAsync();
+            return new BatchPage(total, batches, conflictYear?.Value as short?);
         }, cancellationToken);
 
     public Task<int> SaveAsync(SessionKey actor, long? id, byte[]? version, BatchSettings settings,
@@ -77,6 +84,8 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
             await using var command = new SqlCommand(procedure, connection) { CommandType = CommandType.StoredProcedure };
             command.Parameters.Add("@UserId", SqlDbType.BigInt).Value = actor.UserId;
             command.Parameters.Add("@SessionVersion", SqlDbType.Int).Value = actor.Version;
+            if (requireSequentialWindows)
+                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
             return await execute(command);
         }
         catch (SqlException error)
@@ -88,6 +97,7 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
                 51202 => BatchFailure.Stale,
                 51203 => BatchFailure.Invalid,
                 51204 => BatchFailure.DuplicateYear,
+                51206 => BatchFailure.ReviewOrder,
                 _ => BatchFailure.Unavailable
             });
         }
