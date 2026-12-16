@@ -116,7 +116,7 @@ internal static class InvitationHttpTests
     }
 
     internal static async Task<string> PublishAsync(HttpClient client, string title,
-        string year = "2217–2218 学年", string major = "邀请验收专业")
+        string year = "2217–2218 学年", string major = "邀请验收专业", int quota = 1)
     {
         using var page = await client.GetAsync("/topics/new");
         var html = await HtmlAsync(page);
@@ -124,7 +124,7 @@ internal static class InvitationHttpTests
         {
             ["BatchId"] = TopicHttpTests.OptionId(html, year),
             ["MajorIds"] = TopicHttpTests.OptionId(html, major),
-            ["Title"] = title, ["Summary"] = "联合指导", ["Requirements"] = "了解数据库", ["Quota"] = "1",
+            ["Title"] = title, ["Summary"] = "联合指导", ["Requirements"] = "了解数据库", ["Quota"] = quota.ToString(),
             ["__RequestVerificationToken"] = await TokenAsync(page)
         });
         using var posted = await client.PostAsync("/topics", form);
