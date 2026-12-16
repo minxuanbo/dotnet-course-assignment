@@ -10,7 +10,7 @@ public sealed record BatchSettings(short SchoolYear, DateTime RegStart, DateTime
 public sealed record Batch(long Id, BatchSettings Settings, bool RegistrationEnabled, byte[] Version,
     BatchWindowState RegistrationState, BatchWindowState ReviewState);
 
-public sealed record BatchPage(int Total, IReadOnlyList<Batch> Batches);
+public sealed record BatchPage(int Total, IReadOnlyList<Batch> Batches, short? ConflictYear = null);
 
 public interface IBatchStore
 {
@@ -20,7 +20,7 @@ public interface IBatchStore
     Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open, CancellationToken cancellationToken);
 }
 
-public enum BatchFailure { Forbidden, Missing, Stale, Invalid, DuplicateYear, Unavailable }
+public enum BatchFailure { Forbidden, Missing, Stale, Invalid, DuplicateYear, ReviewOrder, Unavailable }
 
 public sealed class BatchException(BatchFailure failure) : Exception
 {

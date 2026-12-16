@@ -36,7 +36,7 @@ public sealed class BatchForm
     public string? Version { get; set; }
     public long? Id { get; set; }
 
-    public BatchSettings? ReadSettings(ModelStateDictionary errors)
+    public BatchSettings? ReadSettings(ModelStateDictionary errors, bool requireSequentialWindows)
     {
         var regStart = ReadTime(RegStart, nameof(RegStart), errors);
         var regEnd = ReadTime(RegEnd, nameof(RegEnd), errors);
@@ -44,6 +44,8 @@ public sealed class BatchForm
         var reviewEnd = ReadTime(ReviewEnd, nameof(ReviewEnd), errors);
         if (regStart >= regEnd)
             errors.AddModelError(nameof(RegEnd), "报名结束须晚于报名开始。");
+        if (requireSequentialWindows && reviewStart < regEnd)
+            errors.AddModelError(nameof(ReviewStart), "审核开始不得早于报名结束。");
         if (reviewStart >= reviewEnd)
             errors.AddModelError(nameof(ReviewEnd), "审核结束须晚于审核开始。");
         if (WishLimit is 1 && !ConfirmZero)

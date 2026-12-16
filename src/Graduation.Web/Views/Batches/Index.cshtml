@@ -1,6 +1,7 @@
 @using Graduation.Application.Batches
 @using Graduation.Web.Models
 @model BatchList
+@inject Graduation.Web.BatchRules Rules
 @functions {
     static string WindowLabel(BatchWindowState state, bool review = false) => state switch
     {
@@ -15,6 +16,12 @@
 
 <section class="batch-panel" aria-labelledby="batch-title">
     <h1 id="batch-title">批次管理</h1>
+    @if (Rules.RequireSequentialWindows && Model.Results.ConflictYear is short year)
+    {
+        <p role="alert">存在审核开始早于报名结束的批次，原时间已保留。
+            <a asp-action="Index" asp-route-year="@year">查看 @year–@(year + 1) 学年</a>
+        </p>
+    }
     @if (TempData["BatchMessage"] is string message)
     {
         <p role="status">@message</p>
@@ -71,6 +78,7 @@
                     @foreach (var batch in Model.Results.Batches)
                     {
                         var settings = batch.Settings;
+                        var conflict = Rules.RequireSequentialWindows && settings.ReviewStart < settings.RegEnd;
                         <tr>
                             <th scope="row">@settings.SchoolYear–@(settings.SchoolYear + 1)</th>
                             <td>
@@ -83,16 +91,23 @@
                                 <strong>@WindowLabel(batch.ReviewState, review: true)</strong>
                                 <span class="batch-time">@BatchForm.Beijing(settings.ReviewStart)</span>
                                 <span class="batch-time">至 @BatchForm.Beijing(settings.ReviewEnd)</span>
+                                @if (conflict)
+                                {
+                                    <span class="field-error">审核开始早于报名结束，请先调整审核时间。</span>
+                                }
                             </td>
                             <td>@settings.WishLimit</td>
                             <td>@(settings.WishLimit - 1)</td>
                             <td>
                                 <div class="batch-actions">
                                     <a asp-action="Edit" asp-route-id="@batch.Id">编辑批次</a>
-                                    <form method="post" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id">
-                                        <input type="hidden" name="Version" value="@Convert.ToHexString(batch.Version)">
-                                        <button type="submit">@(batch.RegistrationEnabled ? "关闭报名" : "打开报名")</button>
-                                    </form>
+                                    @if (!conflict || batch.RegistrationEnabled)
+                                    {
+                                        <form method="post" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id">
+                                            <input type="hidden" name="Version" value="@Convert.ToHexString(batch.Version)">
+                                            <button type="submit">@(batch.RegistrationEnabled ? "关闭报名" : "打开报名")</button>
+                                        </form>
+                                    }
                                 </div>
                             </td>
                         </tr>
