@@ -1,0 +1,8 @@
+@using Graduation.Application.Topics
+@model TopicFailure
+<section class="login-panel">
+    <h1>无法处理邀请</h1>
+    <p>@(Model == TopicFailure.Unavailable ? "服务暂不可用，请刷新收件箱核对处理结果。" : "邀请已处理或已失效，请刷新收件箱。")</p>
+    <a asp-action="Index">刷新收件箱</a>
+    <a href="/workspace">返回工作区</a>
+</section>

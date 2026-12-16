@@ -31,3 +31,9 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 收件箱查询已就绪
+
+仅供主会话在 `Graduation_Test` 部署。035、040 后执行 [045-reply-invite.sql](../../../database/045-reply-invite.sql) 首批 `dbo.InvitationInbox`，无参数。授权批和写过程稍后随完整脚本一起部署，建议等完整脚本。复用 #17 已有夹具，不重跑夹具或原种子。个人工作树只写脚本，不执行 DDL。
+### 2026-12-16 · 045 完整脚本就绪，请主会话部署
+
+仅 `Graduation_Test`。035、040 已部署后，由主会话将 [045-reply-invite.sql](../../../database/045-reply-invite.sql) 按 GO 拆成 **3 批**，同一事务按顺序执行，前两批创建或更新 `dbo.InvitationInbox`、`dbo.RespondInvite`，无部署参数。仅第 3 批绑定 `@AppLogin nvarchar(128)` 为 #03 现有受限应用数据库用户，只授予这两个过程 EXECUTE。脚本可重跑，不改 040 或原种子。无需重跑 #17 夹具。后续用 `--reply-sql $appPath` 验收，每轮从 #17 的 2217 学年发布独立标记课题。
