@@ -84,7 +84,7 @@ internal static class ApplicationHttpTests
         var studentKey = await Key("student");
         await DeniedAsync(connection, $"EXEC dbo.SubmitApplication {studentKey.UserId}, 0, {a}, N'失效版本'");
         await DeniedAsync(connection, $"EXEC dbo.SubmitApplication {adminKey.UserId}, {adminKey.Version}, {a}, N'越权'");
-        await CheckLockAsync(connection, student, studentKey, batches, adminKey, await Current(), a, Apply);
+        await CheckLockAsync(config.ConnectionString, connection, student, studentKey, batches, adminKey, await Current(), a, Apply);
         await batches.SaveAsync(adminKey, batch.Id, (await Current()).Version, settings, default);
         var responses = await Task.WhenAll(Apply(a), Apply(a));
         Require(responses.Count(r => r.StatusCode == HttpStatusCode.SeeOther && r.Headers.Location?.OriginalString == "/me/applications") == 1
@@ -203,7 +203,7 @@ internal static class ApplicationHttpTests
         return token;
     }
 
-    private static async Task CheckLockAsync(SqlConnection connection, HttpClient student, SessionKey studentKey,
+    private static async Task CheckLockAsync(string connectionString, SqlConnection connection, HttpClient student, SessionKey studentKey,
         SqlBatchStore batches, SessionKey adminKey, Batch batch, long topic, Func<long, Task<HttpResponseMessage>> apply)
     {
         var year = batch.Settings.SchoolYear;
@@ -225,33 +225,50 @@ internal static class ApplicationHttpTests
         }
         Console.WriteLine("PASS 并发快照无脏读、统一写锁超时 503、外层事务回滚");
 
-        // Set a real, committed deadline. Keep the same transaction lock until the database clock passes it.
+        // Use server times on both connections. Prepare the batch before the short lock window.
+        using var contender = new SqlConnection(connectionString);
+        await contender.OpenAsync();
         using var clock = new SqlCommand("SELECT SYSUTCDATETIME()", connection);
-        var end = ((DateTime)(await clock.ExecuteScalarAsync())!).AddMilliseconds(1600);
+        var end = ((DateTime)(await clock.ExecuteScalarAsync())!).AddSeconds(6);
         await batches.SaveAsync(adminKey, batch.Id, batch.Version, batch.Settings with { RegEnd = end }, default);
-        using var gate = connection.BeginTransaction();
         using var acquire = new SqlCommand("""
+            SET XACT_ABORT ON;
+            WHILE SYSUTCDATETIME() < DATEADD(millisecond,-1800,@end) WAITFOR DELAY '00:00:00.025';
+            BEGIN TRANSACTION;
             DECLARE @code int;
             EXEC @code = sys.sp_getapplock @Resource='Graduation.Write.v1', @LockMode='Exclusive',
                 @LockOwner='Transaction', @DbPrincipal='public', @LockTimeout=3000;
             IF @code < 0 THROW 51001, 'Lock unavailable.', 1;
-            """, connection, gate);
-        await acquire.ExecuteNonQueryAsync();
-        using var wait = new SqlCommand("SELECT DATEDIFF(millisecond,SYSUTCDATETIME(),@end)", connection, gate);
-        wait.Parameters.Add("@end", System.Data.SqlDbType.DateTime2).Value = end;
-        var queued = apply(topic);
-        await Task.Delay(400);
-        var left = (int)(await wait.ExecuteScalarAsync())!;
-        Require(left > 0 && !queued.IsCompleted, "请求应在开放期内排队。");
-        await Task.Delay(left + 100);
-        Require((int)(await wait.ExecuteScalarAsync())! <= 0, "应在数据库截止后释放锁。");
-        gate.Commit();
-        using var expired = await queued;
-        Require(expired.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(expired)).Contains("未开放报名"),
-            "等待写锁跨过截止点应按取锁后的时间拒绝。");
+            WHILE SYSUTCDATETIME() < @end WAITFOR DELAY '00:00:00.025';
+            COMMIT TRANSACTION;
+            """, connection);
+        acquire.Parameters.Add("@end", System.Data.SqlDbType.DateTime2).Value = end;
+        var release = acquire.ExecuteNonQueryAsync();
+        using var attempt = new SqlCommand("""
+            WHILE SYSUTCDATETIME() < DATEADD(millisecond,-1000,@end) WAITFOR DELAY '00:00:00.025';
+            IF APPLOCK_TEST('public','Graduation.Write.v1','Exclusive','Session') <> 0
+                THROW 51524, 'Expected write lock before deadline.', 1;
+            DECLARE @start datetime2(7) = SYSUTCDATETIME();
+            BEGIN TRY
+                EXEC dbo.SubmitApplication @student,@version,@topic,N'截止点排队';
+            END TRY
+            BEGIN CATCH
+                IF ERROR_NUMBER() <> 51503 THROW;
+                SELECT DATEDIFF(millisecond,@start,@end), DATEDIFF(millisecond,@end,SYSUTCDATETIME()), @@TRANCOUNT;
+            END CATCH
+            """, contender);
+        attempt.Parameters.AddWithValue("@student", studentKey.UserId);
+        attempt.Parameters.AddWithValue("@version", studentKey.Version);
+        attempt.Parameters.AddWithValue("@topic", topic);
+        attempt.Parameters.Add("@end", System.Data.SqlDbType.DateTime2).Value = end;
+        var queued = attempt.ExecuteReaderAsync();
+        await release;
+        using var result = await queued;
+        Require(await result.ReadAsync() && result.GetInt32(0) > 0 && result.GetInt32(1) >= 0 && result.GetInt32(2) == 0,
+            "应在截止前进入过程，截止后以 51503 拒绝并完整回滚。");
         using var empty = await student.GetAsync(url);
         Require((await HtmlAsync(empty)).Contains("共 0 条"), "超时及截止后均不得留下记录。");
-        Console.WriteLine($"PASS 观察到截止前 {left} ms 仍在等待，截止后释放，409 且零记录");
+        Console.WriteLine($"PASS 截止前 {result.GetInt32(0)} ms 入队，截止后 {result.GetInt32(1)} ms 拒绝，事务及记录归零");
     }
 
     private static async Task<HttpResponseMessage> Post(HttpClient client, string url, string token, Dictionary<string, string> fields)
