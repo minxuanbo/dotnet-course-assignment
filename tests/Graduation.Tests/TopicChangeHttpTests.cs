@@ -160,7 +160,7 @@ internal static class TopicChangeHttpTests
         Console.WriteLine("PASS #18 取消邀请接受与拒绝重放均 409，时间一致，权限未变");
     }
 
-    private static string Version(string html)
+    internal static string Version(string html)
     {
         var value = Regex.Match(html, "name=\"Version\"[^>]*value=\"([0-9A-F]{16})\"");
         Require(value.Success, "缺少版本。");
@@ -174,7 +174,7 @@ internal static class TopicChangeHttpTests
         return await HtmlAsync(response);
     }
 
-    private static async Task<string> Post(HttpClient client, string url, Dictionary<string,string> fields, int status)
+    internal static async Task<string> Post(HttpClient client, string url, Dictionary<string,string> fields, int status)
     {
         using var page = await client.GetAsync("/workspace");
         using var content = new FormUrlEncodedContent(fields.Append(new("__RequestVerificationToken", await TokenAsync(page))));
