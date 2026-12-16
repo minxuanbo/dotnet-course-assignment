@@ -67,6 +67,7 @@
         </p>
 
         <h2>未匹配学生名单</h2>
+        <p><a class="button" href="/statistics/export?year=@result.SchoolYear">导出当前名单（Excel）</a></p>
         @if (result.Unmatched.Count == 0)
         {
             <p>没有未匹配学生。</p>
