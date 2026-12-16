@@ -7,3 +7,17 @@
 .application h2 .Invalidated { color: #92400e; }
 .application p { color: var(--muted); }
 .application button { width: auto; background: var(--danger); margin-bottom: 16px; }
+
+.application dialog {
+    width: min(480px, 92vw);
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+.application dialog::backdrop { background: rgb(23 43 77 / 45%); }
+.application dialog h2 { margin-top: 0; }
+.application dialog .topic-actions { justify-content: end; gap: 8px; }
+.application dialog button { margin: 0; }
+.application dialog button[type=button] { color: var(--text); background: var(--page); }

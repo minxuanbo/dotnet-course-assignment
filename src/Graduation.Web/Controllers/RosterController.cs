@@ -37,6 +37,20 @@ public sealed class RosterController(IApplicationStore store) : Controller
         return ReviewAsync(topicId, filter, version, rv => store.ApproveAsync(Actor, topicId, applicationId, rv, token));
     }
 
+    [HttpPost("{applicationId:long}/exit")]
+    [RequiresPermission("exit.record")]
+    public Task<IActionResult> Exit([FromRoute] long topicId, [FromRoute] long applicationId,
+        [FromForm] string? version, [FromForm] bool confirmed, [FromForm] string? reason,
+        [FromQuery] ApplicationFilter filter, CancellationToken token)
+    {
+        var value = reason?.ReplaceLineEndings("\n").Trim();
+        if (!confirmed || string.IsNullOrEmpty(value) || value.Length > 500)
+            return Task.FromResult<IActionResult>(BadRequest("请填写 1 至 500 字的退出理由，并确认已与学生线下沟通。"));
+        return ReviewAsync(topicId, filter, version,
+            rv => store.RecordExitAsync(Actor, topicId, applicationId, rv, confirmed, value, token),
+            "已办理退出，释放 1 个名额。");
+    }
+
     [HttpPost("{applicationId:long}/reject")]
     [RequiresPermission("review.reject")]
     public Task<IActionResult> Reject([FromRoute] long topicId, [FromRoute] long applicationId,
@@ -48,7 +62,8 @@ public sealed class RosterController(IApplicationStore store) : Controller
         return ReviewAsync(topicId, filter, version, rv => store.RejectAsync(Actor, topicId, applicationId, rv, value, token));
     }
 
-    private async Task<IActionResult> ReviewAsync(long topicId, ApplicationFilter filter, string? version, Func<byte[], Task> submit)
+    private async Task<IActionResult> ReviewAsync(long topicId, ApplicationFilter filter, string? version,
+        Func<byte[], Task> submit, string message = "审核结果已保存。")
     {
         var rv = new byte[8];
         if (!ModelState.IsValid || !filter.IsValid || filter.Year != null || version?.Length != 16 ||
@@ -57,7 +72,7 @@ public sealed class RosterController(IApplicationStore store) : Controller
         try
         {
             await submit(rv);
-            TempData["ReviewMessage"] = "审核结果已保存。";
+            TempData["ReviewMessage"] = message;
             Response.Headers.Location = Url.Action(nameof(Index), new { topicId, filter.Q, filter.State, filter.Page, filter.PageSize });
             return StatusCode(303);
         }
