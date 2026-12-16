@@ -9,6 +9,10 @@ public sealed class TopicForm
     [BindNever]
     public TopicOptions Options { get; set; } = new([], []);
 
+    [BindNever]
+    public EditableTopic? Original { get; set; }
+
+    public string? Version { get; set; }
     public long? BatchId { get; set; }
     public string? Title { get; set; }
     public string? Summary { get; set; }
@@ -16,13 +20,11 @@ public sealed class TopicForm
     public string? Quota { get; set; }
     public long[] MajorIds { get; set; } = [];
 
-    public PublishTopic? ReadTopic(ModelStateDictionary errors)
+    public TopicInput? ReadTopic(ModelStateDictionary errors)
     {
         var title = Title?.Trim();
         var summary = Summary?.Trim();
         var requirements = Requirements?.Trim();
-        if (BatchId is null or <= 0)
-            errors.AddModelError(nameof(BatchId), "请选择批次。");
         if (title is not { Length: >= 1 and <= 120 })
             errors.AddModelError(nameof(Title), "请输入 1–120 个字符的题目名称。");
         if (summary is not { Length: >= 1 and <= 2000 })
@@ -34,6 +36,6 @@ public sealed class TopicForm
         if (MajorIds.Length == 0 || MajorIds.Any(id => id <= 0))
             errors.AddModelError(nameof(MajorIds), "请选择至少一个有效专业。");
 
-        return errors.IsValid ? new PublishTopic(BatchId!.Value, title!, summary!, requirements!, quota, MajorIds) : null;
+        return errors.IsValid ? new TopicInput(title!, summary!, requirements!, quota, MajorIds) : null;
     }
 }

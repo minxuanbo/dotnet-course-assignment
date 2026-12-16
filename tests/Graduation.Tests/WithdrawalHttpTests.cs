@@ -55,7 +55,7 @@ internal static class WithdrawalHttpTests
         async Task<Batch> Current() => (await batches.ReadAsync(admin, null, year, 0, 1, default)).Batches.Single();
         var batch = await Current();
         async Task<long> Publish(string title) => await topics.PublishAsync(lead,
-            new(batch.Id, $"撤回验收{year}{title}", "撤回测试", "独立报名", 1, [major]), default);
+            batch.Id, new($"撤回验收{year}{title}", "撤回测试", "独立报名", 1, [major]), default);
         var a = await Publish("甲");
         var b = await Publish("乙");
         var c = await Publish("丙");

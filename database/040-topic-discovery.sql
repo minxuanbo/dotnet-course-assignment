@@ -169,7 +169,11 @@ BEGIN
                         THEN N'已报过该课题，不能重复报名'
                      WHEN (SELECT COUNT(*) FROM dbo.Application x JOIN dbo.Topic y ON y.Id = x.TopicId
                            WHERE x.StudentId = @UserId AND x.State = 'Pending' AND y.BatchId = b.Id) >= b.WishLimit - 1
-                        THEN N'本批次待审志愿已达上限' END AS Restriction
+                        THEN N'本批次待审志愿已达上限' END AS Restriction,
+                CASE WHEN t.LeadId = @UserId AND t.State = 'Published' THEN t.RV END AS LeadVersion,
+                CASE WHEN @Teacher = 1 THEN t.WithdrawnAt END AS WithdrawnAt,
+                CASE WHEN @Teacher = 1 THEN (SELECT DisplayName FROM dbo.Account WHERE Id = t.WithdrawnBy) END AS WithdrawnBy,
+                CASE WHEN @Teacher = 1 THEN t.WithdrawReason END AS WithdrawReason
             FROM dbo.Topic t JOIN dbo.Batch b ON b.Id = t.BatchId
             LEFT JOIN dbo.Student s ON s.UserId = @UserId WHERE t.Id = @Id;
         COMMIT TRANSACTION;

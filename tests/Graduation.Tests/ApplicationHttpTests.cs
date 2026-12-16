@@ -61,7 +61,7 @@ internal static class ApplicationHttpTests
         async Task<Batch> Current() => (await batches.ReadAsync(adminKey, null, year, 0, 1, default)).Batches.Single();
         var batch = await Current();
         async Task<long> Publish(string title) => await topics.PublishAsync(leadKey,
-            new(batch.Id, $"报名验收{year}{title}", "报名测试", "跨专业", 1, [major]), default);
+            batch.Id, new($"报名验收{year}{title}", "报名测试", "跨专业", 1, [major]), default);
         var a = await Publish("甲");
         Task<HttpResponseMessage> Apply(long id) => Post(student, $"/topics/{id}/applications", token,
             new() { ["Statement"] = "  跨专业申请" + id + "  ", ["id"] = "-1", ["StudentId"] = "-1", ["State"] = "Approved" });
