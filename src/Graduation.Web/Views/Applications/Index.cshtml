@@ -2,7 +2,8 @@
 @model ApplicationList
 @{
     var f = Model.Filter;
-    var canWithdraw = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("application.withdraw");
+    var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions;
+    var editableYears = Model.Batches.Where(b => b.Open).Select(b => b.Year).ToHashSet();
     string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
     static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
@@ -79,7 +80,15 @@
                     <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
                 }
             </dl>
-            @if (canWithdraw && row.State == "Pending")
+            @if (row.State == "Pending" && editableYears.Contains(row.Year) && permissions.Contains("application.submit"))
+            {
+                var edit = new ViewDataDictionary(ViewData) { ["Statement"] = row.Statement, ["Version"] = row.Version };
+                <details>
+                    <summary>修改个人陈述</summary>
+                    <partial name="_Statement" model="row.Id" view-data="edit" />
+                </details>
+            }
+            @if (permissions.Contains("application.withdraw") && row.State == "Pending")
             {
                 <form action="@($"/me/applications/{row.Id}/withdraw{Context.Request.QueryString}")" method="post" asp-antiforgery="true"
                       data-confirm="确认撤回《@row.Title》的报名？撤回后保留记录，不能再次报名该课题。">
@@ -98,3 +107,4 @@
         <a href="/workspace">返回工作区</a>
     </nav>
 </section>
+<script src="~/js/apply.js" defer></script>

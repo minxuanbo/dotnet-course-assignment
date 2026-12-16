@@ -37,6 +37,7 @@
     @if (topic.Status == "可报名" && Model.Restriction is null && permissions.Contains("application.submit"))
     {
         <partial name="~/Views/Applications/_Statement.cshtml" model="topic.Id" />
+        <script src="~/js/apply.js" defer></script>
     }
     <div class="topic-actions">
         <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>

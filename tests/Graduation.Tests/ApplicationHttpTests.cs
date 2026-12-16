@@ -5,11 +5,42 @@ using Graduation.Application.Authentication;
 using Graduation.Application.Batches;
 using Graduation.Infrastructure.Batches;
 using Graduation.Infrastructure.Topics;
+using Graduation.Infrastructure.Applications;
+using Graduation.Web.Controllers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using static AuthHttpClient;
 
 internal static class ApplicationHttpTests
 {
+    public static async Task InvalidStatementAsync()
+    {
+        foreach (var draft in new[] { " \t　", new string('陈', 2001) })
+        {
+            var controller = new ApplicationsController(new SqlApplicationStore(null))
+            {
+                ControllerContext = new() { HttpContext = new DefaultHttpContext() }
+            };
+            var result = await controller.EditStatement(1, new byte[8], draft, default);
+            Require(result is ViewResult view && controller.Response.StatusCode == 400
+                && view.ViewData["Error"] is string && (string?)view.ViewData["Statement"] == draft,
+                "空白或超长修改必须在访问数据库前拒绝并保留输入。");
+        }
+        Console.WriteLine("PASS 修改陈述拒绝空白、超长并保留草稿");
+        var edit = new ApplicationsController(new SqlApplicationStore(null))
+        {
+            ControllerContext = new() { HttpContext = new DefaultHttpContext {
+                User = Graduation.Web.Authentication.CookieSessionEvents.CreateTicket(new(1, 1))
+            } }
+        };
+        var valid = new string('字', 2000);
+        var unavailable = await edit.EditStatement(1, new byte[8], valid, default);
+        Require(edit.Response.StatusCode == 503 && unavailable is ViewResult failure
+            && (string?)failure.ViewData["Statement"] == valid,
+            "2000 字合法修改在服务未配置时应保留草稿并返回 503。");
+    }
+
     public static async Task AnonymousRequiresLoginAsync(HttpClient client)
     {
         using var page = await client.GetAsync("/me/applications");
@@ -18,6 +49,9 @@ internal static class ApplicationHttpTests
         using var post = await client.PostAsync("/topics/1/applications", null);
         Require(post.StatusCode == HttpStatusCode.Unauthorized, $"匿名报名应返回 401，实际 {(int)post.StatusCode}。");
         Console.WriteLine("PASS 匿名读取我的报名跳转登录，匿名提交返回 401");
+        using var edit = await client.PostAsync("/me/applications/1/statement", null);
+        Require(edit.StatusCode == HttpStatusCode.Unauthorized, $"匿名修改陈述应返回 401，实际 {(int)edit.StatusCode}。");
+        Console.WriteLine("PASS 匿名修改陈述返回 401");
     }
 
     public static async Task RunSqlAsync(string path)
