@@ -1,27 +1,19 @@
 using System.Net;
 using Graduation.Application.Authentication;
 using Graduation.Application.Roles;
-using Graduation.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using static RoleHttpTests;
 using WebProgram = Graduation.Web.Program;
 
 internal static class PermissionCatalogTests
 {
-    public static async Task OfflineAsync()
+    public static async Task OfflineAsync(WebApplicationBuilder builder)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
-            EnvironmentName = "Production"
-        });
-        builder.Logging.ClearProviders();
         builder.Configuration["ConnectionStrings:Graduation"] = null;
-        var accounts = new TestAccounts();
+        var accounts = new MenuHttpTests.MenuAccounts { ExtraPermissions = ["permission.manage"] };
         var catalog = new TestCatalog();
         builder.Host.ConfigureContainer<IServiceCollection>(services => services
             .AddSingleton<IAccountAuthStore>(accounts).AddSingleton<IPermissionCatalog>(catalog));
@@ -33,10 +25,12 @@ internal static class PermissionCatalogTests
         Require(anonymous.StatusCode == HttpStatusCode.Redirect && anonymous.Headers.Location?.AbsolutePath == "/login",
             $"匿名访问新增权限点须登录，实际 {(int)anonymous.StatusCode}。");
 
-        using var login = await SignInAsync(client, "catalog", accounts.Password);
+        using var login = await SignInAsync(client, "admin", accounts.Password);
         Require(login.StatusCode == HttpStatusCode.SeeOther, "离线账号登录失败。");
         Require((await client.GetStringAsync("/workspace")).Contains("href=\"/permissions\""), "缺少权限点维护入口。");
         var form = await ReadFormAsync(client, "/permissions/new");
+        using var newPage = await client.GetAsync("/permissions/new");
+        Require((await HtmlAsync(newPage)).Contains("action=\"/permissions\""), "新增表单应提交到权限目录。");
         using var invalid = await SubmitAsync(client, "/permissions", form, ("Code", "bad code"), ("Label", "保留说明"), ("Enabled", "true"));
         Require(invalid.StatusCode == HttpStatusCode.BadRequest && (await HtmlAsync(invalid)).Contains("保留说明"),
             $"无效权限码应返回 400 并保留输入，实际 {(int)invalid.StatusCode}。");
@@ -66,7 +60,7 @@ internal static class PermissionCatalogTests
         using var stale = await SubmitAsync(client, "/permissions/batch.manage/edit", form,
             ("Code", "batch.manage"), ("Label", "说明"), ("Enabled", "false"));
         Require(stale.StatusCode == HttpStatusCode.BadRequest, "编辑缺少版本时不能作为新增提交。");
-        accounts.Permissions = ["role.grant", "permission.manage.extra"];
+        accounts.ExtraPermissions = ["permission.manage.extra"];
         Require(!(await client.GetStringAsync("/workspace")).Contains("href=\"/permissions\""), "撤权后应隐藏入口。");
         await ExpectGetAsync(client, "/permissions/new", HttpStatusCode.Forbidden);
         await ExpectGetAsync(client, "/permissions", HttpStatusCode.Forbidden);
@@ -166,24 +160,5 @@ internal static class PermissionCatalogTests
             item = item with { Code = code, Label = label, Enabled = enabled };
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class TestAccounts : IAccountAuthStore
-    {
-        public string Password { get; } = Guid.NewGuid().ToString();
-        public HashSet<string> Permissions { get; set; } = ["permission.manage"];
-
-        public Task<LoginAccount?> FindLoginAsync(string login, CancellationToken cancellationToken)
-        {
-            var account = new Account(1, login);
-            return Task.FromResult<LoginAccount?>(new(account, AccountPasswords.Hash(account, Password), true, false, 1));
-        }
-
-        public Task<AccountSession?> ReadSessionAsync(SessionKey key, CancellationToken cancellationToken) =>
-            Task.FromResult<AccountSession?>(new("目录测试", false, Permissions));
-
-        public Task RevokeSessionsAsync(SessionKey key, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<LoginAccount?> GetOwnPasswordAsync(SessionKey key, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<bool> ChangeOwnPasswordAsync(SessionKey key, string passwordHash, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
