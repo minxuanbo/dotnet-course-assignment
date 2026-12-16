@@ -65,6 +65,10 @@
                         <td>@(row.Enabled ? "启用" : "停用")</td>
                         <td>
                             <div class="actions">
+                                @if (permissions.Contains("user.grant"))
+                                {
+                                    <a asp-action="Roles" asp-route-id="@row.Id" asp-route-returnUrl="@PageUrl(Model.Page)">分配角色</a>
+                                }
                                 @if (row.Enabled && permissions.Contains("user.disable"))
                                 {
                                     var impact = row.LeadTopics == null ? "" : $" 主指导课题包括 {row.LeadTopics}。";

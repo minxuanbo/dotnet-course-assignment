@@ -99,14 +99,14 @@ internal static class InvitationHttpTests
         Console.WriteLine("PASS 重发冲突可刷新本题进度");
     }
 
-    private static string CandidateId(string html)
+    internal static string CandidateId(string html)
     {
         var input = Regex.Match(html, "name=\"InviteeId\" value=\"([0-9]+)\"");
         Require(input.Success, "候选缺少发送邀请表单。");
         return input.Groups[1].Value;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string topic, string inviteeId, string token)
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, string topic, string inviteeId, string token)
     {
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -115,7 +115,7 @@ internal static class InvitationHttpTests
         return await client.PostAsync($"{topic}/invitations", form);
     }
 
-    private static async Task<string> PublishAsync(HttpClient client, string title)
+    internal static async Task<string> PublishAsync(HttpClient client, string title)
     {
         using var page = await client.GetAsync("/topics/new");
         var html = await HtmlAsync(page);

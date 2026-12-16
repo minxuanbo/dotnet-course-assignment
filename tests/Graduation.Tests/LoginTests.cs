@@ -10,6 +10,12 @@ if (args is ["--apply-sql", var applyPath])
     return;
 }
 
+if (args is ["--user-roles-sql", var grantSecrets])
+{
+    await UserHttpTests.RunAsync(grantSecrets, testRoles: true);
+    return;
+}
+
 if (args is ["--users-sql", var userSecrets])
 {
     await UserHttpTests.RunAsync(userSecrets);
@@ -26,6 +32,12 @@ if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, ..
     && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
 {
     await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1);
+    return;
+}
+
+if (args is ["--reply-sql", var replySecretPath])
+{
+    await ReplyHttpTests.RunSqlAsync(replySecretPath);
     return;
 }
 
@@ -59,7 +71,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --invite-sql / --discovery-sql / --apply-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --apply-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -82,6 +94,7 @@ await AnonymousWorkspaceRequiresLogin();
 await BatchHttpTests.AnonymousRequiresLoginAsync(client);
 await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
+await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
