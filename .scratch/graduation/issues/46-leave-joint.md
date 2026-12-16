@@ -24,4 +24,23 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 实现与离线验证
+
+从集成 `181b89b` 开工；提交前再次合入本地 `codex/graduation-integration`（仍为 `181b89b`，无冲突），功能提交 `7aa66be198533a54112429c41912b8b477ede6c9`。Windows，.NET SDK 10.0.401。
+
+- [增量脚本 103](../../../database/103-leave-joint.sql)（SHA-256 `D76A87B55CF156BE311FC952FF30F933476AFD50CDA936D1ADD3CEB948808199`）按 GO 分为表结构、收件箱、退出过程和末批授权四批，同一部署事务执行并绑定 `@AppLogin`。`dbo.Invitation` 增加 `EndedAt`、`EndedBy`（外键教师）和 `EndReason`；`CK_Invitation_Handling` 允许 `Ended` 且保留 `HandledAt`，`CK_Invitation_End` 约束只有 `Ended` 可带三项结束留痕、原因非空且结束时间不早于接受时间。重复执行只重建同一约束并 `CREATE OR ALTER` 过程，不重置数据。
+- `dbo.LeaveJoint` 先取得 `Graduation.Write.v1` 排他事务锁，再核对账户启用、未要求改密、会话版本、有效 `invite.respond` 权限、本人为指定邀请的被邀人且当前不是本题主指导；只更新指定 `Accepted` 行，要求 8 字节 RV 精确匹配，保留 `HandledAt`，写入当前 UTC、`EndedBy=本人` 和原因“本人退出联合指导”。权限或主指导调用返回 51700，状态或版本冲突返回 51801；既有 [SqlTopicStore](../../../src/Graduation.Infrastructure/Topics/SqlTopicStore.cs) 映射为 403/409。
+- [收件箱控制器](../../../src/Graduation.Web/Controllers/InboxController.cs) 新增 `POST /me/invitations/{id}/leave`，要求已登录、`invite.respond`、防伪令牌、确认标记和 16 位十六进制版本，并保留筛选与分页重定向。[收件箱视图](../../../src/Graduation.Web/Views/Inbox/Index.cshtml) 对有效联指显示退出入口；结束后显示“已结束”、原接受时间、结束时间、办理人和原因。主指导即使夹具中存在历史 `Accepted` 行也不显示入口。邀请进度将 `Ended` 标为“已结束”。
+- 结束只把该行转为 `Ended`，既有 `TopicScope`、目录、详情、`MyResult` 和 `MyAdvisees` 均只认 `Accepted`，因此原联指自动失去该题管理权和指导组展示；原行仍在，唯一有效邀请索引不再占用该教师，主指导可重新邀请。其他题的接受关系与权限不变。
+- [端到端测试](../../../tests/Graduation.Tests/LeaveJointHttpTests.cs) 与 [TEST 夹具](../../../tests/Graduation.Tests/Sql/LeaveJointFixture.sql)（SHA-256 `263AA8F361C836D1CD56ED6E0E5FDC51BD31A023AAE1F7F497050C3034856614`）覆盖双会话并发退出、旧页面通过/拒绝/退出均 403、旧退出表单重放 409、主指导/非本人/学生/停用/待改密/无权限/旧会话/待响应/旧 RV 拒绝、接受与结束留痕、重邀候选、学生指导组及联指名单同步更新，以及同账号在乙题继续办理。
+- TDD 先新增匿名退出断言，无库运行得到 404 红灯；接入最小路由与实现后返回 401。执行 `dotnet restore Graduation.sln --source third_party -p:NuGetAudit=false`、`dotnet build Graduation.sln -c Release --no-restore`，0 警告、0 错误。`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll` 无参数 26 项、`--roles-http` 1 项、`--menu-http` 3 项、`--race-check` 1 项通过；`./tests/Test-DeploymentPlan.ps1` 2 项通过；`node --check src/Graduation.Web/wwwroot/js/invitations.js` 通过。当前 Release 测试宿主 SHA-256 为 `7728D757F64018A5DE4F57C361946B3E57394C2A5E5E3F21EEA94B20A3D25056`。
+- 离线运行 `--deployment-plan database Graduation_Test` 已确认 `103-leave-joint.sql @AppLogin=4`，即末批绑定授权。本工作树未连接数据库，以下真实 TEST 项尚未执行，两项验收都不勾选。
+
+### 2026-12-16 · 真实 TEST 数据库验收（待指定 db agent 执行）
+
+凭据沿用指定 db agent 本机受 ACL 保护的既有 `Graduation_Test` 秘密文件：`$deploymentPath` 为部署身份 JSON（若只在内存提供，按工具约定将单条 JSON 经 stdin 传入），`$appPath` 为受限应用身份 JSON（含 `ConnectionString` 与九个测试口令）。秘密内容或具体路径值不写入仓库和报告，由 db agent 在自己的进程中注入；验收只允许 `Graduation_Test`。
+
+1. 独占确认后，部署者在仓库根目录执行 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 核对 103 排序，再执行 `./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentPath -AppSecretPath $appPath`（或仅将 103 的四段 GO 批次置于同一事务，末段绑定 `@AppLogin`）。同参数再执行一次 103 验证幂等。核对新增两列、外键与两项 CHECK、`InvitationInbox`/`LeaveJoint` 可执行，受限应用仍无表 DML 权限。
+2. 仅由部署者用 `$deploymentPath` 在空闲的 `Graduation_Test` 执行 `tests/Graduation.Tests/Sql/LeaveJointFixture.sql`。脚本自带事务并要求 2646 学年及 `fixture46-` 账号未占用；`@FixtureHashes` 绑定由本机 T01 测试口令生成的 8 条独立随机盐 Identity 散列。该夹具会一次性结束甲题关系并在乙题办理拒绝，不用于重复运行。
+3. 用 `$appPath` 执行真实 HTTPS 与 SQL 验收：`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll --leave-joint-sql $appPath`。预期退出码 0，并输出过程权限/RV 51700/51801、双会话 303+409、旧页三写入 403、学生指导组同步更新及乙题仍可办理等 PASS。
+4. 测后由部署者只读核对：甲题邀请为 `Ended` 且 `HandledAt` 保持原接受值，`EndedAt` 非空且不早于 `HandledAt`，`EndedBy` 为联指账号，`EndReason=N'本人退出联合指导'`；乙题仍为 `Accepted`；所有验收连接和事务释放后再勾选本票。
