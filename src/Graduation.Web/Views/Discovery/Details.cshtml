@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="~/css/discovery.css">
 <section class="topic-panel" aria-labelledby="detail-title">
     <h1 id="detail-title">课题详情 / @topic.Title</h1>
+    @if (TempData["FavoriteMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
     <p><strong>@topic.Status</strong> · 已报名 @topic.Registered 人 · 已通过 @topic.Approved / @topic.Quota · 剩余 @topic.Remaining 人</p>
     <dl>
         <dt>学年</dt><dd>@topic.Year–@(topic.Year + 1) 学年</dd>
@@ -50,6 +54,13 @@
     }
     <div class="topic-actions">
         <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+        @if (permissions.Contains("favorite.manage") && Model.WithdrawnAt is null)
+        {
+            <form method="post" asp-antiforgery="true"
+                  action="@(Model.IsFavorite ? $"/topics/{topic.Id}/unfavorite{Context.Request.QueryString}" : $"/topics/{topic.Id}/favorite{Context.Request.QueryString}")">
+                <button type="submit">@(Model.IsFavorite ? "取消收藏" : "收藏课题")</button>
+            </form>
+        }
         @if (Model.LeadVersion is not null && topic.Approved == 0 && permissions.Contains("topic.edit"))
         {
             <a asp-controller="Topics" asp-action="Edit" asp-route-id="@topic.Id">编辑课题</a>

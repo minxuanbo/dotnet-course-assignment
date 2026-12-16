@@ -21,6 +21,14 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token) =>
+        ExecuteAsync("dbo.LeaveJoint", actor, command =>
+        {
+            command.Parameters.Add("@InvitationId", SqlDbType.BigInt).Value = invitationId;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
     public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) =>
         ExecuteAsync("dbo.InvitationInbox", actor, async command =>
         {
@@ -35,7 +43,9 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             while (await reader.ReadAsync(token))
                 rows.Add(new ReceivedInvitation(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
                     reader.GetDateTime(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-                    reader.GetFieldValue<byte[]>(6)));
+                    reader.GetFieldValue<byte[]>(6), reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.IsDBNull(8) ? null : reader.GetDateTime(8), reader.IsDBNull(9) ? null : reader.GetString(9),
+                    reader.GetBoolean(10)));
             return inbox;
         }, token);
 

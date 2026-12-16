@@ -25,7 +25,7 @@ public sealed record InboxQuery(string? Q = null, int Page = 1, int PageSize = 2
 }
 
 public sealed record ReceivedInvitation(long Id, string Title, string Inviter, DateTime SentAt, string State,
-    DateTime? HandledAt, byte[] Version);
+    DateTime? HandledAt, byte[] Version, string? EndedBy, DateTime? EndedAt, string? EndReason, bool CanLeave);
 
 public sealed record InvitationInbox(InboxQuery Query, int Total, IReadOnlyList<ReceivedInvitation> Rows);
 
@@ -44,11 +44,13 @@ public sealed record TopicCatalog(TopicFilter Filter, List<short> Years, List<(l
 public sealed record TopicDetails(TopicRow Topic, string Summary, string Requirements, DateTime RegStart,
     DateTime RegEnd, DateTime ReviewStart, DateTime ReviewEnd, string? Joint, bool Mismatch, string? Restriction,
     byte[]? LeadVersion, DateTime? WithdrawnAt, string? WithdrawnBy, string? WithdrawReason,
-    DateTime? ClosedAt, string? ClosedBy);
+    DateTime? ClosedAt, string? ClosedBy, bool IsFavorite = false);
+
 
 public interface ITopicStore
 {
     Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token);
+    Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token);
     Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token);
     Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
