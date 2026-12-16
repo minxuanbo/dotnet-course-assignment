@@ -1,24 +1,37 @@
 @model Graduation.Web.Models.TopicForm
+@{
+    var editing = Model.Original is not null;
+    var id = ViewContext.RouteData.Values["id"];
+    var majors = Model.Original?.Majors ?? Model.Options.Majors;
+}
 
 <link rel="stylesheet" href="~/css/topics.css">
 <section class="topic-panel" aria-labelledby="topic-title">
-    <h1 id="topic-title">发布课题</h1>
-    @if (Model.Options.Batches.Count == 0 || Model.Options.Majors.Count == 0)
+    <h1 id="topic-title">@(editing ? "编辑课题" : "发布课题")</h1>
+    @if ((!editing && Model.Options.Batches.Count == 0) || majors.Count == 0)
     {
         <p>暂无可选批次或专业，请联系管理员配置后刷新。</p>
     }
-    <form method="post" asp-action="Publish" id="topic-form">
-        <div class="field">
-            <label asp-for="BatchId">批次 <span aria-hidden="true">*</span></label>
-            <select asp-for="BatchId" required aria-describedby="batch-error">
-                <option value="">请选择学年</option>
-                @foreach (var batch in Model.Options.Batches)
-                {
-                    <option value="@batch.Id">@batch.Year–@(batch.Year + 1) 学年</option>
-                }
-            </select>
-            <span asp-validation-for="BatchId" id="batch-error" class="field-error"></span>
-        </div>
+    <form method="post" asp-action="@(editing ? "Edit" : "Publish")" asp-route-id="@id" id="topic-form">
+        @if (Model.Original is { } topic)
+        {
+            <p>@topic.Year–@(topic.Year + 1) 学年 · 主指导 @topic.Lead</p>
+            <input type="hidden" asp-for="Version">
+        }
+        else
+        {
+            <div class="field">
+                <label asp-for="BatchId">批次 <span aria-hidden="true">*</span></label>
+                <select asp-for="BatchId" required aria-describedby="batch-error">
+                    <option value="">请选择学年</option>
+                    @foreach (var batch in Model.Options.Batches)
+                    {
+                        <option value="@batch.Id">@batch.Year–@(batch.Year + 1) 学年</option>
+                    }
+                </select>
+                <span asp-validation-for="BatchId" id="batch-error" class="field-error"></span>
+            </div>
+        }
         <div class="field">
             <label asp-for="Title">题目名称 <span aria-hidden="true">*</span></label>
             <input asp-for="Title" required maxlength="120" aria-describedby="title-error">
@@ -42,7 +55,7 @@
         <div class="field">
             <label asp-for="MajorIds">面向专业 <span aria-hidden="true">*</span></label>
             <select asp-for="MajorIds" multiple required size="4" aria-describedby="major-error major-hint">
-                @foreach (var major in Model.Options.Majors)
+                @foreach (var major in majors)
                 {
                     <option value="@major.Id">@major.Name</option>
                 }
@@ -51,8 +64,8 @@
             <small id="major-hint">至少选择一个专业。按住 Ctrl 或 ⌘ 可多选，其他专业学生也能报名。</small>
         </div>
         <div class="topic-actions">
-            <button type="submit">发布课题</button>
-            <a href="/workspace">返回工作区</a>
+            <button type="submit">@(editing ? "保存修改" : "发布课题")</button>
+            <a href="@(editing ? $"/topics/{id}" : "/workspace")">@(editing ? "返回详情" : "返回工作区")</a>
         </div>
     </form>
 </section>

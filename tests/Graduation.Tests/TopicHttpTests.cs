@@ -14,6 +14,13 @@ internal static class TopicHttpTests
 
     public static async Task AnonymousRequiresLoginAsync(HttpClient client)
     {
+        using var withdraw = await client.PostAsync("/topics/1/withdraw", null);
+        Require(withdraw.StatusCode == HttpStatusCode.Unauthorized, $"匿名撤题应返回 401，实际 {(int)withdraw.StatusCode}。");
+        using var save = await client.PostAsync("/topics/1/edit", null);
+        Require(save.StatusCode == HttpStatusCode.Unauthorized, $"匿名保存应返回 401，实际 {(int)save.StatusCode}。");
+        using var edit = await client.GetAsync("/topics/1/edit");
+        Require(edit.StatusCode == HttpStatusCode.Redirect && edit.Headers.Location?.AbsolutePath == "/login",
+            $"匿名编辑须先登录，实际为 {(int)edit.StatusCode}。");
         using var page = await client.GetAsync("/topics/new");
         Require(page.StatusCode == HttpStatusCode.Redirect && page.Headers.Location?.AbsolutePath == "/login",
             $"匿名打开发布页应跳转到登录，实际为 {(int)page.StatusCode}。");
@@ -22,7 +29,7 @@ internal static class TopicHttpTests
             $"匿名读取发布确认应跳转到登录，实际为 {(int)confirmation.StatusCode}。");
         using var post = await client.PostAsync("/topics", null);
         Require(post.StatusCode == HttpStatusCode.Unauthorized, "匿名发布应返回 401。");
-        Console.WriteLine("PASS 匿名访问发布页及确认页需登录，匿名发布返回 401");
+        Console.WriteLine("PASS 匿名访问发布、确认、编辑需登录，发布、保存和撤题均返回 401");
     }
 
     public static async Task<(WebApplication, Uri, string)> StartAsync(string secretPath)
