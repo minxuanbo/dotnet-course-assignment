@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　F4 · R8 · R9  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 操作只作用本题一条有效联指关系，保留开始和结束历史。不能移除本人主指导身份。
-- [ ] 联指无权移除他人，重复移除无副作用。学生结果和教师目录同步更新，其他题不受影响。
+- [x] 操作只作用本题一条有效联指关系，保留开始和结束历史。不能移除本人主指导身份。
+- [x] 联指无权移除他人，重复移除无副作用。学生结果和教师目录同步更新，其他题不受影响。
 
 ## 交接
 
@@ -42,3 +42,32 @@
 - `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --remove-joint-check`：通过，确认 SQL 授权、TopicScope、Accepted 状态、RV、结束历史及确认表单契约。
 - `./tests/Test-DeploymentPlan.ps1`：两项通过，验证扩展脚本排序及应用登录绑定。
 - `database/105-remove-joint.sql` SHA-256：2C28BDAEE4632C4A37E837E727BE1C73A15547ED91C2A815DA1A438E8994FB83。未连接数据库；真实 TEST 部署和端到端验收仍未完成，验收框保持未勾选。
+
+### 2026-12-16 · 真实 TEST 验收与合并收口
+
+已将最新集成分支 `codex/graduation-integration`（`4b314130a3da462e3c32a86ba2f575b83c3a3885`，含 #39、#44）合入本分支，解决 `LoginTests.cs` 帮助清单冲突，合并提交 `dd289e3`。Release 构建 6 个项目 0 错误、0 警告；默认完整离线 harness、`--remove-joint-check` 和 `tests/Test-DeploymentPlan.ps1` 全部 PASS。
+
+在隔离库 `Graduation_Test`（`l.kpoier.com:1344`，凭据仅从本机秘密配置读取）部署并核对：
+
+```text
+database/040-topic-discovery.sql A8C8906908B5AA505225C319840C8B53883C04EC38648ECFA1D69A020CA87C4A
+database/080-my-result.sql 62C1A8C8159329A74EE3589B649FF123D2657FBE9877B60CA7BACC05D29A4AAC
+database/098-t42-close-topic.sql 23FC937C41CA829CFF74A441AA9B9D4282DDF83D0BE47E385CB18AF1721C5E11
+database/105-remove-joint.sql 2C28BDAEE4632C4A37E837E727BE1C73A15547ED91C2A815DA1A438E8994FB83
+RemoveJointFixture.sql C2AD6AE817F4E8B3D6D295918821EA376AD1E8ABF4E9C85250092697BED0FC11
+RemoveJointFixtureCleanup.sql 70D18E1C81BC3A19CE0DB6FBC4A5D9134A9C2A8EDCA548F4E0E524B024818B56
+```
+
+真实 TEST 调试中定位并修复两个问题：
+
+- 夹具保留了“主指导本人作为受邀人且 Accepted”的异常邀请，用于验证不能移除本人主指导身份；`MyResult` 与 `TopicDiscovery` 的联合指导查询原先未排除当前主指导，导致主指导同时显示为联指。已在 `040`、`080`、`098` 的展示查询中统一增加 `i.InviteeId <> t.LeadId`，授权与邀请历史不变。
+- `RemoveJointTests` 误把甲题的邀请 ID 用于乙题关系断言；已改为读取乙题自己的主指导邀请行，未改动产品逻辑。
+
+执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --remove-joint-sql <本机秘密文件>`，四项真实 TEST 检查全部 PASS：
+
+1. 联指、无关教师、学生及主指导本人移除均被拒绝。
+2. HTTPS 陈旧 RV/非 Accepted 为 409；SQL 失效会话/无权限为 51700，陈旧 RV/非 Accepted 为 51801。
+3. 主指导移除成功，`SentAt`/`HandledAt` 保留，`EndedAt`/`EndedBy`/`EndReason` 正确；重复移除无副作用。
+4. 学生结果/指导组、教师目录/参与范围同步撤权；乙题中联指及主指导本人的关系保持 Accepted，其他题不受影响。
+
+测试后执行 `RemoveJointFixtureCleanup.sql` 并核对 `inspect`：`other_sessions=0`、`other_transactions=0`、`other_open_tran=0`，恢复基线 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。本票两项验收已满足。

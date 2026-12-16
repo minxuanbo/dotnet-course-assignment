@@ -30,7 +30,7 @@ BEGIN
                (SELECT STRING_AGG(CONVERT(nvarchar(max),g.DisplayName), N'、')
                        WITHIN GROUP (ORDER BY g.DisplayName,g.Id)
                 FROM dbo.Invitation i JOIN dbo.Account g ON g.Id = i.InviteeId
-                WHERE i.TopicId = t.Id AND i.State = 'Accepted') AS Joint
+                WHERE i.TopicId = t.Id AND i.State = 'Accepted' AND i.InviteeId <> t.LeadId) AS Joint
         FROM dbo.Application a
         LEFT JOIN dbo.Topic t ON t.Id = a.TopicId AND a.State = 'Approved'
         LEFT JOIN dbo.Account l ON l.Id = t.LeadId

@@ -191,7 +191,7 @@ BEGIN
             SELECT t.Summary, t.Requirements, b.RegStart, b.RegEnd, b.ReviewStart, b.ReviewEnd,
                 (SELECT STRING_AGG(CONVERT(nvarchar(max),a.DisplayName), N'、') WITHIN GROUP (ORDER BY a.DisplayName,a.Id)
                  FROM dbo.Invitation i JOIN dbo.Account a ON a.Id = i.InviteeId
-                 WHERE i.TopicId = t.Id AND i.State = 'Accepted') AS Joint,
+                 WHERE i.TopicId = t.Id AND i.State = 'Accepted' AND i.InviteeId <> t.LeadId) AS Joint,
                 CASE WHEN s.UserId IS NOT NULL AND NOT EXISTS
                     (SELECT 1 FROM dbo.TopicMajor WHERE TopicId = t.Id AND MajorId = s.MajorId) THEN 1 ELSE 0 END AS Mismatch,
                 CASE WHEN s.UserId IS NULL THEN NULL

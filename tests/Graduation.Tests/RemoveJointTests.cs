@@ -73,6 +73,7 @@ internal static class RemoveJointTests
         var pending = aRows.Single(row => row.EmployeeNo == "fixture47-2");
         var leadAsJoint = aRows.Single(row => row.EmployeeNo == "fixture47-0");
         var otherTopicJoint = bRows.Single(row => row.EmployeeNo == "fixture47-1");
+        var otherTopicLeadAsJoint = bRows.Single(row => row.EmployeeNo == "fixture47-0");
         Require(target.State == "Accepted" && target.CanRemove && pending.State == "Waiting"
             && leadAsJoint.State == "Accepted" && !leadAsJoint.CanRemove && otherTopicJoint.State == "Accepted",
             "#47 夹具邀请状态或可移除权限与预期不符。");
@@ -147,7 +148,7 @@ internal static class RemoveJointTests
         var bAfter = await store.InvitationsAsync(new(otherJointAccount.Account.Id, otherJointAccount.SessionVersion),
             new(topicB.Id, false, "", 1, 20), default);
         Require(bAfter.Rows.Single(row => row.Id == otherTopicJoint.Id).State == "Accepted"
-            && bAfter.Rows.Single(row => row.Id == leadAsJoint.Id).State == "Accepted",
+            && bAfter.Rows.Single(row => row.Id == otherTopicLeadAsJoint.Id).State == "Accepted",
             "移除甲题联指不得影响乙题中联指或主指导本人的其他关系。");
         using var otherRoster = await ReadPageAsync(otherJointClient, $"/topics/{topicB.Id}/applications");
         Require(otherRoster.IsSuccessStatusCode, "其他题的有效参与范围应继续允许联指读取名单。");
