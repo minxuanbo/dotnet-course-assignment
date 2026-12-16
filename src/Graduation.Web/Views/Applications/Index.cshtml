@@ -81,9 +81,15 @@
                     <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
                 }
             </dl>
+            @if (row.HasPdf)
+            {
+                <p><a href="@($"/applications/{row.Id}/pdf")">下载报名附件（PDF）</a></p>
+            }
             @if (row.State == "Pending" && editableYears.Contains(row.Year) && permissions.Contains("application.submit"))
             {
-                var edit = new ViewDataDictionary(ViewData) { ["Statement"] = row.Statement, ["Version"] = row.Version };
+                var edit = new ViewDataDictionary(ViewData) {
+                    ["Statement"] = row.Statement, ["Version"] = row.Version, ["HasPdf"] = row.HasPdf
+                };
                 <details>
                     <summary>修改个人陈述</summary>
                     <partial name="_Statement" model="row.Id" view-data="edit" />

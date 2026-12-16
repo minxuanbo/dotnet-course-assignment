@@ -132,7 +132,7 @@ internal static class RosterHttpTests
         {
             var id = await topics.PublishAsync(leadKey, options.Batches.Single(b => b.Year == 2214).Id,
                 new(marker + suffix, "名单测试", "方向", 1, [options.Majors.Single(m => m.Name == "名单验收专业").Id]), default);
-            await applications.SubmitAsync(studentKey, id, "陈述" + suffix, default);
+            await applications.SubmitAsync(studentKey, id, "陈述" + suffix, null, default);
             return id;
         }
         var a = await CreateChoice("甲");

@@ -116,7 +116,9 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
                 reader.IsDBNull(9) ? null : reader.GetFieldValue<byte[]>(9),
                 reader.IsDBNull(10) ? null : reader.GetDateTime(10),
                 reader.IsDBNull(11) ? null : reader.GetString(11),
-                reader.IsDBNull(12) ? null : reader.GetString(12));
+                reader.IsDBNull(12) ? null : reader.GetString(12),
+                reader.IsDBNull(13) ? null : reader.GetDateTime(13),
+                reader.IsDBNull(14) ? null : reader.GetString(14));
         }, token);
 
     private static TopicRow ReadRow(SqlDataReader reader) =>
@@ -164,6 +166,14 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
 
     public Task EditAsync(SessionKey actor, long id, byte[] version, TopicInput topic, CancellationToken token) =>
         ChangeAsync(actor, id, version, topic, null, token);
+
+    public Task CloseAsync(SessionKey actor, long id, byte[] version, CancellationToken token) =>
+        ExecuteAsync("dbo.CloseTopic", actor, command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = id;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
 
     public Task WithdrawAsync(SessionKey actor, long id, byte[] version, string reason, CancellationToken token) =>
         ChangeAsync(actor, id, version, null, reason, token);

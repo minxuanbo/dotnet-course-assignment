@@ -333,13 +333,13 @@ internal static class ResultReleaseHttpTests
                      (studentD, tD1, "丁报主动撤回"), (studentD, tD2, "丁报课题撤回"),
                      (studentE, tE, "戊报曾录取")
                  })
-            await applications.SubmitAsync(actor, topic, statement, default);
+            await applications.SubmitAsync(actor, topic, statement, null, default);
 
         var tOpen = await PublishAsync(immediateBatch, "公开报名");
         var tC1 = await PublishAsync(immediateBatch, "即时甲");
         var tC2 = await PublishAsync(immediateBatch, "即时乙");
-        await applications.SubmitAsync(studentC, tC1, "丙报即时甲", default);
-        await applications.SubmitAsync(studentC, tC2, "丙报即时乙", default);
+        await applications.SubmitAsync(studentC, tC1, "丙报即时甲", null, default);
+        await applications.SubmitAsync(studentC, tC2, "丙报即时乙", null, default);
 
         var dWithdraw = await RowAsync(tD1, "d");
         await applications.WithdrawAsync(studentD, dWithdraw.Id, dWithdraw.Version, default);
@@ -438,10 +438,10 @@ internal static class ResultReleaseHttpTests
             && blockedHtml.Contains("结果尚未公布，暂不能再次报名") && !blockedHtml.Contains("已有通过记录"),
             "待公布期间报名拒绝信息不得泄露已有通过记录。");
         await ExpectRegistrationFailureAsync(
-            () => applications.SubmitAsync(studentA, tOpen, "隐藏期间再报", default),
+            () => applications.SubmitAsync(studentA, tOpen, "隐藏期间再报", null, default),
             ApplicationFailure.Unpublished, "R5 禁报在待公布期间仍须由数据库拒绝并映射为中性错误。");
         await ExpectRegistrationFailureAsync(
-            () => applications.SubmitAsync(studentE, tOpen, "退出后隐藏再报", default),
+            () => applications.SubmitAsync(studentE, tOpen, "退出后隐藏再报", null, default),
             ApplicationFailure.Unpublished, "退出后仍保留的历史禁报在待公布期间不得泄露结论。");
         Require(await ScalarLongAsync(db, "SELECT COUNT(*) FROM dbo.Application WHERE TopicId=@id",
             ("@id", tOpen)) == 0, "待公布期间被拒报名不应写入。");
@@ -802,24 +802,26 @@ internal static class ResultReleaseHttpTests
                 return Task.FromResult(new ApplicationList(filter,
                     [new(2030, 0, 2, true, true, false)], 2,
                     [
-                        new(2030, "公开题目甲", "陈述甲", "Approved", submitted, handled, null, 1, Version(1)),
-                        new(2030, "公开题目乙", "陈述乙", "Rejected", submitted, handled, "方向不符", 2, Version(2))
+                        new(2030, "公开题目甲", "陈述甲", "Approved", submitted, handled, null, 1, Version(1), false),
+                        new(2030, "公开题目乙", "陈述乙", "Rejected", submitted, handled, "方向不符", 2, Version(2), false)
                     ]));
             return Task.FromResult(new ApplicationList(filter,
                 [new(2030, 1, 2, true, true, true)], 4,
                 [
-                    new(2030, "待公布题目甲", "陈述甲", "Unpublished", submitted, null, null, 1, Version(1)),
-                    new(2030, "已撤回题目", "陈述乙", "Withdrawn", submitted, handled, null, 2, Version(2)),
-                    new(2030, "撤题题目", "陈述丙", "Invalidated", submitted, handled, "课题已撤回", 3, Version(3)),
-                    new(2030, "待审题目", "陈述丁", "Pending", submitted, null, null, 4, Version(4))
+                    new(2030, "待公布题目甲", "陈述甲", "Unpublished", submitted, null, null, 1, Version(1), false),
+                    new(2030, "已撤回题目", "陈述乙", "Withdrawn", submitted, handled, null, 2, Version(2), false),
+                    new(2030, "撤题题目", "陈述丙", "Invalidated", submitted, handled, "课题已撤回", 3, Version(3), false),
+                    new(2030, "待审题目", "陈述丁", "Pending", submitted, null, null, 4, Version(4), false)
                 ]));
         }
 
-        public Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token) =>
+        public Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token) =>
             Visible ? Task.CompletedTask : throw new RegistrationException(ApplicationFailure.Unpublished);
 
-        public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
-            CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+            Guid? pdfKey, CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token) =>
+            throw new NotSupportedException();
         public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
             throw new NotSupportedException();
         public Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed,
