@@ -8,23 +8,37 @@ namespace Graduation.Infrastructure.Applications;
 
 public sealed class SqlApplicationStore(string? configuration) : IApplicationStore
 {
-    public Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token) =>
+    public Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token) =>
         ExecuteAsync("dbo.SubmitApplication", actor, command =>
         {
             command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
             command.Parameters.Add("@Statement", SqlDbType.NVarChar, -1).Value = statement;
+            AddPdfKey(command, pdfKey);
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
-    public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+    public Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, Guid? pdfKey,
         CancellationToken token) =>
-        ExecuteAsync("dbo.EditApplicationStatement", actor, command =>
+        ExecuteAsync<Guid?>("dbo.EditApplicationStatement", actor, async command =>
         {
             command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
             command.Parameters.Add("@Version", SqlDbType.VarBinary, -1).Value = version;
             command.Parameters.Add("@Statement", SqlDbType.NVarChar, -1).Value = statement;
-            return command.ExecuteNonQueryAsync(token);
+            AddPdfKey(command, pdfKey);
+            var previous = await command.ExecuteScalarAsync(token);
+            return previous is Guid key ? key : null;
         }, token);
+
+    public Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token) =>
+        ExecuteAsync<Guid?>("dbo.ReadApplicationPdf", actor, async command =>
+        {
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            var key = await command.ExecuteScalarAsync(token);
+            return key is Guid value ? value : null;
+        }, token);
+
+    private static void AddPdfKey(SqlCommand command, Guid? pdfKey) =>
+        command.Parameters.Add("@PdfKey", SqlDbType.UniqueIdentifier).Value = (object?)pdfKey ?? DBNull.Value;
 
     public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
         ExecuteAsync("dbo.WithdrawApplication", actor, command =>
@@ -61,7 +75,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             while (await reader.ReadAsync(token))
                 rows.Add(new(reader.GetInt16(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                     reader.GetDateTime(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8]));
+                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8],
+                    reader.GetBoolean(9)));
             return new(filter, batches, total, rows);
         }, token);
 
@@ -193,7 +208,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 roster.Rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7),
                     Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16),
-                    reader.GetBoolean(17), Text(18), Time(19), Text(20)));
+                    reader.GetBoolean(17), reader.GetBoolean(18), Text(19), Time(20), Text(21)));
             return roster;
         }, token);
 
@@ -226,6 +241,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
                 51509 or 51601 => ApplicationFailure.Changed,
+                51510 => ApplicationFailure.TopicClosed,
                 _ => ApplicationFailure.Unavailable
             });
         }

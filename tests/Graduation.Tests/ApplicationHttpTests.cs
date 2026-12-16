@@ -18,7 +18,8 @@ internal static class ApplicationHttpTests
     {
         foreach (var draft in new[] { " \t　", new string('陈', 2001) })
         {
-            var controller = new ApplicationsController(new SqlApplicationStore(null))
+            var controller = new ApplicationsController(new SqlApplicationStore(null),
+                new Graduation.Web.ApplicationPdfs(Path.Combine(Path.GetTempPath(), "graduation-test-pdfs")))
             {
                 ControllerContext = new() { HttpContext = new DefaultHttpContext() }
             };
@@ -28,7 +29,8 @@ internal static class ApplicationHttpTests
                 "空白或超长修改必须在访问数据库前拒绝并保留输入。");
         }
         Console.WriteLine("PASS 修改陈述拒绝空白、超长并保留草稿");
-        var edit = new ApplicationsController(new SqlApplicationStore(null))
+        var edit = new ApplicationsController(new SqlApplicationStore(null),
+            new Graduation.Web.ApplicationPdfs(Path.Combine(Path.GetTempPath(), "graduation-test-pdfs")))
         {
             ControllerContext = new() { HttpContext = new DefaultHttpContext {
                 User = Graduation.Web.Authentication.CookieSessionEvents.CreateTicket(new(1, 1))

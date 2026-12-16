@@ -116,17 +116,17 @@ internal static class AdmissionCorrectionHttpTests
         store.Mine = new ApplicationList(new ApplicationFilter(), [], 1,
         [
             new MyApplication((short)2043, "43已更正课题", "原陈述", "Corrected", submittedAt,
-                correctedAt, "管理员核实误录", 42, Convert.FromHexString("000000000000002A"))
+                correctedAt, "管理员核实误录", 42, Convert.FromHexString("000000000000002A"), false)
         ]);
         var version = Convert.FromHexString("000000000000002B");
         store.Roster = new Roster(7, new ApplicationFilter(), "43教师名单", 2, 0, "Published", 2, 2,
         [
             new RosterRow(42, version, "43-001", "更正学生", "软件工程", "更正陈述", "Corrected",
                 submittedAt, "43审核教师", new DateTime(2026, 12, 15, 2, 0, 0), null, null, null, null,
-                null, null, null, true, "43信息管理员", correctedAt, "管理员核实误录"),
+                null, null, null, true, false, "43信息管理员", correctedAt, "管理员核实误录"),
             new RosterRow(43, version, "43-002", "退出学生", "计算机科学与技术", "退出陈述", "Exited",
                 submittedAt, "43审核教师", new DateTime(2026, 12, 15, 2, 0, 0), null, null, null, null,
-                "43指导老师", new DateTime(2026, 12, 15, 5, 0, 0), "线下确认退出", false, null, null, null)
+                "43指导老师", new DateTime(2026, 12, 15, 5, 0, 0), "线下确认退出", false, false, null, null, null)
         ]);
         await ViewsDistinguishAsync(student, teacher);
     }
@@ -476,10 +476,12 @@ internal static class AdmissionCorrectionHttpTests
             CancellationToken token) => throw new NotSupportedException();
         public Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token) =>
             Roster is { } roster ? Task.FromResult(roster) : throw new NotSupportedException();
-        public Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token) =>
+        public Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token) =>
             throw new NotSupportedException();
-        public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
-            CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+            Guid? pdfKey, CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token) =>
+            throw new NotSupportedException();
         public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
             throw new NotSupportedException();
         public Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token) => Task.FromResult(Result);

@@ -85,6 +85,10 @@
                     <dt>退出记录</dt><dd>@row.ExitTeacher · @Beijing(exit)（北京时间） · @row.ExitReason</dd>
                 }
             </dl>
+            @if (row.HasPdf)
+            {
+                <p><a href="@($"/applications/{row.Id}/pdf")">下载报名附件（PDF）</a></p>
+            }
             @if (row.State == "Pending" && Model.CanReview)
             {
                 @if (canApprove)

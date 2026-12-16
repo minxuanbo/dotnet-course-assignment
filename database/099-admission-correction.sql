@@ -280,6 +280,7 @@ BEGIN
         SELECT a.Id, a.RV, s.StudentNo, u.DisplayName, m.Name, a.Statement, a.State, a.SubmittedAt,
                r.DisplayName, a.ReviewedAt, a.RejectReason, a.WithdrawnAt, a.ClosedAt, a.CloseReason,
                e.DisplayName, a.ExitedAt, a.ExitReason, CONVERT(bit, IIF(a.StudentId = @UserId, 1, 0)) AS IsSelf,
+               CONVERT(bit, IIF(a.PdfKey IS NOT NULL, 1, 0)) AS HasPdf,
                c.DisplayName, a.CorrectedAt, a.CorrectionReason
         FROM #Matches f JOIN dbo.Application a ON a.Id = f.Id
         JOIN dbo.Student s ON s.UserId = a.StudentId JOIN dbo.Account u ON u.Id = s.UserId
