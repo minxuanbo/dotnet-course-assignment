@@ -25,4 +25,30 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · #26 本地准备，等待主会话放行 TEST
+
+- 起点及合入核对为 `codex/graduation-integration@9d84e68`，六张前置票均 done。#25 独占期间未读受限配置、未连 TEST、未改种子。无新增 SQL 脚本、部署顺序或参数，无 DDL。
+- Windows 10.0.26300，SDK 10.0.401，ASP.NET Core 10.0.12，Python 3.12.10，预装 Playwright 1.66.0。预装 Edge 159.0.4402.55 与微软 Stable x64 发布记录一致。未找到已安装的 Chrome，临时目录采用官方 Chrome for Testing Stable win64 159.0.8154.107。归档与官方存储 MD5 相符，chrome.exe 的 Authenticode 返回 NotSigned。两者均以实际可执行文件启动，采用无头 CSS 视口，未更改物理屏幕或验证系统证书信任。
+- `dotnet build Graduation.sln -c Release` 零警告零错误，`dotnet run --project tests/Graduation.Tests -c Release --no-build` 18 项无库 HTTP 检查通过。运行 `python -B tests/browser_ui.py <Chrome路径> <Edge路径>` 启动无连接串的 Release HTTPS 登录站。实测正常页、503 页、焦点、失焦校验、锁定及纠错。最初第六次同账号登录碰到五次限流，改用每组独立的虚构账号，限流未改。
+- 另用本工作树忽略目录内的临时 MVC 站点加载真实编译视图和静态资源，注入合成视图模型和演示权限。可在本机运行 `dotnet build TestResults/preview/Preview.csproj -c Release`、`python -B TestResults/screens.py <Chrome路径> <Edge路径>`。样本不经过正式认证、业务控制器或数据库，仅用于呈现和前端交互。临时站点、样本脚本及 PNG 留在本机，未打包进应用。
+
+|浏览器|1366×768|1920×1080|390×844 补查|
+|---|---|---|---|
+|Chrome for Testing|22 次，最大溢出 0 px|22 次，0 px|22 次，0 px|
+|Edge|22 次，最大溢出 0 px|22 次，0 px|22 次，0 px|
+
+每格包含登录及异常页两次，另加 P01–P14 的 20 个样本。按 documentElement 的 scrollWidth 与 clientWidth 比较。原始记录在本地 `TestResults/ui26/login.json` 和 `sample.json`，共 132 张截图，样本图按 `sample/<浏览器>-<宽度>/<样本>.png` 保存。样本 List、detail、inbox 分别对应 P06、撤题后 P07、P13。
+
+|规范|本地复核入口及结果|
+|---|---|
+|U01、U02|先复现缺侧栏。把工作区已有入口移到共享布局，沿用原权限条件。List 桌面顶栏 56、侧栏 216，`#navigation a[aria-current]` 左边框 3 px、字重 600。390 下点菜单展开再收起，`.catalog-table` 局部滚动。跨页返回待实测。|
+|U03–U05|对照 site.css 颜色、字体及焦点，P08 的 h1 为 24/32，表单和按钮组间距为 16/8，P01 Tab 焦点轮廓 2 px。样本覆盖部分取值。|
+|U06、U07|九类列表检查每页 10、20、50，默认 20。List 核对八列、第四列右对齐和末列详情。真实搜索、翻页及返回回显待验。|
+|U08|P09 的 article h2 span 六类文字状态与颜色逐一比对，失效原因直接可见。|
+|U09、U10|先复现登录可重复点击、角色名称无行内错误和批次筛选无清空入口。修复后检查 P03New、P05Empty、P08 和登录失败保留账号、清空密码。共享脚本与邀请页同名变量冲突改用模块作用域，重跑 120 个样本未捕获脚本异常。|
+|U11|P02 停用、重置，P09 撤回及 P10 通过弹窗均取消并验证按钮可用。通过提示包含失效影响。P10 空理由阻止退出，填入后核对弹窗可取消，P09 无退出表单。真实提交待验。|
+|U12|撤题和邀请处理时间原来显示毫秒。改为可见北京时间精确到分钟，time 的 datetime 保留毫秒和偏移以供 #18、#20 检查。样本已回归，原 SQL 用例未跑。|
+
+静态核对七处 table 均承载业务数据，未见 WebForms 控件或布局表格。抽查可选 List 菜单开合、P08 名额 0 改 1、P10 空理由再填理由取消。
+
+**尚未通过 N07**。主会话明确放行后，仅用 Graduation_Test 独立账号和批次，不改原种子。四组桌面分别完成甲乙双报、联指通过、乙失效、满额拒绝第二人、联指退出释放、主指导补录及双方结果复查。保留各步骤实际宽度和脱敏截图，补验真实权限入口、筛选翻页、错误恢复、撤回和二次确认后再勾选。

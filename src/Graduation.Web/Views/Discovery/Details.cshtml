@@ -20,7 +20,8 @@
         @if (Model.WithdrawnAt is { } withdrawn)
         {
             <dt>撤回人</dt><dd>@Model.WithdrawnBy</dd>
-            <dt>撤回时间（北京时间）</dt><dd>@withdrawn.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")</dd>
+            <dt>撤回时间（北京时间）</dt>
+            <dd><time datetime="@withdrawn.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")+08:00">@Beijing(withdrawn)</time></dd>
             <dt>撤回原因</dt><dd>@Model.WithdrawReason</dd>
         }
     </dl>
@@ -68,6 +69,5 @@
             <button type="submit">撤回课题</button>
         </form>
         <script src="~/js/topics.js" type="module"></script>
-        <script src="~/js/application-confirm.js" type="module"></script>
     }
 </section>

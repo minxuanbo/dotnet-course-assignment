@@ -10,8 +10,8 @@
 
     <form method="post" asp-action="@action" asp-route-id="@Model.Id" data-role-editor>
         <label for="Name">角色名称 *</label>
-        @Html.TextBox("Name", Model.Input.Name, new { required = "required", maxlength = 64, aria_describedby = "role-name-error" })
-        <div id="role-name-error">@Html.ValidationMessage("Name")</div>
+        @Html.TextBox("Name", Model.Input.Name, new { required = "required", pattern = @".*\S.*", maxlength = 64, aria_describedby = "role-name-error" })
+        <div id="role-name-error" class="field-error" aria-live="polite">@Html.ValidationMessage("Name")</div>
 
         @if (editing)
         {

@@ -21,9 +21,13 @@ body {
     margin: 0;
     display: grid;
     grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .site-header {
+    grid-column: 1 / -1;
+    gap: 8px;
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     min-height: 56px;
@@ -35,6 +39,7 @@ body {
 
 main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 24px;
 }
@@ -128,6 +133,8 @@ button:hover {
 }
 
 .account-nav {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -142,4 +149,32 @@ button:hover {
     width: auto;
     color: var(--primary);
     background: transparent;
+}
+
+#menu { display: none; width: auto; }
+#navigation { padding: 24px 0; background: var(--surface); }
+#navigation a {
+    display: block;
+    padding: 10px 21px;
+    border-left: 3px solid transparent;
+    color: var(--text);
+    text-decoration: none;
+}
+#navigation a:hover { background: var(--page); }
+#navigation a[aria-current] {
+    color: var(--primary);
+    border-color: currentColor;
+    background: var(--page);
+    font-weight: 600;
+}
+#navigation ~ main { align-items: start; }
+@media (min-width: 960px) {
+    body:has(#navigation) { grid-template-columns: 216px minmax(0, 1fr); }
+}
+@media (max-width: 959px) {
+    #menu { display: block; }
+    #navigation { display: none; }
+    body:has(#menu[aria-expanded=true]) { grid-template-rows: auto auto 1fr; }
+    body:has(#menu[aria-expanded=true]) #navigation { display: block; }
+    .site-header { padding: 8px 16px; }
 }

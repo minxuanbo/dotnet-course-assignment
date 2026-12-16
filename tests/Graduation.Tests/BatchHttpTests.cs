@@ -129,7 +129,7 @@ internal static class BatchHttpTests
         {
             using var page = await client.GetAsync($"/batches?year={year}");
             page.EnsureSuccessStatusCode();
-            if ((await HtmlAsync(page)).Contains("没有符合条件的批次"))
+            if ((await HtmlAsync(page)).Contains("没有符合条件的记录"))
                 return year;
         }
 

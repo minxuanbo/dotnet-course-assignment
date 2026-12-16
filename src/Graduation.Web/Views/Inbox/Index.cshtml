@@ -57,7 +57,7 @@
                                 }
                                 else if (row.HandledAt is DateTime handled)
                                 {
-                                    @BatchForm.Beijing(handled, "yyyy-MM-dd HH:mm:ss.fff")
+                                    <time datetime="@BatchForm.Beijing(handled, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BatchForm.Beijing(handled)</time>
                                 }
                             </td>
                         </tr>

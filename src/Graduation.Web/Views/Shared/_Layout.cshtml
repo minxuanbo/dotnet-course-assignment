@@ -3,6 +3,7 @@
 @using Graduation.Web.Authentication
 @{
     var session = Context.Features.Get<AccountSession>();
+    var showMenu = session is { MustChangePassword: false };
 }
 
 <!doctype html>
@@ -15,6 +16,10 @@
 </head>
 <body>
     <header class="site-header">
+        @if (showMenu)
+        {
+            <button type="button" id="menu" aria-controls="navigation" aria-expanded="false">菜单</button>
+        }
         <span>毕设报名管理系统</span>
         @if (session is not null)
         {
@@ -24,18 +29,19 @@
                 {
                     <a href="@CookieSessionEvents.PasswordPath">账号</a>
                 }
-                @if (!session.MustChangePassword && session.Permissions.Contains("batch.manage"))
-                {
-                    <a asp-controller="Batches" asp-action="Index">批次管理</a>
-                }
                 <form method="post" asp-controller="Workspace" asp-action="Logout">
                     <button type="submit">退出登录</button>
                 </form>
             </div>
         }
     </header>
+    @if (showMenu)
+    {
+        <partial name="_Navigation" model="session!.Permissions" />
+    }
     <main>
         @RenderBody()
     </main>
+    <script src="~/js/site.js" type="module"></script>
 </body>
 </html>
