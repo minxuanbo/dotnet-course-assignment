@@ -64,6 +64,24 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
     [HttpPost("{id:long}/close")]
     public Task<IActionResult> Close(long id, string? version) => SetRegistrationAsync(id, version, false);
 
+    [HttpPost("{id:long}/delete")]
+    public async Task<IActionResult> Delete(long id, [FromForm] string? version, [FromForm] bool confirmed)
+    {
+        var rv = ReadVersion(version);
+        if (!confirmed || rv is null)
+            return BadRequest("请刷新批次列表并确认删除。");
+
+        try
+        {
+            await store.DeleteAsync(Actor, id, rv, HttpContext.RequestAborted);
+            return Saved("已删除批次。");
+        }
+        catch (BatchException error)
+        {
+            return Failure(error);
+        }
+    }
+
     private async Task<IActionResult> SaveAsync(long? id, BatchForm form)
     {
         form.Id = id;
@@ -138,6 +156,8 @@ public sealed class BatchesController(IBatchStore store, BatchRules rules) : Con
         BatchFailure.Invalid => BadRequest("批次设置无效，请核对后重试。"),
         BatchFailure.ReviewOrder => BadRequest("审核开始不得早于报名结束，请先编辑批次并调整时间。"),
         BatchFailure.Stale => StatusCode(StatusCodes.Status409Conflict, "批次已被修改，请刷新批次列表。"),
+        BatchFailure.NotClosed => Conflict("批次必须关闭报名后才能删除。"),
+        BatchFailure.InUse => Conflict("批次已有课题或报名记录，不能删除。"),
         _ => StatusCode(StatusCodes.Status503ServiceUnavailable, "批次服务暂不可用，请刷新批次列表后重试。")
     };
 

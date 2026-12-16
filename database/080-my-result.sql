@@ -16,6 +16,16 @@ BEGIN
         ) THROW 51500, 'Student access denied.', 1;
 
         -- UX_Application_EverApproved guarantees at most one row. Exited has no current topic.
+        IF EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
+                   WHERE a.StudentId=@UserId AND
+                     (a.ApprovedAt IS NOT NULL OR a.State='Rejected' OR (a.State='Invalidated' AND a.CloseCode='OTHER_ACCEPTED'))
+                     AND b.ResultMode='AfterReview'
+                     AND b.ResultsPublishedAt IS NULL)
+        BEGIN
+            SELECT 'Unpublished', NULL, NULL, NULL;
+            COMMIT TRANSACTION;
+            RETURN;
+        END;
         SELECT a.State, t.Title, l.DisplayName AS LeadName,
                (SELECT STRING_AGG(CONVERT(nvarchar(max),g.DisplayName), N'、')
                        WITHIN GROUP (ORDER BY g.DisplayName,g.Id)

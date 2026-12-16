@@ -1,10 +1,11 @@
-for (const form of document.querySelectorAll("form[data-exit]")) {
+for (const form of document.querySelectorAll("form[data-exit], form[data-admission-correction]")) {
     const reason = form.elements.Reason;
     const error = form.querySelector(".field-error");
     const dialog = form.querySelector("dialog");
+    const reasonLabel = form.dataset.reasonLabel || "退出理由";
     function validate() {
         const value = reason.value.trim();
-        error.textContent = value ? "" : "请填写退出理由。";
+        error.textContent = value ? "" : `请填写${reasonLabel}。`;
         reason.setAttribute("aria-invalid", String(!value));
         return value;
     }

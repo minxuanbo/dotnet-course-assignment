@@ -1,0 +1,37 @@
+@model Graduation.Application.Results.ResultReleasePage
+@{
+    var currentPage = Math.Max(1, int.TryParse(ViewContext.HttpContext.Request.Query["page"], out var p) ? p : 1);
+    var size = int.TryParse(ViewContext.HttpContext.Request.Query["pageSize"], out var s) ? s : 20;
+}
+<section class="topic-panel catalog">
+    <h1>结果公布</h1>
+    <form method="get" action="/results">
+        <label>学年 <input type="number" name="year" value="@Model.Year" min="1" max="9998"></label>
+        <button>查询</button>
+    </form>
+    @if (Model.Batches.Count == 0) { <p>暂无批次</p> }
+    @foreach (var batch in Model.Batches)
+    {
+        <article class="application">
+            <h2>@batch.SchoolYear–@(batch.SchoolYear + 1) 学年</h2>
+            <p>审核：@(batch.ReviewState switch { Graduation.Application.Batches.BatchWindowState.Ended => "已结束", Graduation.Application.Batches.BatchWindowState.Active => "进行中", _ => "未开始" }) · 模式：@(batch.ResultMode == "Immediate" ? "即时显示" : "审核结束后公布")</p>
+            @if (batch.IsPublished) { <p>已公布 · @batch.PublishedAt?.AddHours(8).ToString("yyyy-MM-dd HH:mm") · @batch.PublishedBy</p><p>结果已公布，显示模式已锁定。</p> }
+            else if (batch.ResultMode == "Immediate") { <p>即时可见</p> }
+            else if (batch.CanPublish)
+            {
+                <p>待公布，可立即统一公布</p>
+                <form method="post" action="/results/@batch.Id/publish" asp-antiforgery="true"><input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)"><button>公布结果</button></form>
+            }
+            else { <p>未公布（审核结束后可公布）</p> }
+            @if (!batch.IsPublished)
+            {
+                <form method="post" action="/results/@batch.Id/mode" asp-antiforgery="true">
+                    <input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)">
+                    <label>结果显示模式 <select name="resultMode"><option value="Immediate" selected="@(batch.ResultMode == "Immediate")">即时显示</option><option value="AfterReview" selected="@(batch.ResultMode == "AfterReview")">审核结束后公布</option></select></label>
+                    <button>保存模式</button>
+                </form>
+            }
+        </article>
+    }
+    <p>共 @Model.Total 个批次 · 第 @currentPage 页（每页 @size 条）</p>
+</section>

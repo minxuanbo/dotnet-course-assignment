@@ -29,7 +29,7 @@
         <label class="field">状态
             <select name="state">
                 <option value="">全部状态</option>
-                @foreach (var (state, label) in ApplicationList.States)
+                @foreach (var (state, label) in ApplicationList.States.Where(item => item.Key != "Unpublished"))
                 {
                     <option value="@state" selected="@(state == f.State)">@label</option>
                 }
@@ -55,7 +55,8 @@
     @foreach (var b in Model.Batches.Where(b => f.Year == null ? b.Open : b.Year == f.Year))
     {
         <p><strong>@b.Year–@(b.Year + 1) 学年</strong> · 待审核 @b.Pending / @b.Maximum · 剩余可报 @b.Remaining 份
-            @if (b.Admitted) { <span>已有通过记录，不能再次报名。</span> }
+            @if (b.ResultPending) { <span>结果尚未公布，暂不能再次报名。</span> }
+            else if (b.ReapplyBlocked) { <span>已有通过记录，不能再次报名。</span> }
             else if (!b.Open) { <span>当前未开放报名。</span> }
         </p>
     }
@@ -75,7 +76,7 @@
                 {
                     <dt>处理时间</dt><dd>@Beijing(at)（北京时间）</dd>
                 }
-                @if (row.State is "Rejected" or "Invalidated" or "Exited")
+                @if (row.State is "Rejected" or "Invalidated" or "Exited" or "Corrected")
                 {
                     <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
                 }
