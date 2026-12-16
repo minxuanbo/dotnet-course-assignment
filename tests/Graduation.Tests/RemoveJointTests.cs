@@ -16,6 +16,7 @@ internal static class RemoveJointTests
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         var sql = File.ReadAllText(Path.Combine(root, "database/105-remove-joint.sql"));
         var store = File.ReadAllText(Path.Combine(root, "src/Graduation.Infrastructure/Topics/SqlTopicStore.cs"));
+        var test = File.ReadAllText(Path.Combine(root, "tests/Graduation.Tests/RemoveJointTests.cs"));
         var view = File.ReadAllText(Path.Combine(root, "src/Graduation.Web/Views/Invitations/Index.cshtml"));
         var fixture = File.ReadAllText(Path.Combine(root, "tests/Graduation.Tests/Sql/RemoveJointFixture.sql"));
         var cleanup = File.ReadAllText(Path.Combine(root, "tests/Graduation.Tests/Sql/RemoveJointFixtureCleanup.sql"));
@@ -31,6 +32,8 @@ internal static class RemoveJointTests
             && !sql.Contains("HandledAt =", StringComparison.Ordinal)
             && sql.Contains("SELECT Id, DisplayName, EmployeeNo, 0 FROM dbo.InvitationCandidates", StringComparison.Ordinal)
             && store.Contains("ExecuteAsync(\"dbo.RemoveJoint\"", StringComparison.Ordinal)
+            && test.Contains("store.InboxAsync(actor, new(title, 1, 50), default)", StringComparison.Ordinal)
+            && !test.Contains("FROM dbo." + "Invitation WHERE", StringComparison.Ordinal)
             && view.Contains("name=\"Confirmed\" value=\"true\" required", StringComparison.Ordinal)
             && fixture.Contains("DB_NAME() <> N'Graduation_Test'", StringComparison.Ordinal)
             && cleanup.Contains("DB_NAME() <> N'Graduation_Test'", StringComparison.Ordinal)))
@@ -73,7 +76,9 @@ internal static class RemoveJointTests
         Require(target.State == "Accepted" && target.CanRemove && pending.State == "Waiting"
             && leadAsJoint.State == "Accepted" && !leadAsJoint.CanRemove && otherTopicJoint.State == "Accepted",
             "#47 夹具邀请状态或可移除权限与预期不符。");
-        var original = await ReadInvitationAsync(config.ConnectionString, target.Id);
+        var joint = new SessionKey(jointAccount.Account.Id, jointAccount.SessionVersion);
+        var leadSession = (await auth.ReadSessionAsync(lead, default))!;
+        var original = await ReadInvitationAsync(store, joint, topicA.Title, target.Id);
 
         var (host, address, password) = await TopicHttpTests.StartAsync(path);
         await using var app = host;
@@ -122,13 +127,13 @@ internal static class RemoveJointTests
         using (var remove = await PostAsync(leadClient, topicA.Id, target.Id, form.Version, token))
             Require(remove.StatusCode == HttpStatusCode.SeeOther, $"主指导移除返回 {(int)remove.StatusCode}。");
 
-        var ended = await ReadInvitationAsync(config.ConnectionString, target.Id);
+        var ended = await ReadInvitationAsync(store, joint, topicA.Title, target.Id);
         Require(ended.State == "Ended" && ended.SentAt == original.SentAt && ended.HandledAt == original.HandledAt
-            && ended.EndedAt is not null && ended.EndedBy == leadAccount.Account.Id
+            && ended.EndedAt is not null && ended.EndedBy == leadSession.DisplayName
             && ended.EndReason == "主指导移除联合指导", "移除须保留邀请历史并写入结束人、原因和时间。");
         using (var replay = await PostAsync(leadClient, topicA.Id, target.Id, form.Version, token))
             Require(replay.StatusCode == HttpStatusCode.SeeOther, "同一主指导重放移除应幂等成功。");
-        var replayed = await ReadInvitationAsync(config.ConnectionString, target.Id);
+        var replayed = await ReadInvitationAsync(store, joint, topicA.Title, target.Id);
         Require(replayed == ended, "重复移除产生了新的邀请副作用。");
         Console.WriteLine("PASS 主指导移除成功，SentAt/HandledAt 保留；EndedAt/EndedBy/EndReason 正确；重放无副作用");
 
@@ -150,7 +155,7 @@ internal static class RemoveJointTests
     }
 
     private sealed record InvitationSnapshot(string State, DateTime SentAt, DateTime? HandledAt,
-        DateTime? EndedAt, long? EndedBy, string? EndReason, byte[] Version)
+        DateTime? EndedAt, string? EndedBy, string? EndReason, byte[] Version)
     {
         public bool Equals(InvitationSnapshot? other) => other is not null && State == other.State
             && SentAt == other.SentAt && HandledAt == other.HandledAt && EndedAt == other.EndedAt
@@ -158,18 +163,13 @@ internal static class RemoveJointTests
         public override int GetHashCode() => HashCode.Combine(State, SentAt, HandledAt, EndedAt, EndedBy, EndReason);
     }
 
-    private static async Task<InvitationSnapshot> ReadInvitationAsync(string connection, long id)
+    private static async Task<InvitationSnapshot> ReadInvitationAsync(SqlTopicStore store, SessionKey actor, string title, long id)
     {
-        await using var db = new SqlConnection(connection);
-        await db.OpenAsync();
-        await using var command = db.CreateCommand();
-        command.CommandText = "SELECT State,SentAt,HandledAt,EndedAt,EndedBy,EndReason,RV FROM dbo.Invitation WHERE Id=@Id";
-        command.Parameters.Add("@Id", SqlDbType.BigInt).Value = id;
-        await using var reader = await command.ExecuteReaderAsync();
-        Require(await reader.ReadAsync(), "邀请夹具行不存在。");
-        return new(reader.GetString(0), reader.GetDateTime(1), reader.IsDBNull(2) ? null : reader.GetDateTime(2),
-            reader.IsDBNull(3) ? null : reader.GetDateTime(3), reader.IsDBNull(4) ? null : reader.GetInt64(4),
-            reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetFieldValue<byte[]>(6));
+        var inbox = await store.InboxAsync(actor, new(title, 1, 50), default);
+        var invitation = inbox.Rows.SingleOrDefault(row => row.Id == id)
+            ?? throw new InvalidOperationException("邀请夹具行不存在于联指收到的邀请历史中。");
+        return new(invitation.State, invitation.SentAt, invitation.HandledAt, invitation.EndedAt,
+            invitation.EndedBy, invitation.EndReason, invitation.Version);
     }
 
     private static async Task<int> CallRemoveAsync(string connection, long user, int session, long invitation, byte[] version)
