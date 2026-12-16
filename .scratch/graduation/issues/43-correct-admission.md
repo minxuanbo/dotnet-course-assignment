@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-human
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　功能 D3 · R5 · R7 · K02  
@@ -15,9 +15,9 @@
 
 ## 验收条件
 
-- [ ] 先记录扩展后的状态转换及 R5 解释。建议保留首次通过时间及所有失效历史，另记原结果、更正人、时间与原因。绝不借此开放学生自行退出。
-- [ ] 仅管理员获专门授权并确认后可更正有效录取，原记录保留。重复更正不重复释放，人数、名单和个人归属一致。
-- [ ] 把更正与正常退出区分展示。若处理口径尚未确定，保持该选做入口关闭并列明待定项。
+- [x] 先记录扩展后的状态转换及 R5 解释。建议保留首次通过时间及所有失效历史，另记原结果、更正人、时间与原因。绝不借此开放学生自行退出。
+- [x] 仅管理员获专门授权并确认后可更正有效录取，原记录保留。重复更正不重复释放，人数、名单和个人归属一致。
+- [x] 把更正与正常退出区分展示。若处理口径尚未确定，保持该选做入口关闭并列明待定项。
 
 ## 扩展口径
 
@@ -72,4 +72,17 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correctio
 
 **本轮 SHA-256**　`database/099-admission-correction.sql`：`6D3E735B65994B2646A088CCDFF7A725A9A65AF6A9CCE1D0A61E8D020A3B56AC`；`tests/Graduation.Tests/AdmissionCorrectionHttpTests.cs`：`C614A6EA05E460E6626F2F69FFEA5649F0571CC58517CA6FF60274618A81D2CB`；Release `Graduation.Tests.dll`：`27DF7F39F75243B071F965EC308AF3811F79F81BF4E85E669C69050599692D7C`。
 
-**真实 TEST 状态：未完成**　由于已部署脚本缺少 `HasPdf`，部署方需在隔离 `Graduation_Test` 按原授权流程重新部署本次新 SHA 的 `099-admission-correction.sql`：`092` 之后按 `GO` 在同一连接和事务执行，末批绑定现有受限应用数据库用户；随后按既有步骤再次部署一次以核验幂等及不重置后续撤权。之后仅执行一轮 `AdmissionCorrectionFixture.sql`，再运行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-sql $appPath`。夹具单轮限制及安全要求沿用上文；此前未验证的真实库部署、幂等、权限、夹具、完整 `--correction-sql` 与浏览器确认验收仍须由部署方执行。本次没有勾选任何验收框，三个验收条件保持未勾选。
+**当时真实 TEST 状态：未完成（现已完成，见下方收尾）**　由于已部署脚本缺少 `HasPdf`，部署方需在隔离 `Graduation_Test` 按原授权流程重新部署本次新 SHA 的 `099-admission-correction.sql`：`092` 之后按 `GO` 在同一连接和事务执行，末批绑定现有受限应用数据库用户；随后按既有步骤再次部署一次以核验幂等及不重置后续撤权。之后仅执行一轮 `AdmissionCorrectionFixture.sql`，再运行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --correction-sql $appPath`。夹具单轮限制及安全要求沿用上文；此前未验证的真实库部署、幂等、权限、夹具、完整 `--correction-sql` 与浏览器确认验收仍须由部署方执行。本次没有勾选任何验收框，三个验收条件保持未勾选。
+
+### 2026-12-16 · 合并集成与真实 TEST 验收收尾
+
+**合并**　将 `codex/graduation-integration` `c9372f886cefe7da2002966de80199b533d3fb85` 合入 `codex/graduation-43`，合并提交 `d0ccf12ffcc441fdea3d9a0f48a9310d8df148fd`。冲突仅在 [主导航](../../../src/Graduation.Web/Views/Shared/_Navigation.cshtml) 和 [LoginTests.cs](../../../tests/Graduation.Tests/LoginTests.cs)，已同时保留 #43 录取更正与集成已有的 #38 收藏、#49 全局统计、#50 名单导出入口及测试命令；其余文件自动合并。
+
+**真实 TEST 脱敏证据**　以下由数据库验收方在隔离 `Graduation_Test` 完成并回传，本轮收尾未再次连接数据库，也未输出凭据：
+
+- 修正后的 [database/099-admission-correction.sql](../../../database/099-admission-correction.sql) SHA-256 为 `6D3E735B65994B2646A088CCDFF7A725A9A65AF6A9CCE1D0A61E8D020A3B56AC`，与仓库文件一致。
+- `Graduation_Test` 以 self-managed 模式部署两次，均成功且幂等。
+- `fixture 5` 建立隔离夹具；`--correction-sql` 真实 TEST 退出码 `0`，四项检查全部通过。
+- 执行 `cleanup43.sql` 后运行 inspect，数据库恢复基线：`batches=94`、`accounts=1595`、`teachers=103`、`students=1494`、`roles=58`、`majors=28`、`topics=4618`、`applications=32178`、`invitations=287`。
+
+**本地 Release 与离线验证**　Windows、.NET SDK `10.0.401`、PowerShell `7.7.0`。`dotnet build Graduation.sln -c Release` 通过：6 个项目、0 错误、0 警告。`dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认离线回归 44 项通过；随后 `--roles-http` 1 项、`--menu-http` 3 项、`--catalog-http` 2 项、`--correction-http` 6 项、`--exit-history-http` 4 项、`--favorites-http` 6 项、`--race-check` 1 项全部通过；`pwsh -NoProfile -File ./tests/Test-DeploymentPlan.ps1` 2 项通过。以上本地验证未连接数据库，真实库结论以上述 TEST 脱敏证据为准。
