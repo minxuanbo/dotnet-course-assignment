@@ -24,4 +24,20 @@
 
 ## Comments
 
-完成后追加实际结果、验证环境和脱敏证据。
+### 2026-12-16 · 离线实现与待 DB 验收
+
+- **参与学生口径（固定，各学年共用）**　系统没有批次选课名单，因此参与学生定义为同时满足以下条件的账号集合：`Account.Enabled = 1`、存在 `dbo.Student` 资料、通过启用角色和启用权限点的 `dbo.EffectivePermission` 获得 `application.mine`。不额外要求 `MustChangePassword = 0`。未匹配名单为该集合减去当前已录取学生集合。
+- **统计口径**　课题数为所选 `Batch` 下的 `Topic.Id` 数量；累计报名份数为该批次全部 `Application` 记录数，包含 `Pending`、`Approved`、`Rejected`、`Withdrawn`、`Invalidated`、`Exited`；当前录取人数为该批次 `Application.State = Approved` 的 `StudentId` 去重人数，`Exited` 不计当前录取但计入累计报名；录取率为当前录取人数除以参与学生人数，分母为 0 时页面显示“—”。查询不关联 `TopicMajor` 或 `Invitation`，多专业、多联指和多重角色不会造成重复计数。
+- **实现位置**　[106 增量脚本](../../../database/106-global-statistics.sql) 幂等新增 `statistics.read`（说明“查看全局统计”），首次仅授予内置管理员角色；`dbo.GlobalStatistics` 在同一 `SNAPSHOT` 事务中独立复核会话与权限、列学年、汇总四项指标并返回未匹配名单，末批绑定 `@AppLogin` 授予对象级 `EXECUTE`。应用层为 [统计契约](../../../src/Graduation.Application/Statistics/IStatisticsStore.cs)、[SQL Store](../../../src/Graduation.Infrastructure/Statistics/SqlStatisticsStore.cs)、[控制器](../../../src/Graduation.Web/Controllers/StatisticsController.cs) 和 [Razor 页面](../../../src/Graduation.Web/Views/Statistics/Index.cshtml)，导航入口按 `statistics.read` 动态显示；匿名、未授权、撤权、非法学年、无批次、数据库拒绝和不可用分别处理。
+- **离线验证环境**　Windows `10.0.26300`、PowerShell `7.7.0`、.NET SDK `10.0.401`。执行 `dotnet restore Graduation.sln --source third_party -p:NuGetAudit=false` 离线还原成功；`dotnet build Graduation.sln -c Release --no-restore` 为 0 警告、0 错误。
+- **离线测试结果**　`dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认 30 项通过，其中新增 5 项统计检查覆盖匿名跳转、非管理员不可见且直访 403、学年选择与四项指标渲染、零分母“—”及未匹配名单、非法参数/403/404/503、同一 Cookie 撤权；`-- --menu-http` 3 项、`-- --catalog-http` 2 项、`-- --roles-http` 1 项通过；`./tests/Test-DeploymentPlan.ps1` 2 项通过，已断言 106 排在 092 之后、四段 GO 的最后一段绑定 `@AppLogin`。`git diff --check` 通过。
+- **哈希**　`database/106-global-statistics.sql`：`4B4F3ABDFB5C8215E61BDA52B2EF3CB436268175F93E2E937347D64E73DCC23C`；`Graduation.Web.dll`：`073D7C57468111B2C67C8D931157FA0007A404786E7340933230CA54F8F21F7F`；`Graduation.Tests.dll`：`C076E48D76CDAF2AD88EDBCBD9C1B93BA8802EEEB9292A548D5273F966CA8ED4`。
+- **真实 TEST 验收命令与凭据路径**　本子代理未连接任何数据库、未执行 DDL、未读取或输出密码。数据库负责人须通过仓库外 ACL 保护的 `$deploymentSecretPath`（TEST 部署秘密 JSON）和 `$appSecretPath`（同一 TEST 的受限应用秘密 JSON）执行：
+
+  ```powershell
+  ./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentSecretPath -AppSecretPath $appSecretPath
+  dotnet run --project tests/Graduation.Tests -c Release --no-build -- --statistics-sql $appSecretPath
+  ```
+
+  `--statistics-sql` 只读检查管理员/学生入口、`GlobalStatistics` 返回与页面渲染一致，并直接验证数据库拒绝无权限学生和错误会话版本；该入口已编译但尚未在 TEST 运行。实际秘密路径仅在受限执行环境传入，不写入仓库。
+- **待 DB 验收（因此两项验收条件均暂不勾选）**　在隔离 `Graduation_Test` 连续部署 106 两次，核对仅新增 1 个权限点且初始只绑定管理员、重跑不恢复已撤授权、应用身份仅新增 `GlobalStatistics` 的 `EXECUTE`；运行上述 `--statistics-sql`；用可控夹具核对多专业/多联指/多角色不重复、六种报名状态计入累计、仅 `Approved` 计当前录取、退出后重新进入未匹配、禁用/缺学生资料/失去有效 `application.mine` 的账号不在参与集合，以及参与数为 0 时的真实 SQL 结果与“—”显示。

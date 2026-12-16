@@ -104,6 +104,12 @@ if (args is ["--catalog-sql", var catalogPath])
     return;
 }
 
+if (args is ["--statistics-sql", var statisticsPath])
+{
+    await StatisticsHttpTests.RunSqlAsync(statisticsPath);
+    return;
+}
+
 if (args is ["--roles-http"] or ["--roles-sql", _])
 {
     await RoleHttpTests.RunAsync(args.ElementAtOrDefault(1));
@@ -226,7 +232,7 @@ if (args is ["--menu-http"])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -261,6 +267,8 @@ ResponseTimeTests.CheckReport();
 await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
+await StatisticsHttpTests.AnonymousRequiresLoginAsync(client);
+await StatisticsHttpTests.OfflineAsync();
 using var advisees = await client.GetAsync("/me/advisees");
 Require(advisees.StatusCode == HttpStatusCode.Redirect && advisees.Headers.Location?.AbsolutePath == "/login",
     $"匿名访问我指导的学生应跳转登录，实际 {(int)advisees.StatusCode}。");
