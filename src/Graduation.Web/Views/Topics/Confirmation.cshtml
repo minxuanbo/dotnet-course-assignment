@@ -13,5 +13,11 @@
         <dt>简介</dt><dd>@Model.Summary</dd>
         <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
     </dl>
-    <a href="/workspace">返回工作区</a>
+    <div class="topic-actions">
+        @if (Context.Features.Get<Graduation.Application.Authentication.AccountSession>()?.Permissions.Contains("invite.send") == true)
+        {
+            <a asp-controller="Invitations" asp-action="Index" asp-route-id="@ViewContext.RouteData.Values["id"]">邀请联合指导教师</a>
+        }
+        <a href="/workspace">返回工作区</a>
+    </div>
 </section>
