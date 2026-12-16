@@ -2,7 +2,9 @@
 @model Roster
 @{
     var f = Model.Filter;
-    var canReject = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("review.reject");
+    var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions;
+    var canApprove = permissions.Contains("review.approve") && Model.Approved < Model.Quota;
+    var canReject = permissions.Contains("review.reject");
     var path = $"/topics/{Model.TopicId}/applications";
     string? PageUrl(int page) => Url.Action("Index", new { Model.TopicId, f.State, f.Q, page, f.PageSize });
     static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
@@ -81,6 +83,15 @@
             </dl>
             @if (row.State == "Pending" && Model.CanReview)
             {
+                @if (canApprove)
+                {
+                    <form method="post" asp-action="Approve" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
+                          asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize"
+                          data-confirm="确认通过 @row.Name（@row.StudentNo）对《@Model.Title》的报名？该生的其他待审报名将失效，此后不能再报名。">
+                        <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
+                        <div class="topic-actions"><button type="submit">审核通过</button></div>
+                    </form>
+                }
                 @if (canReject)
                 {
                     <form method="post" data-review asp-action="Reject" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
@@ -104,3 +115,4 @@
     </nav>
 </section>
 <script src="~/js/catalog.js" defer></script>
+<script src="~/js/application-confirm.js" defer></script>

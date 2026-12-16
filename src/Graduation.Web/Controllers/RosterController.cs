@@ -27,6 +27,16 @@ public sealed class RosterController(IApplicationStore store) : Controller
         }
     }
 
+    [HttpPost("{applicationId:long}/approve")]
+    [RequiresPermission("review.approve")]
+    public Task<IActionResult> Approve([FromRoute] long topicId, [FromRoute] long applicationId,
+        [FromForm] string? version, [FromForm] bool confirmed, [FromQuery] ApplicationFilter filter, CancellationToken token)
+    {
+        if (!confirmed)
+            return Task.FromResult<IActionResult>(BadRequest("请确认通过后再提交，其他待审报名将失效。"));
+        return ReviewAsync(topicId, filter, version, rv => store.ApproveAsync(Actor, topicId, applicationId, rv, token));
+    }
+
     [HttpPost("{applicationId:long}/reject")]
     [RequiresPermission("review.reject")]
     public Task<IActionResult> Reject([FromRoute] long topicId, [FromRoute] long applicationId,

@@ -17,7 +17,9 @@ internal static class RosterHttpTests
             $"匿名查看名单应跳转登录，实际 {(int)page.StatusCode}。");
         using var post = await client.PostAsync("/topics/1/applications/1/reject", null);
         Require(post.StatusCode == HttpStatusCode.Unauthorized, $"匿名审核应返回 401，实际 {(int)post.StatusCode}。");
-        Console.WriteLine("PASS 匿名查看名单跳转登录，匿名审核 401");
+        using var approve = await client.PostAsync("/topics/1/applications/1/approve", null);
+        Require(approve.StatusCode == HttpStatusCode.Unauthorized, $"匿名通过应返回 401，实际 {(int)approve.StatusCode}。");
+        Console.WriteLine("PASS 匿名查看名单跳转登录，匿名通过和不通过均返回 401");
     }
 
     public static async Task RunSqlAsync(string path)
