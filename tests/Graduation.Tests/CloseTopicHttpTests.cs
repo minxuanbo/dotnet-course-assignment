@@ -220,7 +220,7 @@ internal static class CloseTopicHttpTests
             "关闭后直接提交应 409、提示提前停止受理并保留草稿。");
         try
         {
-            await applications.SubmitAsync(freshKey, topicId, "服务端直调", default);
+            await applications.SubmitAsync(freshKey, topicId, "服务端直调", null, default);
             throw new InvalidOperationException("关闭后的课题不应允许新报名。");
         }
         catch (RegistrationException error)
