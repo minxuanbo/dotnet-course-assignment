@@ -54,6 +54,27 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         }
     }
 
+    [HttpPost("invitations/{invitationId:long}/remove")]
+    public async Task<IActionResult> RemoveJoint([FromRoute] long id, [FromRoute] long invitationId,
+        [FromForm] string? version, [FromForm] bool confirmed, CancellationToken token)
+    {
+        var bytes = new byte[8];
+        if (!ModelState.IsValid || !confirmed || version?.Length != 16 ||
+            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+            return BadRequest("请确认移除并刷新邀请进度后重试。");
+
+        try
+        {
+            await store.RemoveJointAsync(Actor, invitationId, bytes, token);
+            Response.Headers.Location = Url.Action(nameof(Index), new { id });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
     private IActionResult Failure(TopicException error)
     {
         if (error.Failure == TopicFailure.Forbidden)

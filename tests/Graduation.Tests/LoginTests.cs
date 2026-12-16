@@ -173,6 +173,18 @@ if (args is ["--leave-joint-sql", var leaveJointPath])
     return;
 }
 
+if (args is ["--remove-joint-sql", var removeJointPath])
+{
+    await RemoveJointTests.RunSqlAsync(removeJointPath);
+    return;
+}
+
+if (args is ["--remove-joint-check"])
+{
+    RemoveJointTests.OfflineContract();
+    return;
+}
+
 if (args is ["--several-topics-sql", var severalTopicsPath])
 {
     await SeveralTopicsHttpTests.RunSqlAsync(severalTopicsPath);
@@ -296,7 +308,7 @@ if (args is ["--exit-history-sql", var exitHistoryPath])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http、--correction-http、--favorites-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --manage-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --several-topics-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql / --catalog-sql / --correction-sql / --exit-history-sql / --favorites-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http、--correction-http、--favorites-http 或 --exit-history-http；数据库验收入口包括 --sql / --password-sql / --first-password-sql / --batch-sql / --manage-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --remove-joint-sql / --several-topics-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql / --catalog-sql / --correction-sql / --exit-history-sql / --favorites-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -323,6 +335,9 @@ await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
 await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
 await LeaveJointHttpTests.AnonymousRequiresLoginAsync(client);
+using (var removeJoint = await client.PostAsync("/topics/1/invitations/1/remove", null))
+    Require(removeJoint.StatusCode == HttpStatusCode.Unauthorized, $"匿名移除联指应返回 401，实际 {(int)removeJoint.StatusCode}。");
+Console.WriteLine("PASS 匿名移除联指返回 401");
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await FavoritesHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
