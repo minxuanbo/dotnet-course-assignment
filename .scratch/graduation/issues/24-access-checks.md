@@ -40,4 +40,4 @@ N03 补充核对：请主会话协调部署者在夹具提交后和 #24 释放�
 
 ### 2026-12-16 · 离线检查
 
-Windows、SDK 10.0.401。无参匿名 POST /logout 首测 401 提示刷新，临时测试路由触发框架 Forbid 同样只提示刷新。统一状态页按 401 提示重新登录、403 提示无权访问，两个断言分别由失败转为通过。移除临时路由，保留无参 401 和真实业务 403 用例。`dotnet build Graduation.sln -c Release` 0 警告 0 错误，`dotnet run -c Release --project tests/Graduation.Tests --no-build` 的 17 项和追加 `-- --roles-http` 均通过。尚无 TEST 结果。
+Windows、SDK 10.0.401。无参匿名 POST /logout 首测 401 提示刷新，临时测试路由触发框架 Forbid 同样只提示刷新。统一状态页按 401 提示重新登录、403 提示无权访问，两个断言分别由失败转为通过。移除临时路由，保留无参 401 和真实业务 403 用例。`dotnet build Graduation.sln -c Release` 0 警告 0 错误，`dotnet run -c Release --project tests/Graduation.Tests --no-build` 的 18 条 PASS 和追加 `-- --roles-http` 均通过。合入集成 7842c9f 得 0ff1273 后重跑，按输出行核对并更正 PASS 数量。尚无 TEST 结果。
