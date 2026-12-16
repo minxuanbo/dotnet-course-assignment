@@ -1,0 +1,92 @@
+@using Graduation.Application.Applications
+@model ApplicationList
+@{
+    var f = Model.Filter;
+    string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
+    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
+}
+<link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/applications.css">
+<section class="topic-panel catalog">
+    <h1>我的报名</h1>
+    @if (TempData["ApplicationMessage"] is string message)
+    {
+        <p role="status">@message</p>
+    }
+    <form action="/me/applications" method="get" class="catalog-filters">
+        <label class="field">学年
+            <select name="year">
+                <option value="">全部学年</option>
+                @foreach (var batch in Model.Batches)
+                {
+                    <option value="@batch.Year" selected="@(batch.Year == f.Year)">@batch.Year–@(batch.Year+1) 学年</option>
+                }
+            </select>
+        </label>
+        <label class="field">状态
+            <select name="state">
+                <option value="">全部状态</option>
+                @foreach (var (state, label) in ApplicationList.States)
+                {
+                    <option value="@state" selected="@(state == f.State)">@label</option>
+                }
+            </select>
+        </label>
+        <label class="field">课题名称
+            <input type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
+        </label>
+        <label class="field">每页条数
+            <select name="pageSize">
+                @foreach (var size in new[] { 10, 20, 50 })
+                {
+                    <option value="@size" selected="@(size == f.PageSize)">@size</option>
+                }
+            </select>
+        </label>
+        <div class="topic-actions">
+            <button type="submit">查询</button>
+            <a href="/me/applications">重置</a>
+        </div>
+    </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
+    @foreach (var b in Model.Batches.Where(b => f.Year == null ? b.Open : b.Year == f.Year))
+    {
+        <p><strong>@b.Year–@(b.Year + 1) 学年</strong> · 待审核 @b.Pending / @b.Maximum · 剩余可报 @b.Remaining 份
+            @if (b.Admitted) { <span>已有通过记录，不能再次报名。</span> }
+            else if (!b.Open) { <span>当前未开放报名。</span> }
+        </p>
+    }
+    @if (Model.Rows.Count == 0)
+    {
+        <p>@(f.Year == null && f.State == null && f.Q == null && f.Page == 1 ? "暂无报名" : "没有符合条件的记录")
+            <a href="/me/applications">清空筛选</a></p>
+    }
+    @foreach (var row in Model.Rows)
+    {
+        <article class="application">
+            <h2>@row.Title <span class="@row.State">@ApplicationList.States[row.State]</span></h2>
+            <p>@row.Year–@(row.Year + 1) 学年 · 提交于 @Beijing(row.SubmittedAt)（北京时间）</p>
+            <dl>
+                <dt>个人陈述</dt><dd>@row.Statement</dd>
+                @if (row.HandledAt is DateTime at)
+                {
+                    <dt>处理时间</dt><dd>@Beijing(at)（北京时间）</dd>
+                }
+                @if (row.State is "Rejected" or "Invalidated" or "Exited")
+                {
+                    <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
+                }
+            </dl>
+        </article>
+    }
+    <nav class="topic-actions" aria-label="报名分页">
+        <span>共 @Model.Total 条</span>
+        @if (f.Page > 1) { <a href="@PageUrl(f.Page - 1)">上一页</a> }
+        <span>第 @f.Page 页</span>
+        @if ((long)f.Page * f.PageSize < Model.Total) { <a href="@PageUrl(f.Page + 1)">下一页</a> }
+        <a href="/topics">课题目录</a>
+        <a href="/workspace">返回工作区</a>
+    </nav>
+</section>
+<script src="~/js/catalog.js" defer></script>

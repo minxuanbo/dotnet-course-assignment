@@ -26,5 +26,16 @@
     {
         <p>@Model.Restriction。</p>
     }
-    <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+    @{ var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions; }
+    @if (topic.Status == "可报名" && Model.Restriction is null && permissions.Contains("application.submit"))
+    {
+        <partial name="~/Views/Applications/_Statement.cshtml" model="topic.Id" />
+    }
+    <div class="topic-actions">
+        <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+        @if (permissions.Contains("application.mine"))
+        {
+            <a href="/me/applications">我的报名</a>
+        }
+    </div>
 </section>

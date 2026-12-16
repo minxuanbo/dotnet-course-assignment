@@ -1,0 +1,8 @@
+.application { border-top: 1px solid var(--border); }
+.application h2 { display: flex; flex-wrap: wrap; gap: 12px; font-size: 18px; line-height: 26px; font-weight: 600; }
+.application h2 span { font-size: 14px; color: var(--muted); }
+.application h2 .Pending { color: var(--primary); }
+.application h2 .Approved { color: #166534; }
+.application h2 .Rejected { color: var(--danger); }
+.application h2 .Invalidated { color: #92400e; }
+.application p { color: var(--muted); }
