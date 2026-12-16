@@ -49,9 +49,10 @@ internal static partial class UserHttpTests
         using var admin = Create(address);
         using var signedIn = await SignInAsync(admin, "admin", secrets.Passwords["admin"]);
         Require(signedIn.StatusCode == HttpStatusCode.SeeOther, "管理员登录失败。");
-        if (command == "--access-sql")
+        if (command is "--access-sql" or "--access28-sql")
         {
-            await AccessAsync(admin, address, secrets, logs, app.Configuration);
+            var fixture = command == "--access28-sql" ? "A28-access" : "fixture24";
+            await AccessAsync(admin, address, secrets, logs, app.Configuration, fixture);
             await UserRolesAsync(admin, address, secrets.ConnectionString);
             return;
         }
@@ -269,7 +270,7 @@ internal static partial class UserHttpTests
         return match.Groups[1].Value;
     }
 
-    private static async Task<string> ReadPasswordAsync(HttpResponseMessage response)
+    internal static async Task<string> ReadPasswordAsync(HttpResponseMessage response)
     {
         Require(response.StatusCode == HttpStatusCode.OK && response.Headers.CacheControl?.NoStore == true,
             $"一次性口令应通过禁止缓存的 200 响应下发，实际 {(int)response.StatusCode}。");

@@ -50,6 +50,12 @@ internal static class AuthSqlHttpTests
         await app.StartAsync();
 
         var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+        if (command == "--auth28-sql")
+        {
+            await VerifyRolesPasswordAsync(address, secrets, clock);
+            return;
+        }
+
         if (command != "--sql")
         {
             var account = command == "--first-password-sql" ? "S05" : "S04";
@@ -111,6 +117,60 @@ internal static class AuthSqlHttpTests
         await LoginFailuresAsync(address, secrets.Passwords["S04"]);
     }
 
+    private static async Task VerifyRolesPasswordAsync(Uri address, AuthSecrets secrets, TestClock clock)
+    {
+        using var admin = Create(address);
+        foreach (var (role, permission) in new[]
+        {
+            ("学生", "application.submit"), ("教师", "topic.publish"), ("管理员", "batch.manage")
+        })
+        {
+            using var adminLogin = await SignInAsync(admin, "admin", secrets.Passwords["admin"]);
+            IsSeeOther(adminLogin, Workspace, "验收账号管理者登录");
+            var login = $"A28-auth-{Guid.NewGuid():N}"[..23];
+            using var editor = await admin.GetAsync("/users/new");
+            editor.EnsureSuccessStatusCode();
+            var options = await HtmlAsync(editor);
+            var fields = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = await TokenAsync(editor),
+                ["Login"] = login, ["DisplayName"] = login,
+                ["RoleId"] = TopicHttpTests.OptionId(options, role)
+            };
+            if (role == "学生")
+            {
+                fields["StudentNo"] = login;
+                fields["MajorId"] = TopicHttpTests.OptionId(options, "软件工程");
+            }
+            if (role == "教师")
+                fields["EmployeeNo"] = login;
+
+            using var created = await admin.PostAsync("/users", new FormUrlEncodedContent(fields));
+            var temporary = await UserHttpTests.ReadPasswordAsync(created);
+            using var member = Create(address);
+            using var original = await SignInAsync(member, login, temporary);
+            const string changePath = "/account/password";
+            IsSeeOther(original, changePath, $"{role} 临时密码登录");
+            using var forced = await member.GetAsync(Workspace);
+            Require(forced.Headers.Location?.OriginalString == changePath, "首次改密前不能进入工作区。");
+            var password = Guid.NewGuid().ToString("N");
+            using var changed = await SubmitPasswordChangeAsync(member, temporary, password, password);
+            IsSeeOther(changed, "/login", $"{role} 改密");
+            using var priorTicket = await ReplayAsync(address, AuthCookie(original));
+            RequireLoginRedirect(priorTicket, "改密应使旧票据失效。");
+            using var priorPassword = await SignInAsync(member, login, temporary);
+            Require(priorPassword.StatusCode == HttpStatusCode.Unauthorized, "原密码须失效。");
+            using var current = await SignInAsync(member, login, password);
+            IsSeeOther(current, Workspace, $"{role} 新密码登录");
+            using var refresh = await member.GetAsync(Workspace);
+            using var access = await member.GetAsync("/test/permission/" + permission);
+            Require(refresh.StatusCode == HttpStatusCode.OK && access.StatusCode == HttpStatusCode.OK, "刷新及角色权限应生效。");
+            await LogoutAndReplayAsync(member, address, Workspace, AuthCookie(current));
+            await IdleExpiryAsync(address, password, clock, login);
+            Console.WriteLine($"PASS V01 {role} {login} 首登、改密、原口令 401、旧会话、刷新、登出和空闲过期");
+        }
+    }
+
     private static async Task TemporaryPasswordAsync(Uri address, string password)
     {
         const string change = "/account/password";
@@ -126,10 +186,10 @@ internal static class AuthSqlHttpTests
         Console.WriteLine("PASS S05 临时密码仅进入改密入口或登出");
     }
 
-    private static async Task IdleExpiryAsync(Uri address, string password, TestClock clock)
+    private static async Task IdleExpiryAsync(Uri address, string password, TestClock clock, string login = "S02")
     {
         using var client = Create(address);
-        using var signIn = await SignInAsync(client, "S02", password);
+        using var signIn = await SignInAsync(client, login, password);
         IsSeeOther(signIn, Workspace, "空闲验证账号登录");
         clock.Advance(TimeSpan.FromMinutes(10));
         using var activity = await client.GetAsync(Workspace);

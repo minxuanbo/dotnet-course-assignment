@@ -25,7 +25,7 @@ def confirm(page, button, wording, status=303):
     assert messages and wording in messages[0] and response.value.status == status
 
 
-def verify(admin, group, base, folder):
+def verify(admin, group, base, folder, checkpoint=None, majors=None):
     rows = []
     def check(page, label, *words):
         body = page.locator("main").inner_text()
@@ -34,7 +34,7 @@ def verify(admin, group, base, folder):
             page.locator("article").first.evaluate("e => e.scrollIntoView()")
         rows.append(measure(page, label, folder))
 
-    pages = prepare(admin, group)
+    pages = prepare(admin, group, majors)
     lead, joint, first, second, third = (pages[k] for k in ("T01", "T02", "S01", "S02", "S03"))
     a, b = group.titles
     one, two = (group.accounts[k] for k in ("S01", "S02"))
@@ -85,6 +85,19 @@ def verify(admin, group, base, folder):
     def detail(page, title):
         page.goto(f"{base}/topics?year={group.year}&q={group.prefix}")
         page.locator("tbody tr").filter(has_text=title).get_by_text("详情").click()
+    def counts(label, registered, remaining):
+        detail(third, a)
+        check(third, label, f"已报名 {registered} 人", f"剩余 {remaining} 人",
+              group.accounts["T02"], *(majors or []))
+    if checkpoint:
+        counts("V10-published-A", 0, 1)
+        detail(third, b)
+        check(third, "V07-published-B", b, "剩余 2 人")
+        outsider = pages["T03"]
+        detail(third, a)
+        assert outsider.goto(base + urlsplit(third.url).path + "/applications").status == 403
+        checkpoint("published")
+
     def apply(page, title):
         detail(page, title)
         page.locator("#statement").fill("希望参与本课题的数据分析与验证。")
@@ -107,6 +120,13 @@ def verify(admin, group, base, folder):
         assert "已报名 2 人" in teacher.locator("main").inner_text()
         teacher.get_by_text("报名名单", exact=True).click()
     check(joint, "P10-pending", one, two, "剩余 1 人")
+    if checkpoint:
+        counts("V10-pending", 2, 1)
+        mine = first.url
+        first.goto(base + "/me/result")
+        check(first, "V21-pending", "尚未匹配")
+        first.goto(mine)
+        checkpoint("pending")
     confirm(joint, article(joint, one).get_by_text("审核通过", exact=True), "失效")
     check(joint, "P10-approved", "剩余 0 人", "已通过")
     first.reload()
@@ -122,6 +142,13 @@ def verify(admin, group, base, folder):
     detail(third, a)
     check(third, "P07-full", "已满", "剩余 0 人")
     assert not third.locator("#apply").count()
+    if checkpoint:
+        counts("V10-approved", 2, 0)
+        first.goto(base + "/me/result")
+        check(first, "V21-approved", a, "已通过", group.accounts["T01"], group.accounts["T02"])
+        assert b not in first.locator("main").inner_text()
+        first.goto(mine)
+        checkpoint("approved")
     form = article(joint, one).locator("form[data-exit]")
     form.locator("textarea").fill("已完成线下沟通，确认退出。")
     form.get_by_text("办理退出", exact=True).click()
@@ -134,6 +161,10 @@ def verify(admin, group, base, folder):
     check(first, "P09-after-exit", "已退出", "失效", "已被其他课题录取")
     first.goto(base + "/me/result")
     check(first, "P11-exited", "已退出，当前没有归属课题")
+    if checkpoint:
+        counts("V10-exited", 1, 1)
+        assert not third.locator("form[data-exit]").count()
+        checkpoint("exited")
     lead.reload()
     confirm(lead, article(lead, two).get_by_text("审核通过", exact=True), "失效")
     check(lead, "P10-replaced", "剩余 0 人", "已退出")
@@ -143,10 +174,13 @@ def verify(admin, group, base, folder):
         teacher.goto(f"{base}/me/advisees?year={group.year}")
         check(teacher, "P14-" + role, two, a)
         assert role in teacher.locator("tbody").inner_text() and one not in teacher.locator("tbody").inner_text()
+    if checkpoint:
+        counts("V10-replaced", 1, 0)
+        checkpoint("replaced")
     return rows
 
 
-def run(pw, config, exe, group):
+def run(pw, config, exe, group, checkpoint=None, majors=None, scenario=verify):
     folder = OUTPUT / "live" / group.prefix
     folder.mkdir(parents=True)
     dll = ROOT / "tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll"
@@ -165,7 +199,7 @@ def run(pw, config, exe, group):
                 page.locator("#Password").fill(json.loads(config.read_text(encoding="utf-8-sig"))["Passwords"]["admin"])
                 page.get_by_role("button", name="登录").click()
                 page.wait_for_url(base + "/workspace", timeout=12000)
-                rows = verify(page, group, base, folder)
+                rows = scenario(page, group, base, folder, checkpoint, majors)
                 record = dict(browser=group.browser, version=browser.version, year=group.year,
                               prefix=group.prefix, measurements=rows)
                 (folder / "result.json").write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf8")

@@ -58,7 +58,7 @@ def fill_topic(page, year, title, quota):
     page.locator("#MajorIds").select_option(label="软件工程")
 
 
-def prepare(admin, group):
+def prepare(admin, group, majors=None):
     """放行后由已核定 Graduation_Test 的本机测试站传入管理员页面。返回各自隔离的浏览器会话。"""
     from urllib.parse import urlsplit
 
@@ -110,6 +110,8 @@ def prepare(admin, group):
         page = pages[teacher]
         page.goto(base + "/topics/new")
         fill_topic(page, group.year, title, quota)
+        if majors and teacher == "T01":
+            page.locator("#MajorIds").select_option(label=majors)
         page.get_by_role("button", name="发布课题").click()
         page.get_by_role("heading", name="发布成功").wait_for()
 
