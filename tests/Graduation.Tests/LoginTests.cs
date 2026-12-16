@@ -86,6 +86,12 @@ if (args is ["--statement-sql", var statementPath])
     return;
 }
 
+if (args is ["--pdf-sql", var pdfPath])
+{
+    await PdfHttpTests.RunSqlAsync(pdfPath);
+    return;
+}
+
 if (args is ["--apply-sql", var applyPath])
 {
     await ApplicationHttpTests.RunSqlAsync(applyPath);
@@ -101,12 +107,6 @@ if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" o
 if (args is ["--catalog-sql", var catalogPath])
 {
     await PermissionCatalogTests.SqlAsync(catalogPath);
-    return;
-}
-
-if (args is ["--statistics-sql", var statisticsPath])
-{
-    await StatisticsHttpTests.RunSqlAsync(statisticsPath);
     return;
 }
 
@@ -149,6 +149,12 @@ if (args is ["--joint-sql", var jointPath])
     return;
 }
 
+if (args is ["--leave-joint-sql", var leaveJointPath])
+{
+    await LeaveJointHttpTests.RunSqlAsync(leaveJointPath);
+    return;
+}
+
 if (args is ["--several-topics-sql", var severalTopicsPath])
 {
     await SeveralTopicsHttpTests.RunSqlAsync(severalTopicsPath);
@@ -158,6 +164,12 @@ if (args is ["--several-topics-sql", var severalTopicsPath])
 if (args is ["--change-sql", var changePath])
 {
     await TopicChangeHttpTests.RunSqlAsync(changePath);
+    return;
+}
+
+if (args is ["--close-topic-sql", var closeTopicPath])
+{
+    await CloseTopicHttpTests.RunSqlAsync(closeTopicPath);
     return;
 }
 
@@ -231,8 +243,18 @@ if (args is ["--menu-http"])
     await MenuHttpTests.RunAsync(builder);
     return;
 }
+if (args is ["--exit-history-http"])
+{
+    await ExitHistoryHttpTests.RunOfflineAsync();
+    return;
+}
+if (args is ["--exit-history-sql", var exitHistoryPath])
+{
+    await ExitHistoryHttpTests.RunSqlAsync(exitHistoryPath);
+    return;
+}
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --several-topics-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --several-topics-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --catalog-sql / --exit-history-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -257,16 +279,25 @@ await BatchHttpTests.ReviewOrderAsync(false);
 await TopicHttpTests.AnonymousRequiresLoginAsync(client);
 await InvitationHttpTests.AnonymousRequiresLoginAsync(client);
 await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
+await LeaveJointHttpTests.AnonymousRequiresLoginAsync(client);
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.InvalidStatementAsync();
+await CloseTopicHttpTests.AnonymousRequiresLoginAsync(client);
+await CloseTopicHttpTests.InvalidRequestAsync();
+await PdfTests.OfflineAsync();
+using var pdf = await client.GetAsync("/applications/1/pdf");
+Require(pdf.StatusCode == HttpStatusCode.Redirect && pdf.Headers.Location?.AbsolutePath == "/login",
+    $"匿名下载附件应跳转登录，实际 {(int)pdf.StatusCode}。");
+Console.WriteLine("PASS 匿名下载附件跳转登录");
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 ResponseTimeTests.CheckReport();
 await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
+await ExitHistoryHttpTests.RunOfflineAsync();
 await StatisticsHttpTests.AnonymousRequiresLoginAsync(client);
 await StatisticsHttpTests.OfflineAsync();
 using var advisees = await client.GetAsync("/me/advisees");

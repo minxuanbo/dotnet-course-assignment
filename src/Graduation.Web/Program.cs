@@ -55,6 +55,10 @@ public static class Program
         builder.Services.AddBatchManagement(sql, builder.Configuration.GetValue<bool>("Batches:RequireSequentialWindows"));
         builder.Services.AddSingleton<IStatisticsStore>(new SqlStatisticsStore(sql));
         builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
+        var pdfDirectory = builder.Configuration["Applications:PdfDirectory"];
+        if (string.IsNullOrWhiteSpace(pdfDirectory))
+            pdfDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "application-pdfs");
+        builder.Services.AddSingleton(new ApplicationPdfs(pdfDirectory, builder.Environment.WebRootPath));
         var app = builder.Build();
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));

@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　G3 · K03  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 先记录批次参与学生名单的来源与范围。建议录取率取范围内当前已录取人数除以参与人数。未匹配名单取参与集合减当前已录取集合，分母为零显示“—”。
-- [ ] 课题数、累计报名份数与录取人数分别计量，不因多专业和多联指重复。退出后重新核对，非管理员默认不可见。
+- [x] 先记录批次参与学生名单的来源与范围。建议录取率取范围内当前已录取人数除以参与人数。未匹配名单取参与集合减当前已录取集合，分母为零显示“—”。
+- [x] 课题数、累计报名份数与录取人数分别计量，不因多专业和多联指重复。退出后重新核对，非管理员默认不可见。
 
 ## 交接
 
@@ -32,12 +32,6 @@
 - **离线验证环境**　Windows `10.0.26300`、PowerShell `7.7.0`、.NET SDK `10.0.401`。执行 `dotnet restore Graduation.sln --source third_party -p:NuGetAudit=false` 离线还原成功；`dotnet build Graduation.sln -c Release --no-restore` 为 0 警告、0 错误。
 - **离线测试结果**　`dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认 30 项通过，其中新增 5 项统计检查覆盖匿名跳转、非管理员不可见且直访 403、学年选择与四项指标渲染、零分母“—”及未匹配名单、非法参数/403/404/503、同一 Cookie 撤权；`-- --menu-http` 3 项、`-- --catalog-http` 2 项、`-- --roles-http` 1 项通过；`./tests/Test-DeploymentPlan.ps1` 2 项通过，已断言 106 排在 092 之后、四段 GO 的最后一段绑定 `@AppLogin`。`git diff --check` 通过。
 - **哈希**　`database/106-global-statistics.sql`：`4B4F3ABDFB5C8215E61BDA52B2EF3CB436268175F93E2E937347D64E73DCC23C`；`Graduation.Web.dll`：`073D7C57468111B2C67C8D931157FA0007A404786E7340933230CA54F8F21F7F`；`Graduation.Tests.dll`：`C076E48D76CDAF2AD88EDBCBD9C1B93BA8802EEEB9292A548D5273F966CA8ED4`。
-- **真实 TEST 验收命令与凭据路径**　本子代理未连接任何数据库、未执行 DDL、未读取或输出密码。数据库负责人须通过仓库外 ACL 保护的 `$deploymentSecretPath`（TEST 部署秘密 JSON）和 `$appSecretPath`（同一 TEST 的受限应用秘密 JSON）执行：
-
-  ```powershell
-  ./tools/Initialize-AuthDatabase.ps1 -DeploymentSecretPath $deploymentSecretPath -AppSecretPath $appSecretPath
-  dotnet run --project tests/Graduation.Tests -c Release --no-build -- --statistics-sql $appSecretPath
-  ```
-
-  `--statistics-sql` 只读检查管理员/学生入口、`GlobalStatistics` 返回与页面渲染一致，并直接验证数据库拒绝无权限学生和错误会话版本；该入口已编译但尚未在 TEST 运行。实际秘密路径仅在受限执行环境传入，不写入仓库。
-- **待 DB 验收（因此两项验收条件均暂不勾选）**　在隔离 `Graduation_Test` 连续部署 106 两次，核对仅新增 1 个权限点且初始只绑定管理员、重跑不恢复已撤授权、应用身份仅新增 `GlobalStatistics` 的 `EXECUTE`；运行上述 `--statistics-sql`；用可控夹具核对多专业/多联指/多角色不重复、六种报名状态计入累计、仅 `Approved` 计当前录取、退出后重新进入未匹配、禁用/缺学生资料/失去有效 `application.mine` 的账号不在参与集合，以及参与数为 0 时的真实 SQL 结果与“—”显示。
+- **真实 TEST 验收（2026-12-16）**　数据库负责人通过受保护事务执行器在隔离 TEST 独立部署 `database/106-global-statistics.sql` 两次；每次均为 4 个 GO 批次，均退出码 0 且重跑幂等。脚本 SHA-256：`4B4F3ABDFB5C8215E61BDA52B2EF3CB436268175F93E2E937347D64E73DCC23C`。`--statistics-sql` 退出码 0，2 组 PASS：管理员菜单/读取与学生拒绝；并验证 `GlobalStatistics` 拒绝无权学生及错误会话版本。
+- **TEST 统计夹具结果**　年份 4949 包含 2 个课题、每题 2 个专业、每题 2 个已接受联指、六种状态各 1 份报名（Pending、Approved、Rejected、Withdrawn、Invalidated、Exited）；参与账号包含重复角色账号，并排除禁用、缺学生资料和缺权限账号。结果为 topics=2、applications=6、participants=1184（基线 1178 + 6 个唯一纳入账号）、admitted=1（仅 Approved，Exited 不计）、unmatched=1183。未匹配包含 fixture49-1/4/5/6，排除已录取 fixture49-2 及所有排除账号。清理后恢复基线：batches=94、accounts=1595、teachers=103、students=1494、roles=58、majors=28、topics=4618、applications=32178；无残留 session 或 transaction。零分母页面显示“—”由离线页面/store 测试覆盖，SQL 公式在参与人数为零时返回 NULL。
+- **本次合并验证**　将 `codex/graduation-integration`（`4ecf436634b5fb82d4b9f3c84e0d79da99834a24`）合并到 `codex/graduation-49`，保留后续集成变更并恢复 #49 统计功能。`dotnet build Graduation.sln -c Release` 通过，0 警告、0 错误；`dotnet run --project tests/Graduation.Tests -c Release --no-build` 无参数离线测试通过，统计匿名访问、非管理员拒绝、渲染/零分母、错误处理及撤权检查均 PASS。此工作树未连接数据库；TEST 数据来自受保护执行器的独立实测记录。

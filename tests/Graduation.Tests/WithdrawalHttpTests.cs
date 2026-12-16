@@ -62,8 +62,8 @@ internal static class WithdrawalHttpTests
         await batches.SetRegistrationAsync(admin, batch.Id, batch.Version, true, default);
         var applications = new SqlApplicationStore(config.ConnectionString);
         var owner = await Key("S03");
-        await applications.SubmitAsync(owner, a, "甲的个人陈述", default);
-        await applications.SubmitAsync(owner, b, "乙的个人陈述", default);
+        await applications.SubmitAsync(owner, a, "甲的个人陈述", null, default);
+        await applications.SubmitAsync(owner, b, "乙的个人陈述", null, default);
         var list = $"/me/applications?year={year}";
         var filtered = list + "&q=甲&pageSize=10";
         using var mine = await student.GetAsync(filtered);
