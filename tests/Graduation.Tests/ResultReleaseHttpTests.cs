@@ -836,5 +836,9 @@ internal static class ResultReleaseHttpTests
             throw new NotSupportedException();
         public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
             throw new NotSupportedException();
+        public Task<AdmissionCorrectionList> AdmissionCorrectionsAsync(SessionKey actor,
+            AdmissionCorrectionFilter filter, CancellationToken token) => throw new NotSupportedException();
+        public Task CorrectAdmissionAsync(SessionKey actor, long applicationId, byte[] version, bool confirmed,
+            string reason, CancellationToken token) => throw new NotSupportedException();
     }
 }

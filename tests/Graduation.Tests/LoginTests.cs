@@ -62,6 +62,12 @@ if (args is ["--result-release-sql", var releasePath])
     return;
 }
 
+if (args is ["--correction-sql", var correctionPath])
+{
+    await AdmissionCorrectionHttpTests.RunSqlAsync(correctionPath);
+    return;
+}
+
 if (args is ["--statistics-sql", var statisticsPath])
 {
     await StatisticsHttpTests.RunSqlAsync(statisticsPath);
@@ -262,6 +268,12 @@ if (args is ["--catalog-http"])
     return;
 }
 
+if (args is ["--correction-http"])
+{
+    await AdmissionCorrectionHttpTests.OfflineAsync(builder);
+    return;
+}
+
 if (args is ["--menu-http"])
 {
     await MenuHttpTests.RunAsync(builder);
@@ -278,7 +290,7 @@ if (args is ["--exit-history-sql", var exitHistoryPath])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http、--favorites-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --several-topics-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql / --catalog-sql / --exit-history-sql / --favorites-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http、--menu-http、--catalog-http、--correction-http、--favorites-http 或 --exit-history-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --leave-joint-sql / --several-topics-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --statement-sql / --pdf-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql / --statistics-sql / --catalog-sql / --correction-sql / --exit-history-sql / --favorites-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -322,6 +334,7 @@ ResponseTimeTests.CheckReport();
 await ResponseTimeTests.CheckSqlTraceAsync();
 await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
+await AdmissionCorrectionHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
 await ResultReleaseHttpTests.OfflineAsync();
 await ResultReleaseHttpTests.OfflineDisplaysAsync();
