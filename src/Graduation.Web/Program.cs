@@ -103,6 +103,7 @@ public static class Program
                 else
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsync("请先修改密码，再进行其他操作。");
                 }
                 return;
             }

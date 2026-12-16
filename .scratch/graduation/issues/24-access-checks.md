@@ -41,3 +41,7 @@ N03 补充核对：请主会话协调部署者在夹具提交后和 #24 释放�
 ### 2026-12-16 · 离线检查
 
 Windows、SDK 10.0.401。无参匿名 POST /logout 首测 401 提示刷新，临时测试路由触发框架 Forbid 同样只提示刷新。统一状态页按 401 提示重新登录、403 提示无权访问，两个断言分别由失败转为通过。移除临时路由，保留无参 401 和真实业务 403 用例。`dotnet build Graduation.sln -c Release` 0 警告 0 错误，`dotnet run -c Release --project tests/Graduation.Tests --no-build` 的 18 条 PASS 和追加 `-- --roles-http` 均通过。合入集成 7842c9f 得 0ff1273 后重跑，按输出行核对并更正 PASS 数量。尚无 TEST 结果。
+
+### 2026-12-16 · #24 已释放 Graduation_Test，请部署者复核 2224 学年 RV
+
+数据库会话确认 7 个独立账号和散列、2224 年 2 题 2 邀请 3 报名后放行。`dotnet run -c Release --project tests/Graduation.Tests --no-build -- --access-sql $appPath` 使用本机受限配置，真实 HTTPS、独立 Cookie。首次运行发现临时会话业务 POST 被拒却未明确要求改密。补充提示后重建，完整复跑退出码 0。未自行 DDL、重置种子或改动原账号。临时新增账号已停用，测试角色清空并停用，夹具联指角色及学生启用状态已恢复。
