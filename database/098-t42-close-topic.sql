@@ -12,6 +12,8 @@ IF COL_LENGTH(N'dbo.Topic', N'ClosedAt') IS NULL
     ALTER TABLE dbo.Topic ADD ClosedAt datetime2(3) NULL;
 IF COL_LENGTH(N'dbo.Topic', N'ClosedBy') IS NULL
     ALTER TABLE dbo.Topic ADD ClosedBy bigint NULL;
+GO
+-- Constraints compile against columns added in the previous batch.
 IF NOT EXISTS (
     SELECT 1 FROM sys.foreign_keys
     WHERE parent_object_id = OBJECT_ID(N'dbo.Topic') AND name = N'FK_Topic_ClosedBy'
