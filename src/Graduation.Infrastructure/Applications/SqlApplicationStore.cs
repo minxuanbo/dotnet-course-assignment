@@ -28,10 +28,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
         ExecuteAsync<ApplicationList>("dbo.MyApplications", actor, async command =>
         {
             command.Parameters.Add("@Year", SqlDbType.SmallInt).Value = (object?)filter.Year ?? DBNull.Value;
-            command.Parameters.Add("@State", SqlDbType.VarChar, 16).Value = (object?)filter.State ?? DBNull.Value;
-            command.Parameters.Add("@Q", SqlDbType.NVarChar, 120).Value = (object?)filter.Q?.Trim() ?? DBNull.Value;
-            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
-            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+            AddFilter(command, filter);
             using var reader = await command.ExecuteReaderAsync(token);
             var batches = new List<BatchAllowance>();
             while (await reader.ReadAsync(token))
@@ -47,6 +44,44 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                     reader.GetDateTime(4), reader.IsDBNull(5) ? null : reader.GetDateTime(5),
                     reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetInt64(7), (byte[])reader[8]));
             return new(filter, batches, total, rows);
+        }, token);
+
+    private static void AddFilter(SqlCommand command, ApplicationFilter filter)
+    {
+        command.Parameters.Add("@State", SqlDbType.VarChar, 16).Value = (object?)filter.State ?? DBNull.Value;
+        command.Parameters.Add("@Q", SqlDbType.NVarChar, 120).Value = (object?)filter.Q?.Trim() ?? DBNull.Value;
+        command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
+        command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+    }
+
+    public Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason,
+        CancellationToken token) =>
+        ExecuteAsync("dbo.ReviewReject", actor, command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            command.Parameters.Add("@Version", SqlDbType.VarBinary, 8).Value = version;
+            command.Parameters.Add("@Reason", SqlDbType.NVarChar, -1).Value = (object?)reason ?? DBNull.Value;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
+    public Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token) =>
+        ExecuteAsync<Roster>("dbo.ApplicationRoster", actor, async command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
+            AddFilter(command, filter);
+            using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var roster = new Roster(topicId, filter, reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
+                reader.GetString(3), reader.GetInt32(4), reader.GetInt32(5), []);
+            await reader.NextResultAsync(token);
+            string? Text(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+            DateTime? Time(int i) => reader.IsDBNull(i) ? null : reader.GetDateTime(i);
+            while (await reader.ReadAsync(token))
+                roster.Rows.Add(new(reader.GetInt64(0), (byte[])reader[1], reader.GetString(2), reader.GetString(3),
+                    reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7),
+                    Text(8), Time(9), Text(10), Time(11), Time(12), Text(13), Text(14), Time(15), Text(16)));
+            return roster;
         }, token);
 
     private async Task<T> ExecuteAsync<T>(string procedure, SessionKey actor, Func<SqlCommand, Task<T>> execute,
@@ -67,15 +102,16 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
         {
             throw new RegistrationException(e.Number switch
             {
-                51500 => ApplicationFailure.Forbidden,
-                51501 => ApplicationFailure.Invalid,
+                51500 or 51600 => ApplicationFailure.Forbidden,
+                51501 or 51603 => ApplicationFailure.Invalid,
+                51602 => ApplicationFailure.ReviewClosed,
                 51502 => ApplicationFailure.Topic,
                 51503 => ApplicationFailure.Closed,
                 51504 => ApplicationFailure.Admitted,
                 51505 or 2601 or 2627 => ApplicationFailure.Duplicate,
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
-                51509 => ApplicationFailure.Changed,
+                51509 or 51601 => ApplicationFailure.Changed,
                 _ => ApplicationFailure.Unavailable
             });
         }

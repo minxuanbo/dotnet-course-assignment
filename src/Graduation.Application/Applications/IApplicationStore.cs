@@ -3,7 +3,12 @@ using Graduation.Application.Authentication;
 namespace Graduation.Application.Applications;
 
 public sealed record ApplicationFilter(short? Year = null, string? State = null, string? Q = null,
-    int Page = 1, int PageSize = 20);
+    int Page = 1, int PageSize = 20)
+{
+    public bool IsValid => Year is not (< 1 or > 9998) && Q?.Length is not > 120
+        && (State is null || ApplicationList.States.ContainsKey(State))
+        && Page > 0 && PageSize is 10 or 20 or 50;
+}
 
 public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool Open, bool Admitted)
 {
@@ -23,14 +28,27 @@ public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowan
     };
 }
 
+public sealed record RosterRow(long Id, byte[] Version, string StudentNo, string Name, string Major,
+    string Statement, string State, DateTime SubmittedAt, string? Reviewer, DateTime? ReviewedAt,
+    string? RejectReason, DateTime? WithdrawnAt, DateTime? ClosedAt, string? CloseReason,
+    string? ExitTeacher, DateTime? ExitedAt, string? ExitReason);
+
+public sealed record Roster(long TopicId, ApplicationFilter Filter, string Title, int Quota, int Approved,
+    string TopicState, int ReviewState, int Total, List<RosterRow> Rows)
+{
+    public bool CanReview => TopicState == "Published" && ReviewState == 2;
+}
+
 public interface IApplicationStore
 {
+    Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token);
+    Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
 }
 
-public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, Unavailable }
+public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, ReviewClosed, Unavailable }
 
 public sealed class RegistrationException(ApplicationFailure failure) : Exception
 {

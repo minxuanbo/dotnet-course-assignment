@@ -1,0 +1,14 @@
+@using Graduation.Application.Applications
+@model ApplicationFailure
+<link rel="stylesheet" href="~/css/topics.css">
+<section class="topic-panel">
+    <h1>请核对报名名单</h1>
+    <p role="alert">@(Model switch
+    {
+        ApplicationFailure.ReviewClosed => "当前不在审核期内。",
+        ApplicationFailure.Invalid => "不通过理由不能超过 500 字。",
+        ApplicationFailure.Unavailable => "服务暂不可用，请先刷新名单核实结果。",
+        _ => "报名状态已变化，请刷新名单。"
+    })</p>
+    <a asp-action="Index" asp-route-topicId="@ViewContext.RouteData.Values["topicId"]">刷新名单</a>
+</section>

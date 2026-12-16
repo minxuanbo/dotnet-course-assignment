@@ -33,6 +33,10 @@
     }
     <div class="topic-actions">
         <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+        @if (permissions.Contains("roster.read") && permissions.Contains("topic.participating"))
+        {
+            <a href="/topics/@topic.Id/applications">报名名单</a>
+        }
         @if (permissions.Contains("application.mine"))
         {
             <a href="/me/applications">我的报名</a>
