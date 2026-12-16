@@ -63,6 +63,7 @@ public interface IApplicationStore
     Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token);
     Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token);
     Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token);
+    Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, CancellationToken token);
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token);
     Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token);
