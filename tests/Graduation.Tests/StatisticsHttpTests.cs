@@ -111,21 +111,8 @@ internal static class StatisticsHttpTests
                 && export.Content.Headers.ContentDisposition?.FileNameStar?.Contains("2026", StringComparison.Ordinal) == true,
                 "导出应返回带所选学年的 xlsx 下载。");
             await using var stream = await export.Content.ReadAsStreamAsync();
-            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-            var files = archive.Entries.Select(entry => entry.FullName).ToHashSet();
-            Require(files.SetEquals(["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
-                "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml"]), "xlsx 应包含最小有效工作簿部件。");
-            var contentTypes = XDocument.Load(archive.GetEntry("[Content_Types].xml")!.Open());
-            Require(contentTypes.Root!.Elements().Any(element => (string?)element.Attribute("PartName") == "/xl/worksheets/sheet1.xml"),
-                "xlsx 内容类型必须声明工作表。");
-            var sheet = XDocument.Load(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
-            XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-            var rows = sheet.Descendants(ns + "row").ToArray();
-            Require(rows.Length == 4 && rows.All(row => row.Elements(ns + "c").All(cell =>
-                    (string?)cell.Attribute("t") == "inlineStr" && !cell.Elements(ns + "f").Any())),
-                "表头与用户数据必须全部为文本单元格，且不得生成公式。");
-            var values = rows.SelectMany(row => row.Elements(ns + "c")).Select(cell => (string)cell.Element(ns + "is")!.Element(ns + "t")!).ToArray();
-            Require(values.SequenceEqual(["学号", "姓名", "专业", "002026", "李宁", "软件工程",
+            var rows = ReadExportRows(stream);
+            Require(rows.SelectMany(row => row).SequenceEqual(["学号", "姓名", "专业", "002026", "李宁", "软件工程",
                     "2026004", "王晴", "计算机科学与技术", "2026005", "=1+1", "=HYPERLINK(\"https://example.invalid\")"]),
                 "导出内容应仅包含当前未匹配名单且保留前导零与中文。");
             Require(store.LastActor == new SessionKey(2, 1) && store.LastYear == 2026,
@@ -246,6 +233,35 @@ internal static class StatisticsHttpTests
         Console.WriteLine($"PASS #49 管理员按学年读取全局统计（{year}：课题 {result.TopicCount}，"
             + $"报名 {result.ApplicationCount}，录取 {result.AdmittedCount}，参与 {result.ParticipatingCount}）");
 
+        using (var export = await admin.GetAsync($"/statistics/export?year={year}"))
+        {
+            Require(export.StatusCode == HttpStatusCode.OK
+                && export.Content.Headers.ContentType?.MediaType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"TEST 管理员导出应返回 xlsx 200，实际 {(int)export.StatusCode}。");
+            var filename = export.Content.Headers.ContentDisposition?.FileNameStar
+                ?? export.Content.Headers.ContentDisposition?.FileName;
+            Require(filename?.Contains(year.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) == true,
+                "TEST 导出文件名应包含所选学年。");
+            await using var stream = await export.Content.ReadAsStreamAsync();
+            var rows = ReadExportRows(stream);
+            var unmatched = result.Unmatched;
+            Require(rows.Length == unmatched.Count + 1,
+                "TEST 导出数据行数应与 GlobalStatistics 未匹配名单一致。");
+            Require(rows[0].SequenceEqual(["学号", "姓名", "专业"]), "TEST 导出表头必须恰好为学号、姓名、专业。");
+            for (var i = 0; i < unmatched.Count; i++)
+            {
+                var expected = unmatched[i];
+                Require(rows[i + 1].SequenceEqual([expected.StudentNo, expected.DisplayName, expected.Major]),
+                    $"TEST 导出第 {i + 1} 行应逐列等于数据库未匹配名单，且仅含必要字段。");
+            }
+        }
+        Require((await student.GetAsync($"/statistics/export?year={year}")).StatusCode == HttpStatusCode.Forbidden,
+            "TEST S01 请求导出应返回 403。");
+        foreach (var invalid in new[] { "/statistics/export", "/statistics/export?year=9999", "/statistics/export?year=abc" })
+            Require((await admin.GetAsync(invalid)).StatusCode == HttpStatusCode.BadRequest,
+                $"TEST 非法或缺少学年 {invalid} 应返回 400。");
+        Console.WriteLine($"PASS #50 TEST XLSX 与数据库未匹配名单逐行逐列一致（{year}，{result.Unmatched.Count} 行），S01 403，非法或缺少学年 400");
+
         var studentAccount = await auth.FindLoginAsync("S01", default);
         if (studentAccount is null)
             throw new InvalidOperationException("TEST 缺少 S01。");
@@ -263,6 +279,30 @@ internal static class StatisticsHttpTests
         }
         catch (StatisticsException error) when (error.Failure == StatisticsFailure.Forbidden) { }
         Console.WriteLine("PASS #49 GlobalStatistics 独立拒绝无权限学生和错误会话版本");
+    }
+
+    private static string[][] ReadExportRows(Stream stream)
+    {
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        var files = archive.Entries.Select(entry => entry.FullName).ToHashSet();
+        Require(files.SetEquals(["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml"]), "xlsx 应包含最小有效工作簿部件。");
+        var contentTypes = XDocument.Load(archive.GetEntry("[Content_Types].xml")!.Open());
+        Require(contentTypes.Root!.Elements().Any(element => (string?)element.Attribute("PartName") == "/xl/worksheets/sheet1.xml"),
+            "xlsx 内容类型必须声明工作表。");
+        var sheet = XDocument.Load(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var rows = sheet.Descendants(ns + "row").ToArray();
+        Require(rows.All(row => row.Elements(ns + "c").Count() == 3
+                && row.Elements(ns + "c").All(cell =>
+                    (string?)cell.Attribute("t") == "inlineStr" && !cell.Elements(ns + "f").Any()
+                    && cell.Element(ns + "is")?.Element(ns + "t") is not null)),
+            "每行必须恰好三列，所有单元格必须为 inlineStr 且不含公式。");
+        var values = rows.Select(row => row.Elements(ns + "c")
+            .Select(cell => (string)cell.Element(ns + "is")!.Element(ns + "t")!).ToArray()).ToArray();
+        Require(values.Length > 0 && values[0].SequenceEqual(["学号", "姓名", "专业"]),
+            "工作表表头必须恰好为学号、姓名、专业。");
+        return values;
     }
 
     private sealed class FakeStore : IStatisticsStore
