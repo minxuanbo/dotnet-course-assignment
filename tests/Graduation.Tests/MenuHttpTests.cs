@@ -21,7 +21,7 @@ internal static class MenuHttpTests
         var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
 
         using var student = await SignInAsync(address, "student", accounts.Password);
-        await MenuAsync(student, "/workspace", "/topics", "/me/applications", "/me/result");
+        await MenuAsync(student, "/workspace", "/topics", "/me/applications", "/me/favorites", "/me/result");
         using var admin = await SignInAsync(address, "admin", accounts.Password);
         await MenuAsync(admin, "/workspace", "/users", "/roles", "/batches", "/topics");
         using var teacher = await SignInAsync(address, "teacher", accounts.Password);
@@ -60,7 +60,7 @@ internal static class MenuHttpTests
         {
             HashSet<string>? permissions = key switch
             {
-                (1, 1) => ["account.self", "topic.catalog", "application.mine", "result.mine"],
+                (1, 1) => ["account.self", "topic.catalog", "application.mine", "favorite.manage", "result.mine"],
                 (2, 1) => ["account.self", "user.read", "user.create", "role.manage", "role.grant", "batch.manage", "topic.catalog", .. ExtraPermissions],
                 (3, 1) => ["account.self", "topic.participating", "topic.publish", "invite.respond", "result.advisees", .. ExtraPermissions],
                 _ => null
