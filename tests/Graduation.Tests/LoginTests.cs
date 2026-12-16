@@ -4,9 +4,11 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
-if (args is ["--race-sql", var racePath, var suite, var output] && suite is "rounds" or "edges")
+if (args is [var raceCommand, var racePath, var suite, var output]
+    && (raceCommand == "--race-sql" && suite is "rounds" or "edges"
+        || raceCommand == "--race28-sql" && suite is "rounds" or "edges" or "ordered" or "joint"))
 {
-    try { await TransactionRaceTests.RunAsync(racePath,suite,output); }
+    try { await TransactionRaceTests.RunAsync(racePath, suite, output, raceCommand == "--race28-sql"); }
     catch (Microsoft.Data.SqlClient.SqlException e)
     {
         Console.Error.WriteLine($"SQL {e.Number}，行 {e.LineNumber}");
