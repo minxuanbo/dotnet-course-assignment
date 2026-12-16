@@ -16,6 +16,16 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement,
+        CancellationToken token) =>
+        ExecuteAsync("dbo.EditApplicationStatement", actor, command =>
+        {
+            command.Parameters.Add("@ApplicationId", SqlDbType.BigInt).Value = applicationId;
+            command.Parameters.Add("@Version", SqlDbType.VarBinary, -1).Value = version;
+            command.Parameters.Add("@Statement", SqlDbType.NVarChar, -1).Value = statement;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
     public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) =>
         ExecuteAsync("dbo.WithdrawApplication", actor, command =>
         {
