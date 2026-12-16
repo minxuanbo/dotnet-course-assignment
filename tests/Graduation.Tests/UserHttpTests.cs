@@ -28,7 +28,7 @@ internal static partial class UserHttpTests
         Console.WriteLine("PASS #09 匿名用户授权读写均被拒");
     }
 
-    public static async Task RunAsync(string path, bool testRoles = false)
+    public static async Task RunAsync(string path, string command)
     {
         var secrets = AuthSecrets.Read(path);
         Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
@@ -49,6 +49,13 @@ internal static partial class UserHttpTests
         using var admin = Create(address);
         using var signedIn = await SignInAsync(admin, "admin", secrets.Passwords["admin"]);
         Require(signedIn.StatusCode == HttpStatusCode.SeeOther, "管理员登录失败。");
+        if (command == "--access-sql")
+        {
+            await AccessAsync(admin, address, secrets, logs, app.Configuration);
+            await UserRolesAsync(admin, address, secrets.ConnectionString);
+            return;
+        }
+        var testRoles = command == "--user-roles-sql";
         try
         {
             await using var connection = new SqlConnection(secrets.ConnectionString);
