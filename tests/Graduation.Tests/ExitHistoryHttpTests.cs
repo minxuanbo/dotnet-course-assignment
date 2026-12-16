@@ -385,8 +385,9 @@ internal static class ExitHistoryHttpTests
         public Task ApproveAsync(SessionKey actor, long topicId, long applicationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task RejectAsync(SessionKey actor, long topicId, long applicationId, byte[] version, string? reason, CancellationToken token) => throw new NotSupportedException();
         public Task<Roster> RosterAsync(SessionKey actor, long topicId, ApplicationFilter filter, CancellationToken token) => throw new NotSupportedException();
-        public Task SubmitAsync(SessionKey actor, long topicId, string statement, CancellationToken token) => throw new NotSupportedException();
-        public Task EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, CancellationToken token) => throw new NotSupportedException();
+        public Task SubmitAsync(SessionKey actor, long topicId, string statement, Guid? pdfKey, CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> EditStatementAsync(SessionKey actor, long applicationId, byte[] version, string statement, Guid? pdfKey, CancellationToken token) => throw new NotSupportedException();
+        public Task<Guid?> PdfKeyAsync(SessionKey actor, long applicationId, CancellationToken token) => throw new NotSupportedException();
         public Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token) => throw new NotSupportedException();
         public Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token) => throw new NotSupportedException();
         public Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token) => throw new NotSupportedException();
