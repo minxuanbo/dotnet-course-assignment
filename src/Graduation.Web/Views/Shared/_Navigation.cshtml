@@ -10,12 +10,14 @@
         ("/permissions", "权限点维护", Model.Contains("permission.manage")),
         ("/batches", "批次管理", Model.Contains("batch.manage")),
         ("/admissions", "录取更正", Model.Contains("admission.correct")),
+        ("/statistics", "全局统计", Model.Contains("statistics.read")),
         ("/exit-history", "退出记录", Model.Contains("exit.read")),
         ("/topics", "课题目录", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
         ("/topics/new", "发布课题", Model.Contains("topic.publish")),
         ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),
         ("/me/advisees", "我指导的学生", Model.Contains("result.advisees")),
         ("/me/applications", "我的报名", Model.Contains("application.mine")),
+        ("/me/favorites", "我的收藏", Model.Contains("favorite.manage")),
         ("/me/result", "我的毕设", Model.Contains("result.mine"))
     };
     var visible = links.Where(link => link.Visible).ToArray();

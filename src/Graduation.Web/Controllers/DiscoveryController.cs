@@ -1,3 +1,5 @@
+using Graduation.Application.Authentication;
+using Graduation.Application.Favorites;
 using Graduation.Application.Topics;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -5,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Graduation.Web.Controllers;
 
 [Route("topics")]
-public sealed class DiscoveryController(ITopicStore store) : Controller
+public sealed class DiscoveryController(ITopicStore store, IFavoriteStore favorites) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] TopicFilter filter, CancellationToken token)
@@ -29,11 +31,21 @@ public sealed class DiscoveryController(ITopicStore store) : Controller
     {
         try
         {
-            return View(await store.DetailsAsync(CookieSessionEvents.ReadKey(User)!.Value, id, token));
+            var actor = CookieSessionEvents.ReadKey(User)!.Value;
+            var details = await store.DetailsAsync(actor, id, token);
+            if (details.WithdrawnAt is null
+                && HttpContext.Features.Get<AccountSession>()?.Permissions.Contains("favorite.manage") == true)
+                details = details with { IsFavorite = await favorites.IsFavoriteAsync(actor, id, token) };
+            return View(details);
         }
         catch (TopicException error)
         {
             return Failure(error);
+        }
+        catch (FavoriteException error)
+        {
+            return error.Failure == FavoriteFailure.Forbidden
+                ? Forbid() : StatusCode(StatusCodes.Status503ServiceUnavailable, "收藏服务暂不可用，请稍后刷新重试。");
         }
     }
 
