@@ -17,7 +17,7 @@ IF @LockResult < 0 THROW 51001, 'Graduation write lock unavailable.', 1;
 IF EXISTS (SELECT 1 FROM dbo.Batch WHERE SchoolYear = 2647)
     THROW 52702, 'Reserved fixture year already exists; clean it or choose another reserved year.', 1;
 
-DECLARE @People TABLE (N int PRIMARY KEY, Login nvarchar(64), Id bigint NULL);
+DECLARE @People TABLE (N int PRIMARY KEY, Login nvarchar(64) COLLATE Latin1_General_100_CI_AS, Id bigint NULL);
 INSERT @People(N,Login) SELECT CONVERT(int,[key]), CONCAT('fixture47-', [key]) FROM OPENJSON(@FixtureHashes);
 IF EXISTS (SELECT 1 FROM @People p JOIN dbo.Account a ON a.Login = p.Login)
     THROW 52703, 'fixture47 accounts already exist; run the fixture cleanup first.', 1;
