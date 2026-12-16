@@ -170,6 +170,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
                 51509 or 51601 => ApplicationFailure.Changed,
+                51510 => ApplicationFailure.TopicClosed,
                 _ => ApplicationFailure.Unavailable
             });
         }

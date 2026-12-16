@@ -123,6 +123,12 @@ if (args is ["--change-sql", var changePath])
     return;
 }
 
+if (args is ["--close-topic-sql", var closeTopicPath])
+{
+    await CloseTopicHttpTests.RunSqlAsync(closeTopicPath);
+    return;
+}
+
 if (args is ["--reply-sql", var replySecretPath])
 {
     await ReplyHttpTests.RunSqlAsync(replySecretPath);
@@ -188,7 +194,7 @@ if (args is ["--menu-http"])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
+    throw new ArgumentException("无库 HTTP 测试可用无参数、--roles-http 或 --menu-http，也可传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --access-sql / --invite-sql / --discovery-sql / --reply-sql / --joint-sql / --change-sql / --close-topic-sql / --apply-sql / --withdraw-sql / --roster-sql / --advisees-sql / --approve-sql / --exit-sql / --result-sql 和本机秘密文件路径。");
 
 await using var app = WebProgram.Build(builder);
 app.Urls.Add("http://127.0.0.1:0");
@@ -209,6 +215,8 @@ await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.InvalidStatementAsync();
+await CloseTopicHttpTests.AnonymousRequiresLoginAsync(client);
+await CloseTopicHttpTests.InvalidRequestAsync();
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 ResponseTimeTests.CheckReport();

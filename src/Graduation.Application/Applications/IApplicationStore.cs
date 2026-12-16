@@ -70,7 +70,7 @@ public interface IApplicationStore
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
 }
 
-public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, ReviewClosed, Unavailable }
+public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, ReviewClosed, Unavailable, TopicClosed }
 
 public sealed class RegistrationException(ApplicationFailure failure) : Exception
 {
