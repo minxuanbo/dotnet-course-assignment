@@ -29,6 +29,16 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task TransferLeadAsync(SessionKey actor, long topicId, long invitationId, byte[] invitationVersion,
+        byte[] topicVersion, CancellationToken token) => ExecuteAsync("dbo.TransferLead", actor, command =>
+        {
+            command.Parameters.Add("@TopicId", SqlDbType.BigInt).Value = topicId;
+            command.Parameters.Add("@InvitationId", SqlDbType.BigInt).Value = invitationId;
+            command.Parameters.Add("@InvitationVersion", SqlDbType.VarBinary, -1).Value = invitationVersion;
+            command.Parameters.Add("@TopicVersion", SqlDbType.VarBinary, -1).Value = topicVersion;
+            return command.ExecuteNonQueryAsync(token);
+        }, token);
+
     public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) =>
         ExecuteAsync("dbo.InvitationInbox", actor, async command =>
         {
@@ -68,11 +78,12 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
             await using var reader = await command.ExecuteReaderAsync(token);
             await reader.ReadAsync(token);
             var rows = new List<InvitationRow>();
-            var list = new InvitationList(query, reader.GetString(0), reader.GetInt32(1), rows);
+            var list = new InvitationList(query, reader.GetString(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), rows);
             await reader.NextResultAsync(token);
             while (await reader.ReadAsync(token))
                 rows.Add(new InvitationRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4)));
+                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+                    reader.IsDBNull(5) ? null : reader.GetFieldValue<byte[]>(5)));
             return list;
         }, token);
 
@@ -256,6 +267,7 @@ public sealed class SqlTopicStore(string? sql) : ITopicStore
                 51701 => TopicFailure.Withdrawn,
                 51702 => TopicFailure.InviteeUnavailable,
                 51801 => TopicFailure.InvitationChanged,
+                51803 => TopicFailure.LeadTransferChanged,
                 51401 => TopicFailure.InvalidBatch,
                 51402 => TopicFailure.InvalidMajors,
                 51403 => TopicFailure.InvalidFields,

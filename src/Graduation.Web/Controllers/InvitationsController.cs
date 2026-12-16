@@ -54,6 +54,37 @@ public sealed class InvitationsController(ITopicStore store) : Controller
         }
     }
 
+    [HttpPost("invitations/{invitationId:long}/transfer")]
+    public async Task<IActionResult> Transfer([FromRoute] long id, [FromRoute] long invitationId,
+        [FromForm] string? invitationVersion, [FromForm] string? topicVersion,
+        [FromForm] bool confirmed, CancellationToken token)
+    {
+        if (!confirmed || ReadVersion(invitationVersion) is not { } invitationRv
+            || ReadVersion(topicVersion) is not { } topicRv)
+            return BadRequest("请确认移交，并刷新页面获取有效版本。");
+        try
+        {
+            await store.TransferLeadAsync(Actor, id, invitationId, invitationRv, topicRv, token);
+            Response.Headers.Location = Url.Action(nameof(DiscoveryController.Details), "Discovery", new { id });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (TopicException error) when (error.Failure == TopicFailure.LeadTransferChanged)
+        {
+            return Conflict("课题或联指状态已变化，请刷新后重新确认移交。");
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
+    private static byte[]? ReadVersion(string? value)
+    {
+        var bytes = new byte[8];
+        return value?.Length == 16 && Convert.FromHexString(value.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
+            ? bytes : null;
+    }
+
     private IActionResult Failure(TopicException error)
     {
         if (error.Failure == TopicFailure.Forbidden)

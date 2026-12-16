@@ -26,3 +26,6 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+- 2026-12-16：已实现事务内移交。`database/107-transfer-lead.sql` 新增持久化前后主指导及 UTC 时间记录、移交过程，并为联指邀请列表返回邀请与课题 rowversion。过程沿用 `Graduation.Write.v1`，复核现任主指导会话/权限、目标教师启用状态/响应权限/当前 Accepted 邀请及 TopicScope；同一事务结束原邀请、替换 `Topic.LeadId` 并写历史。失败回滚；旧主指导不自动建联指。邀请页要求明确勾选确认，旧页面操作由原数据库过程按当前 LeadId/TopicScope 重新鉴权。
+- 离线证据：`dotnet build Graduation.sln -c Release` 通过（6 项目，0 错误、0 警告）；`dotnet run --project tests/Graduation.Tests -c Release` 通过全部无数据库 HTTP/离线验收；`dotnet run --project tests/Graduation.Tests -c Release -- --transfer-lead-offline database/107-transfer-lead.sql` 通过锁、资格/版本复核、事务顺序及历史契约检查；`dotnet test Graduation.sln -c Release --no-build` 成功（解决方案未发现 xUnit/NUnit 测试项）。未部署脚本、未连接数据库；SQL Server 实际部署及并发运行验收待数据库环境。

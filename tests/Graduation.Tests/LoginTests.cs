@@ -23,6 +23,12 @@ if (args is ["--race-check"])
     return;
 }
 
+if (args is ["--transfer-lead-offline", var transferMigration])
+{
+    TransferLeadOfflineTests.Run(transferMigration);
+    return;
+}
+
 if (args is ["--verify-test-target", var targetPath])
 {
     try

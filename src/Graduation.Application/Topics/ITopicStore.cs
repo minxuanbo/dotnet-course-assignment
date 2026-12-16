@@ -14,9 +14,9 @@ public sealed record Publication(string Title, string Summary, string Requiremen
 
 public sealed record InvitationQuery(long TopicId, bool Candidates, string Search, int Page, int PageSize);
 
-public sealed record InvitationRow(long Id, string Name, string EmployeeNo, string? State, DateTime? SentAt);
+public sealed record InvitationRow(long Id, string Name, string EmployeeNo, string? State, DateTime? SentAt, byte[]? Version);
 
-public sealed record InvitationList(InvitationQuery Query, string Title, int Total, IReadOnlyList<InvitationRow> Rows);
+public sealed record InvitationList(InvitationQuery Query, string Title, int Total, byte[] TopicVersion, IReadOnlyList<InvitationRow> Rows);
 
 public sealed record InboxQuery(string? Q = null, int Page = 1, int PageSize = 20)
 {
@@ -50,6 +50,7 @@ public interface ITopicStore
 {
     Task RespondAsync(SessionKey actor, long invitationId, byte[] version, bool accept, CancellationToken token);
     Task LeaveJointAsync(SessionKey actor, long invitationId, byte[] version, CancellationToken token);
+    Task TransferLeadAsync(SessionKey actor, long topicId, long invitationId, byte[] invitationVersion, byte[] topicVersion, CancellationToken token);
     Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token);
     Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token);
     Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token);
@@ -64,7 +65,7 @@ public interface ITopicStore
     Task<Publication> ReadPublicationAsync(SessionKey actor, long id, CancellationToken token);
 }
 
-public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Changed, Withdrawn, InviteeUnavailable, InvitationChanged, Unavailable }
+public enum TopicFailure { Forbidden, InvalidBatch, InvalidMajors, InvalidFields, Changed, Withdrawn, InviteeUnavailable, InvitationChanged, LeadTransferChanged, Unavailable }
 
 public sealed class TopicException(TopicFailure failure) : Exception
 {
