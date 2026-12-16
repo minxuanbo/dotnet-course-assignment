@@ -1,0 +1,260 @@
+{
+  "browser": "Edge",
+  "version": "159.0.4402.55",
+  "year": 8530,
+  "prefix": "A28-8530",
+  "measurements": [
+    {
+      "page": "P13-accepted",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P12-invite",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P08-published",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P02-users",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P04-grant",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P03-roles",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P05-batch",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P01-password",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P09-empty",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P06-filter",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P07-detail",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P06-narrow",
+      "width": 390,
+      "height": 844,
+      "client": 390,
+      "scroll": 390
+    },
+    {
+      "page": "P06-empty",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V10-published-A",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V07-published-B",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P09-withdrawn",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P09-double",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-pending",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V10-pending",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V21-pending",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-approved",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P09-invalidated",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-conflict",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P07-full",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V10-approved",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V21-approved",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-confirm",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-released",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P09-after-exit",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P11-exited",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V10-exited",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P10-replaced",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P11-result",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P14-主指导",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "P14-联合指导",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    },
+    {
+      "page": "V10-replaced",
+      "width": 1366,
+      "height": 768,
+      "client": 1366,
+      "scroll": 1366
+    }
+  ]
+}

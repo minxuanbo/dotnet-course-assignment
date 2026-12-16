@@ -4,9 +4,11 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
-if (args is ["--race-sql", var racePath, var suite, var output] && suite is "rounds" or "edges")
+if (args is [var raceCommand, var racePath, var suite, var output]
+    && (raceCommand == "--race-sql" && suite is "rounds" or "edges"
+        || raceCommand == "--race28-sql" && suite is "rounds" or "edges" or "ordered" or "joint"))
 {
-    try { await TransactionRaceTests.RunAsync(racePath,suite,output); }
+    try { await TransactionRaceTests.RunAsync(racePath, suite, output, raceCommand == "--race28-sql"); }
     catch (Microsoft.Data.SqlClient.SqlException e)
     {
         Console.Error.WriteLine($"SQL {e.Number}，行 {e.LineNumber}");
@@ -18,6 +20,23 @@ if (args is ["--race-sql", var racePath, var suite, var output] && suite is "rou
 if (args is ["--race-check"])
 {
     TransactionRaceTests.CheckEvidence();
+    return;
+}
+
+if (args is ["--verify-test-target", var targetPath])
+{
+    try
+    {
+        var target = Graduation.Infrastructure.Authentication.GraduationSqlConnection.ForCourseDatabase(
+            AuthSecrets.Read(targetPath).ConnectionString);
+        Require(target.InitialCatalog == "Graduation_Test", "目标不是 Graduation_Test。");
+        Console.WriteLine("PASS SQL Client 离线确认目标 Graduation_Test，启用加密与证书验证");
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"FAIL SQL Client 离线目标检查（{error.GetType().Name}）。");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 
@@ -49,9 +68,9 @@ if (args is ["--approve-sql", var approvalPath, .. var options] && options is []
     return;
 }
 
-if (args is ["--advisees-sql", var adviseesPath])
+if (args is ["--advisees-sql", var adviseesPath, .. var adviseesOptions] && adviseesOptions is [] or ["--read-only"])
 {
-    await AdviseesHttpTests.RunSqlAsync(adviseesPath);
+    await AdviseesHttpTests.RunSqlAsync(adviseesPath, adviseesOptions.Length > 0);
     return;
 }
 
@@ -67,7 +86,7 @@ if (args is ["--apply-sql", var applyPath])
     return;
 }
 
-if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" or "--user-roles-sql" or "--access-sql")
+if (args is [var userCommand, var userSecrets] && userCommand is "--users-sql" or "--user-roles-sql" or "--access-sql" or "--access28-sql")
 {
     await UserHttpTests.RunAsync(userSecrets, userCommand);
     return;
@@ -144,7 +163,7 @@ if (args is ["--batch-sql", var batchSecretPath])
     return;
 }
 
-if (args is [var command, var secretPath] && command is "--sql" or "--password-sql" or "--first-password-sql")
+if (args is [var command, var secretPath] && command is "--sql" or "--password-sql" or "--first-password-sql" or "--auth28-sql")
 {
     await AuthSqlHttpTests.RunAsync(secretPath, command);
     return;

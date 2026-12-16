@@ -4,7 +4,7 @@ using Graduation.Infrastructure.Authentication;
 using Microsoft.Data.SqlClient;
 using static AuthHttpClient;
 
-internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection right, StreamWriter log)
+internal sealed partial class TransactionRaceTests(SqlConnection left, SqlConnection right, StreamWriter log, bool followup)
 {
     public static void CheckEvidence()
     {
@@ -30,11 +30,16 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
     private record Student(long Id, int Pending);
     private record Invite(long Id, string State, string RV);
     private record App(long Id, long StudentId, string State, string RV, long? ReviewedBy, DateTime? ApprovedAt,
-        DateTime? ClosedAt, string? CloseReason, long? TriggerId, long? ExitedBy, DateTime? ExitedAt, int History);
+        DateTime? ClosedAt, string? CloseReason, long? TriggerId, long? ExitedBy, DateTime? ExitedAt, int History)
+    {
+        public DateTime? ReviewedAt { get; init; }
+        public string? ExitReason { get; init; }
+    }
     private record Topic(long Id, string Label, int SchoolYear, int WishLimit, string State, int Quota, long LeadId,
         string RV, int Approved)
     {
         // SQL Server omits empty child collections in this FOR JSON projection.
+        public string? Title { get; init; }
         public App[] Apps { get; init; } = [];
         public Invite[] Invites { get; init; } = [];
     }
@@ -47,20 +52,26 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
 
     private async Task<Snapshot> Read(int round)
     {
-        using var command = new SqlCommand("EXEC dbo.Race23Snapshot @round", left);
+        using var command = new SqlCommand(followup ? "EXEC dbo.Race28Snapshot @round" : "EXEC dbo.Race23Snapshot @round", left);
         command.Parameters.AddWithValue("@round", round);
         var data = JsonSerializer.Deserialize<Snapshot>((string)(await command.ExecuteScalarAsync())!)!;
         Require(data.Violations == 0 && data.Topics.All(t => t.Approved == t.Apps.Count(a => a.State == "Approved")),
-            $"第 {round} 轮全库主指导、名额、撤题或计数异常。");
+            $"第 {round} 轮主指导、名额、撤题或计数异常。");
+        if (followup)
+            Require(data.Topics.Length == (round == 0 ? 12 : 7)
+                && data.Topics.All(t => t.SchoolYear is >= 8533 and <= 8535 && t.Title == $"R28-{round}-{t.Label}"),
+                "续验只使用 8533–8535 的 R28- 夹具。");
         return data;
     }
 
-    private static async Task<int> Call(SqlConnection db, FormattableString sql)
+    private static async Task<int> Call(SqlConnection db, FormattableString sql,
+        SqlTransaction? transaction = null, CancellationToken ct = default)
     {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         var names = sql.GetArguments().Select((value, i) => command.Parameters.AddWithValue($"@p{i}", value).ParameterName);
         command.CommandText = string.Format(sql.Format, names.ToArray<object>());
-        try { await command.ExecuteNonQueryAsync(); return 0; }
+        try { await command.ExecuteNonQueryAsync(ct); return 0; }
         catch (SqlException ex) { return ex.Number; }
     }
 
@@ -78,8 +89,8 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
         return await Task.WhenAll(first, second);
     }
 
-    // The deployed snapshot returns eight Windows-1252 characters for CONVERT(varchar(16), RV, 2).
-    private static byte[] VersionBytes(string rv) =>
+    // The previous fixture can return eight Windows-1252 characters. The new projection casts to binary first.
+    private static byte[] VersionBytes(string rv) => rv.Length == 16 ? Convert.FromHexString(rv) :
         System.Text.CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetBytes(rv);
 
     private static FormattableString Approve(Topic t, int index = 0, long? actor = null) =>
@@ -101,7 +112,7 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
         var start = await Read(n);
         var s = start.Students;
         Require(s.Length == 5 && start.Topics.Length == 7 && start.Topics.All(t => t.WishLimit == 3
-            && t.SchoolYear == 2223 && t.Quota == 1 && t.Apps.All(a => a.State == "Pending"))
+            && t.SchoolYear == (followup ? 8533 : 2223) && t.Quota == 1 && t.Apps.All(a => a.State == "Pending"))
             && start["C"].Invites.Single().State == "Accepted" && s[3].Pending == 0 && s[4].Pending == 1,
             $"第 {n} 轮需要全新夹具。");
         Require(start["A"].Apps.Length == 1 && start["B"].Apps.Length == 1 && start["C"].Apps.Length == 2
@@ -142,18 +153,24 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
         }
     }
 
-    public static async Task RunAsync(string path, string suite, string output)
+    public static async Task RunAsync(string path, string suite, string output, bool followup)
     {
         var config = GraduationSqlConnection.ForCourseDatabase(AuthSecrets.Read(path).ConnectionString);
         Require(config.InitialCatalog == "Graduation_Test", "仅限独占 Graduation_Test。");
+        if (suite == "joint")
+        {
+            using var report = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write)) { AutoFlush = true };
+            await JointWorkflow(path, report);
+            return;
+        }
         using var a = new SqlConnection(config.ConnectionString);
         using var b = new SqlConnection(config.ConnectionString);
         await Task.WhenAll(a.OpenAsync(), b.OpenAsync());
         Require(a.ServerProcessId != b.ServerProcessId && a.Database == "Graduation_Test" && b.Database == a.Database,
             "需要两个独立测试会话。");
         using var writer = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write)) { AutoFlush = true };
-        var tests = new TransactionRaceTests(a, b, writer);
-        tests.Save(new { suite, utc = DateTime.UtcNow, spid = new[] { a.ServerProcessId, b.ServerProcessId }, a.ServerVersion });
+        var tests = new TransactionRaceTests(a, b, writer, followup);
+        tests.Save(new { suite, followup, utc = DateTime.UtcNow, spid = new[] { a.ServerProcessId, b.ServerProcessId }, a.ServerVersion });
         if (suite == "rounds")
         {
             for (int n = 1; n <= 100; n++)
@@ -162,13 +179,22 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
                 if (n % 10 == 0) Console.WriteLine($"PASS X02/X03/X04 × 4 {n}/100");
             }
         }
+        else if (suite == "ordered")
+        {
+            await tests.OrderedChanges(Path.GetDirectoryName(Path.GetFullPath(output))!);
+        }
         else
         {
             var start = await tests.Read(0);
+            if (followup)
+                Require(start["A"].Apps.Single().State == "Pending" && start["C"].Apps.Single().State == "Pending"
+                    && start["F"].Apps.Single().State == "Approved" && start["L"].Apps.All(a => a.State == "Pending")
+                    && start["J"].Invites.Length == 0 && start["K"].Invites.Length == 0, "边界续验需要新的 0 轮。");
             await tests.Faults(path, start);
             await tests.CrossYear(start);
             await tests.Invitations(start);
-            await tests.Changes(start);
+            if (!followup)
+                await tests.Changes(start);
         }
         tests.Save(new { passed = suite, utc = DateTime.UtcNow });
     }
@@ -181,13 +207,19 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
         using var joint = Create(address);
         async Task<string> Login(HttpClient client, int n)
         {
-            using var login = await SignInAsync(client, $"fixture23-{n}", password);
+            using var login = await SignInAsync(client, $"{(followup ? "A28-race" : "fixture23")}-{n}", password);
             Require((int)login.StatusCode == 303, $"教师 {n} 登录失败。");
             using var page = await client.GetAsync("/workspace");
             return await TokenAsync(page);
         }
         var token = await Login(lead, 0);
         var other = await Login(joint, 1);
+        if (followup)
+        {
+            using var student = Create(address);
+            var studentToken = await Login(student, 5);
+            await ExitAndJointBoundaries(before, lead, joint, student, token, other, studentToken);
+        }
         async Task<int> Post(Topic topic, int i = 0)
         {
             var row = topic.Apps[i];
@@ -276,6 +308,16 @@ internal sealed class TransactionRaceTests(SqlConnection left, SqlConnection rig
         Require(released["C"].Approved == 0 && reopen == 0 && end["C"].Apps.Single(a => a.StudentId == s[2].Id).State == "Pending"
             && start["F"].Approved == 1 && old == 0 && late == 51503 && end["F"].Approved == 0
             && end["F"].Apps.Single().State == "Exited", "退出仅释放余量，不重开报名窗口。");
+        if (followup)
+        {
+            var repeat = await Call(left, Exit(end["F"], start.Lead));
+            var afterRepeat = await Read(0);
+            Require(repeat == 51601 && afterRepeat["F"].Apps.Single() == end["F"].Apps.Single()
+                && exited.ExitReason == "线下确认" && exited.ReviewedAt == accepted.ReviewedAt,
+                "V17 已退出记录须拒绝重放并保留审核信息。");
+            Save(new { test = "V17-repeat", repeat, before = end["F"], after = afterRepeat["F"] });
+            Console.WriteLine("PASS V17 已退出记录以最新版本重复退出 51601，审核与退出字段保持");
+        }
         Console.WriteLine("PASS X06/X07 跨年失效、重复退出、G1、禁报、满额与截止");
     }
 

@@ -4,7 +4,7 @@ using static AuthHttpClient;
 
 internal static class AdviseesHttpTests
 {
-    public static async Task RunSqlAsync(string path)
+    public static async Task RunSqlAsync(string path, bool readOnly)
     {
         var (host, address, password) = await TopicHttpTests.StartAsync(path);
         await using var app = host;
@@ -66,6 +66,7 @@ internal static class AdviseesHttpTests
         var before = await Page(teacher, exitQuery);
         if (before.Contains("共 1 条"))
         {
+            Require(!readOnly, "只读复查要求退出样本已结束，未执行退出。");
             Require(before.Contains("<td>fixture22-19</td>"), "只允许操作 #22 独立退出样本。");
             var id = TopicId(before, "退出");
             using var roster = await teacher.GetAsync($"/topics/{id}/applications?q=fixture22-19");
