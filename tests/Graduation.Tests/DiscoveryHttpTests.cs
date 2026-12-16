@@ -15,21 +15,21 @@ internal static class DiscoveryHttpTests
         Console.WriteLine("PASS 匿名访问目录及详情需登录");
     }
 
-    private static async Task<string> ReadAsync(HttpClient client, string url)
+    internal static async Task<string> ReadAsync(HttpClient client, string url)
     {
         using var response = await client.GetAsync(url);
-        Require(response.IsSuccessStatusCode, $"读取目录或详情实际为 {(int)response.StatusCode}。");
+        Require(response.IsSuccessStatusCode, $"GET {url} 实际为 {(int)response.StatusCode}。");
         return await HtmlAsync(response);
     }
 
-    private static string Link(string html, string label)
+    internal static string Link(string html, string label)
     {
         var link = Regex.Match(html, $"href=\"([^\"]+)\"[^>]*>{label}</a>");
         Require(link.Success, $"缺少{label}链接。");
         return link.Groups[1].Value;
     }
 
-    private static string Option(string html, string name)
+    internal static string Option(string html, string name)
     {
         var option = Regex.Match(html, $"<option[^>]*value=\"([0-9]+)\"[^>]*>{name}");
         Require(option.Success, $"缺少{name}选项。");

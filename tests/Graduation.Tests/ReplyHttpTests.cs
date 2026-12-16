@@ -179,7 +179,7 @@ internal static class ReplyHttpTests
         return (id.Groups[1].Value, version.Groups[1].Value);
     }
 
-    private static async Task<HttpResponseMessage> ReplyAsync(HttpClient client, (string Id, string Version) reply,
+    internal static async Task<HttpResponseMessage> ReplyAsync(HttpClient client, (string Id, string Version) reply,
         string action, string token, string q = "")
     {
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -190,9 +190,9 @@ internal static class ReplyHttpTests
         return await client.PostAsync($"{Inbox}/{reply.Id}/{action}?q={q}&pageSize=10", form);
     }
 
-    private static async Task InviteAsync(HttpClient lead, string topic)
+    internal static async Task InviteAsync(HttpClient lead, string topic, string employee = "F17-B")
     {
-        using var candidates = await lead.GetAsync($"{topic}/candidates?q=F17-B");
+        using var candidates = await lead.GetAsync($"{topic}/candidates?q={employee}");
         using var sent = await SendAsync(lead, topic, CandidateId(await HtmlAsync(candidates)), await TokenAsync(candidates));
         Require(sent.StatusCode == HttpStatusCode.SeeOther, $"发送新邀请失败，返回 {(int)sent.StatusCode}。");
     }
