@@ -34,11 +34,12 @@
 
 **真实 TEST 验收（待数据库负责人执行）**　仅对 `Graduation_Test` 执行。部署前 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 复核顺序；再按 `001-auth-schema.sql` → `101-audit-log.sql` → 重部署 `010-role-permissions.sql`、`015-user-management.sql`、`025-user-roles.sql`、`050-applications.sql`、`055-withdraw-application.sql`、`060-roster-reject.sql`、`065-review-approve.sql`、`070-record-exit.sql`、`075-topic-change.sql`、`096-t36-application-pdf.sql`、`098-t42-close-topic.sql`。按部署器方式以 GO 分批、逐脚本事务运行，101 末批绑定受限应用登录。
 
-- 用三个独立新密码产生 Identity hash，按 reader/business/student 顺序赋给 `@FixtureHashes`，在 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixture.sql`。Fixture 会因目标库错误、哈希重复/已存在或 fixture41 命名空间非空而拒绝执行。
-- 将相同明文密码写入权限受限的本机 JSON 秘密文件 `Passwords`（键为 `fixture41-reader`、`fixture41-business`、`fixture41-student`），并填写 TEST 连接串。运行 `dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release -- --audit-log-sql <秘密文件绝对路径>`。
-- 验收结束先保存结果，再于 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixtureCleanup.sql`；核对 `fixture41-%` 账号、2441 批次、专属课题/报名/角色/专业及由 fixture 操作者产生的日志均已移除。
+- 用五个独立新密码产生 Identity hash，按 reader/business/admin/teacher/student 顺序赋给 `@FixtureHashes`，在 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixture.sql`。Fixture 会因目标库错误、哈希重复/已存在或 fixture41 命名空间非空而拒绝执行。reader 仅有 `audit.read`；business 仅有 `topic.catalog` 且不能查日志；admin 加入内置“管理员”角色；teacher 与 student 分别仅获得本验收所需的课题/审核/退出及目录/报名权限。
+- 将五个相同明文密码写入权限受限的本机 JSON 秘密文件 `Passwords`，键为 `fixture41-reader`、`fixture41-business`、`fixture41-admin`、`fixture41-teacher`、`fixture41-student`，并填写 TEST 连接串。运行 `dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release -- --audit-log-sql <秘密文件绝对路径>`。
+- 该命令使用 SQL store 和公共过程执行真实角色创建/改权、课题发布/编辑/撤回、报名提交/撤回、审核通过/不通过、退出；每次成功后由 reader 的 `SqlAuditLogStore` 按动作、对象和操作者核对总数与记录。还验证筛选分页/空态、business/student 拒绝、坏会话 SQL 拒绝、敏感元数据字段以及旧退出/撤题字段。回滚项在受限应用连接同一连接内 `BEGIN TRAN` 后成功调用 `dbo.SubmitApplication` 再 `ROLLBACK`，之后用公共报名/审计查询确认无业务变更和成功日志，不直接插入 AuditLog。
+- 验收结束先保存结果，再于 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixtureCleanup.sql`；脚本按 2441 批次清除本次所有课题、报名、邀请及专业，删除 fixture41 账号作为操作者的日志、角色关系和角色，并清除五个账号及教师/学生资料。核对 `fixture41-%`、2441 和相关日志均无残留。
 
-本次新增入口实际校验登录、真实日志读取和复合筛选分页、无权限业务账号/学生拒绝、SQL 坏会话拒绝、日志敏感列缺失、旧退出/撤题字段仍存在及显式回滚。离线测试和代码检查通过，但 TEST 尚未运行；该入口目前未驱动账号/角色/用户授权/课题/报名/审核/退出的真实成功写流程，也未实测 fixture 部署与清理。部署后仍须使用相应既有 HTTP SQL 入口逐个完成成功写动作并核对对应 `AuditLog` 行，不能将当前结果视为两项验收条件通过。验收条件保持未勾选。
+本次入口增加真实业务成功写入及逐条审计查询验证。TEST 仍须数据库代理实际部署、执行、保存证据并清理；本代理不连接数据库，故不勾选验收条件。
 
 ### 2026-12-16 · 补充 TEST 入口和隔离 fixture
 

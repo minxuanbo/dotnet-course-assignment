@@ -1,8 +1,14 @@
 using System.Net;
 using Microsoft.Data.SqlClient;
-using Graduation.Application.Audit;
 using Graduation.Application.Authentication;
 using Graduation.Application.Users;
+using Graduation.Application.Audit;
+using Graduation.Application.Topics;
+using Graduation.Application.Applications;
+using Graduation.Infrastructure.Audit;
+using Graduation.Infrastructure.Topics;
+using Graduation.Infrastructure.Applications;
+using Graduation.Infrastructure.Roles;
 using Graduation.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +23,7 @@ internal static class AuditLogHttpTests
         var secrets = AuthSecrets.Read(secretPath);
         var sql = Graduation.Infrastructure.Authentication.GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString);
         Require(sql.InitialCatalog == "Graduation_Test", "#41 SQL 验收只允许 Graduation_Test。");
-        foreach (var login in new[] { "fixture41-reader", "fixture41-business", "fixture41-student" })
+        foreach (var login in new[] { "fixture41-reader", "fixture41-business", "fixture41-admin", "fixture41-teacher", "fixture41-student" })
             Require(secrets.Passwords.ContainsKey(login), $"秘密文件缺少 {login} 密码。");
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -39,7 +45,7 @@ internal static class AuditLogHttpTests
         var html = await HtmlAsync(page);
         Require(page.StatusCode == HttpStatusCode.OK && html.Contains("新建账号")
             && html.Contains("account#") && html.Contains("下一页"), "真实 SQL 日志查询/分页失败。");
-        using var filtered = await reader.GetAsync("/audit-log?op=fixture41-reader&from=2026-12-15T00%3A00&to=2026-12-17T00%3A00&action=account.create&obj=account%23&page=2&pageSize=10");
+        using var filtered = await reader.GetAsync("/audit-log?op=fixture41-admin&from=2026-12-15T00%3A00&to=2026-12-17T00%3A00&action=account.create&obj=account%23&page=2&pageSize=10");
         Require(filtered.StatusCode == HttpStatusCode.OK, "真实 SQL 组合筛选失败。");
         using var noMatch = await reader.GetAsync("/audit-log?op=no-such-fixture41-user");
         Require(noMatch.StatusCode == HttpStatusCode.OK && (await HtmlAsync(noMatch)).Contains("没有符合条件的记录"), "筛选空态失败。");
@@ -53,22 +59,109 @@ internal static class AuditLogHttpTests
             Require(denied.StatusCode == HttpStatusCode.Forbidden, $"{login} 不应读取日志。");
         }
 
+        var auth = new Graduation.Infrastructure.Authentication.SqlAccountAuthStore(secrets.ConnectionString);
+        async Task<SessionKey> Actor(string login)
+        {
+            var account = await auth.FindLoginAsync(login, default) ?? throw new InvalidOperationException($"缺少 {login}。");
+            return new(account.Account.Id, account.SessionVersion);
+        }
+        var admin = await Actor("fixture41-admin");
+        var teacher = await Actor("fixture41-teacher");
+        var student = await Actor("fixture41-student");
+        var logStore = new SqlAuditLogStore(secrets.ConnectionString);
+        async Task CheckLog(string action, string type, long id, string operatorLogin)
+        {
+            var result = await logStore.ListAsync(await Actor("fixture41-reader"),
+                new AuditLogFilter(Operator: operatorLogin, Action: action, Object: $"{type}#", PageSize: 10), default);
+            Require(result.Total >= 1 && result.Rows.Any(row => row.OperatorLogin == operatorLogin
+                && row.Action == action && row.ObjectType == type && row.ObjectId == id),
+                $"真实动作日志缺失或对象不符：{action} {type}#{id} by {operatorLogin}。");
+        }
+        var roles = new SqlRoleStore(secrets.ConnectionString);
+        var createdRole = "fixture41-run-" + Guid.NewGuid().ToString("N");
+        await roles.SaveAsync(admin, createdRole, null, true, null, default);
+        var rolePage = await roles.ListAsync(admin, createdRole, 1, 10, default);
+        var role = rolePage.Roles.Single(item => item.Name == createdRole);
+        await CheckLog("role.create", "role", role.Id, "fixture41-admin");
+        var roleDetails = await roles.ReadAsync(admin, role.Id, true, default);
+        await roles.SavePermissionsAsync(admin, role.Id, roleDetails.Version, ["topic.catalog"], default);
+        await CheckLog("role.permissions", "role", role.Id, "fixture41-admin");
+
+        var topicStore = new SqlTopicStore(secrets.ConnectionString);
+        var options = await topicStore.OptionsAsync(teacher, default);
+        var batchId = options.Batches.Single(item => item.Year == 2441).Id;
+        var majorId = options.Majors.Single(item => item.Name == "fixture41-验收专业").Id;
+        var marker = "fixture41-" + Guid.NewGuid().ToString("N");
+        var editableId = await topicStore.PublishAsync(teacher, batchId,
+            new(marker + "-withdraw", "fixture", "fixture", 3, [majorId]), default);
+        var published = await topicStore.DetailsAsync(teacher, editableId, default);
+        await topicStore.EditAsync(teacher, editableId, published.LeadVersion!,
+            new(marker + "-edited", "fixture edited", "fixture", 3, [majorId]), default);
+        await CheckLog("topic.edit", "topic", editableId, "fixture41-teacher");
+        var edited = await topicStore.DetailsAsync(teacher, editableId, default);
+        await topicStore.WithdrawAsync(teacher, editableId, edited.LeadVersion!, "fixture41", default);
+        await CheckLog("topic.withdraw", "topic", editableId, "fixture41-teacher");
+
+        var apps = new SqlApplicationStore(secrets.ConnectionString);
+        async Task<(long Topic, long Application)> Submit(string suffix)
+        {
+            var topicId = await topicStore.PublishAsync(teacher, batchId,
+            new(marker + suffix, "fixture", "fixture", 3, [majorId]), default);
+            await apps.SubmitAsync(student, topicId, "fixture41 statement", null, default);
+            var roster = await apps.RosterAsync(teacher, topicId, new(PageSize: 10), default);
+            return (topicId, roster.Rows.Single().Id);
+        }
+        var withdrawal = await Submit("-withdrawal");
+        var my = await apps.MineAsync(student, new Graduation.Application.Applications.ApplicationFilter(PageSize: 10), default);
+        var withdrawalRow = my.Rows.Single(row => row.Id == withdrawal.Application);
+        await apps.WithdrawAsync(student, withdrawal.Application, withdrawalRow.Version, default);
+        await CheckLog("application.submit", "application", withdrawal.Application, "fixture41-student");
+        await CheckLog("application.withdraw", "application", withdrawal.Application, "fixture41-student");
+        var rollbackTopic = await topicStore.PublishAsync(teacher, batchId,
+            new(marker + "-rollback", "fixture", "fixture", 3, [majorId]), default);
+        var beforeRollback = await logStore.ListAsync(await Actor("fixture41-reader"),
+            new AuditLogFilter(Operator: "fixture41-student", Action: "application.submit", PageSize: 10), default);
+        await using (var rollbackConnection = new SqlConnection(secrets.ConnectionString))
+        {
+            await rollbackConnection.OpenAsync();
+            await using var rollback = new SqlCommand("BEGIN TRAN; EXEC dbo.SubmitApplication @UserId,@SessionVersion,@TopicId,@Statement,NULL; ROLLBACK;", rollbackConnection);
+            rollback.Parameters.AddWithValue("@UserId", student.UserId);
+            rollback.Parameters.AddWithValue("@SessionVersion", student.Version);
+            rollback.Parameters.AddWithValue("@TopicId", rollbackTopic);
+            rollback.Parameters.AddWithValue("@Statement", "rollback fixture statement");
+            await rollback.ExecuteNonQueryAsync();
+        }
+        var rolledBackApps = await apps.MineAsync(student, new Graduation.Application.Applications.ApplicationFilter(Q: marker + "-rollback", PageSize: 10), default);
+        var rollbackLog = await logStore.ListAsync(await Actor("fixture41-reader"),
+            new AuditLogFilter(Operator: "fixture41-student", Action: "application.submit", PageSize: 10), default);
+        Require(rolledBackApps.Total == 0 && rollbackLog.Total == beforeRollback.Total,
+            "真实 SubmitApplication 外层回滚后报名状态和成功日志均应未变。");
+        var rejection = await Submit("-reject");
+        var rejectedRow = (await apps.RosterAsync(teacher, rejection.Topic, new(PageSize: 10), default)).Rows.Single();
+        await apps.RejectAsync(teacher, rejection.Topic, rejection.Application, rejectedRow.Version, "fixture41", default);
+        await CheckLog("review.reject", "application", rejection.Application, "fixture41-teacher");
+        var approval = await Submit("-approve");
+        var approvalRow = (await apps.RosterAsync(teacher, approval.Topic, new(PageSize: 10), default)).Rows.Single();
+        await apps.ApproveAsync(teacher, approval.Topic, approval.Application, approvalRow.Version, default);
+        await CheckLog("review.approve", "application", approval.Application, "fixture41-teacher");
+        var approved = (await apps.RosterAsync(teacher, approval.Topic, new(PageSize: 10), default)).Rows.Single();
+        await apps.RecordExitAsync(teacher, approval.Topic, approval.Application, approved.Version, true, "fixture41", default);
+        await CheckLog("application.exit", "application", approval.Application, "fixture41-teacher");
+
         await using (var connection = new SqlConnection(secrets.ConnectionString))
         {
             await connection.OpenAsync();
-            await using var rollback = new SqlCommand("BEGIN TRAN; INSERT dbo.AuditLog(OperatorId,ActionCode,ObjectType,ObjectId) SELECT Id,'account.create','account',9223372036854770000 FROM dbo.Account WHERE Login='fixture41-reader'; ROLLBACK; SELECT COUNT(*) FROM dbo.AuditLog WHERE ObjectId=9223372036854770000;", connection);
-            Require(Convert.ToInt32(await rollback.ExecuteScalarAsync()) == 0, "事务回滚后不应留下审计记录。");
             await using var badSession = new SqlCommand("EXEC dbo.AuditLogList @UserId,@Version", connection);
             badSession.Parameters.AddWithValue("@UserId", -1L);
             badSession.Parameters.AddWithValue("@Version", -1);
             try { await badSession.ExecuteNonQueryAsync(); throw new InvalidOperationException("坏会话未被 SQL 拒绝。"); }
             catch (SqlException error) when (error.Number == 51070) { }
             await using var metadata = new SqlCommand("SELECT COL_LENGTH('dbo.AuditLog','Password'),COL_LENGTH('dbo.AuditLog','Token'),COL_LENGTH('dbo.AuditLog','Statement'),COL_LENGTH('dbo.Application','ExitedAt'),COL_LENGTH('dbo.Topic','WithdrawnAt')", connection);
-            await using var row = await metadata.ExecuteReaderAsync();
-            Require(await row.ReadAsync() && row.IsDBNull(0) && row.IsDBNull(1) && row.IsDBNull(2)
-                && !row.IsDBNull(3) && !row.IsDBNull(4), "日志敏感字段或原有退出/撤题字段检查失败。");
+            await using var metadataRow = await metadata.ExecuteReaderAsync();
+            Require(await metadataRow.ReadAsync() && metadataRow.IsDBNull(0) && metadataRow.IsDBNull(1) && metadataRow.IsDBNull(2)
+                && !metadataRow.IsDBNull(3) && !metadataRow.IsDBNull(4), "日志敏感字段或原有退出/撤题字段检查失败。");
         }
-        Console.WriteLine("PASS #41 TEST SQL 实际登录、授权、查询筛选分页、拒绝与回滚检查；业务写入动作须按部署票逐项执行验收。");
+        Console.WriteLine("PASS #41 TEST SQL 实际角色、课题、报名、审核、退出写入及日志对应；回滚、拒绝、元数据和旧字段检查通过。");
     }
 
     public static async Task RunOfflineAsync()

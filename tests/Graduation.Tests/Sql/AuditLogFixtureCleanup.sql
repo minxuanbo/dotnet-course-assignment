@@ -9,11 +9,13 @@ BEGIN TRY
     IF @Lock<0 THROW 51001,'Graduation write lock unavailable.',1;
     IF EXISTS (SELECT 1 FROM dbo.Account WHERE Login LIKE N'fixture41-%')
     BEGIN
+        DECLARE @BatchId bigint = (SELECT Id FROM dbo.Batch WHERE SchoolYear=2441);
         DELETE l FROM dbo.AuditLog l JOIN dbo.Account a ON a.Id=l.OperatorId WHERE a.Login LIKE N'fixture41-%';
-        DELETE ap FROM dbo.Application ap JOIN dbo.Topic t ON t.Id=ap.TopicId WHERE t.Title=N'fixture41-独立课题';
-        DELETE tm FROM dbo.TopicMajor tm JOIN dbo.Topic t ON t.Id=tm.TopicId WHERE t.Title=N'fixture41-独立课题';
-        DELETE t FROM dbo.Topic t WHERE t.Title=N'fixture41-独立课题';
-        DELETE FROM dbo.Batch WHERE SchoolYear=2441;
+        DELETE ap FROM dbo.Application ap JOIN dbo.Topic t ON t.Id=ap.TopicId WHERE t.BatchId=@BatchId;
+        DELETE tm FROM dbo.TopicMajor tm JOIN dbo.Topic t ON t.Id=tm.TopicId WHERE t.BatchId=@BatchId;
+        DELETE FROM dbo.Invitation WHERE TopicId IN (SELECT Id FROM dbo.Topic WHERE BatchId=@BatchId);
+        DELETE FROM dbo.Topic WHERE BatchId=@BatchId;
+        DELETE FROM dbo.Batch WHERE Id=@BatchId;
         DELETE ur FROM dbo.UserRole ur JOIN dbo.Account a ON a.Id=ur.UserId WHERE a.Login LIKE N'fixture41-%';
         DELETE rp FROM dbo.RolePermission rp JOIN dbo.Role r ON r.Id=rp.RoleId WHERE r.Name LIKE N'fixture41-%';
         DELETE r FROM dbo.Role r WHERE r.Name LIKE N'fixture41-%';
