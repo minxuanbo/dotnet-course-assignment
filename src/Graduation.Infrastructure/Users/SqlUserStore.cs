@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Graduation.Application.Authentication;
 using Graduation.Application.Users;
 using Graduation.Infrastructure.Authentication;
@@ -57,6 +58,29 @@ public sealed class SqlUserStore(string? configuration) : IUserStore
             command.Parameters.Add("@EmployeeNo", SqlDbType.NVarChar, -1).Value = (object?)user.EmployeeNo ?? DBNull.Value;
             command.Parameters.Add("@RoleId", SqlDbType.BigInt).Value = (object?)user.RoleId ?? DBNull.Value;
             command.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, -1).Value = hash;
+            return command.ExecuteNonQueryAsync(ct);
+        }, ct);
+
+    public Task<UserRoles> RolesAsync(SessionKey actor, long id, CancellationToken ct) =>
+        ExecuteAsync("dbo.UserRoles", actor, async command =>
+        {
+            command.Parameters.Add("@TargetId", SqlDbType.BigInt).Value = id;
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            await reader.ReadAsync(ct);
+            var user = new UserRoles(reader.GetString(0), reader.GetString(1), reader.GetBoolean(2),
+                Convert.ToHexString(reader.GetFieldValue<byte[]>(3)), []);
+            await reader.NextResultAsync(ct);
+            while (await reader.ReadAsync(ct))
+                user.Roles.Add(new RoleChoice(reader.GetInt64(0), reader.GetString(1), reader.GetBoolean(2), reader.GetBoolean(3)));
+            return user;
+        }, ct);
+
+    public Task SaveRolesAsync(SessionKey actor, long id, byte[] version, long[] roleIds, CancellationToken ct) =>
+        ExecuteAsync("dbo.SaveUserRoles", actor, command =>
+        {
+            command.Parameters.Add("@TargetId", SqlDbType.BigInt).Value = id;
+            command.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = version;
+            command.Parameters.Add("@RoleIds", SqlDbType.NVarChar, -1).Value = JsonSerializer.Serialize(roleIds);
             return command.ExecuteNonQueryAsync(ct);
         }, ct);
 

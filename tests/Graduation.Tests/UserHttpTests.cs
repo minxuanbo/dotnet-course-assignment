@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 using static AuthHttpClient;
 using WebProgram = Graduation.Web.Program;
 
-internal static class UserHttpTests
+internal static partial class UserHttpTests
 {
     public static async Task AnonymousRequiresLoginAsync(HttpClient client)
     {
@@ -20,13 +20,19 @@ internal static class UserHttpTests
         using var write = await client.PostAsync("/users", null);
         Require(write.StatusCode == HttpStatusCode.Unauthorized, "匿名用户新建账号应返回 401。");
         Console.WriteLine("PASS #06 匿名检索和新建用户均被拒");
+        using var roles = await client.GetAsync("/users/1/roles");
+        Require(roles.StatusCode == HttpStatusCode.Redirect && roles.Headers.Location?.AbsolutePath == "/login",
+            $"匿名查看用户授权应跳转登录，实际 {(int)roles.StatusCode}。");
+        using var save = await client.PostAsync("/users/1/roles", null);
+        Require(save.StatusCode == HttpStatusCode.Unauthorized, "匿名保存用户授权应返回 401。");
+        Console.WriteLine("PASS #09 匿名用户授权读写均被拒");
     }
 
-    public static async Task RunAsync(string path)
+    public static async Task RunAsync(string path, bool testRoles = false)
     {
         var secrets = AuthSecrets.Read(path);
         Require(GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString).InitialCatalog == "Graduation_Test",
-            "#06 仅允许使用 Graduation_Test。");
+            "用户管理验收仅允许使用 Graduation_Test。");
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
@@ -47,15 +53,27 @@ internal static class UserHttpTests
         {
             await using var connection = new SqlConnection(secrets.ConnectionString);
             await connection.OpenAsync();
-            await using var check = new SqlCommand("""
+            await using var check = new SqlCommand(testRoles ? """
+                SELECT COUNT(*) FROM sys.procedures
+                WHERE name IN ('UserRoles','SaveUserRoles')
+                  AND HAS_PERMS_BY_NAME('dbo.' + name,'OBJECT','EXECUTE') = 1
+                """ : """
                 SELECT COUNT(*) FROM sys.procedures
                 WHERE name IN ('UserList','UserCreateOptions','UserCreate','UserChange')
                   AND HAS_PERMS_BY_NAME('dbo.' + name,'OBJECT','EXECUTE') = 1
                 """, connection);
             var count = (int)(await check.ExecuteScalarAsync())!;
-            Require(count == 4, $"015 的过程执行权已就绪 {count}/4，请核对部署。");
+            if (testRoles)
+                Require(count == 2, $"025 的过程执行权已就绪 {count}/2，请核对部署。");
+            else
+                Require(count == 4, $"015 的过程执行权已就绪 {count}/4，请核对部署。");
         }
-        catch (SqlException error) { throw new InvalidOperationException($"#06 部署检查 SQL 错误 {error.Number}。"); }
+        catch (SqlException error) { throw new InvalidOperationException($"用户管理验收 SQL 错误 {error.Number}。"); }
+        if (testRoles)
+        {
+            await UserRolesAsync(admin, address, secrets.ConnectionString);
+            return;
+        }
         using var list = await admin.GetAsync("/users?q=admin&enabled=true&pageSize=10");
         Require(list.StatusCode == HttpStatusCode.OK, $"管理员检索用户应返回 200，实际 {(int)list.StatusCode}。");
         var html = await HtmlAsync(list);

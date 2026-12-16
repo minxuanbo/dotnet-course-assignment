@@ -31,3 +31,9 @@
 ## Comments
 
 完成后追加实际结果、验证环境和脱敏证据。
+
+### 2026-12-16 · 025 脚本就绪，请主会话协调部署
+
+- #09 专用工作树 `graduation-09/dotnet-course-assignment` 的 [025-user-roles.sql](../../../database/025-user-roles.sql) 已就绪。仅部署到 `Graduation_Test`，SQL Server 2022、兼容级别 ≥ 130、快照隔离 ON。沿用 001–003、Grant-AppPermissions、010、Grant-RolePermissions、015；020 用于真实批次页验收。无需重跑前置脚本或种子。
+- 请在同一个事务按独立行 GO 顺序执行 3 批，遇错回滚。前两批无参数，末批仅绑定 `@AppLogin`（NVarChar 128，现有受限应用数据库用户名）。仅授予 dbo.UserRoles 和 dbo.SaveUserRoles 的 EXECUTE。无种子或基表变更。本票不执行 DDL。
+- 初始基线与集成均为 `a3e1946`，#06–#08 三票已验收。Release 红灯实测匿名授权页 404，受限 HTTPS 管理员检索页缺少授权链接。

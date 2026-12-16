@@ -233,26 +233,26 @@ internal static class RoleHttpTests
         return client;
     }
 
-    private static async Task CreateRoleAsync(HttpClient client, string name)
+    internal static async Task CreateRoleAsync(HttpClient client, string name)
     {
         var form = await ReadFormAsync(client, "/roles/new");
         using var response = await SubmitAsync(client, "/roles", form, ("Name", name));
         SeeOther(response, "/roles", "新建角色");
     }
 
-    private static async Task SetRoleAsync(HttpClient client, string edit, RoleForm form, string name, bool enabled)
+    internal static async Task SetRoleAsync(HttpClient client, string edit, RoleForm form, string name, bool enabled)
     {
         using var response = await SubmitAsync(client, edit, form, ("Name", name), ("Enabled", enabled ? "true" : "false"));
         SeeOther(response, "/roles", "修改角色");
     }
 
-    private static async Task SavePermissionsAsync(HttpClient client, string url, RoleForm form, params string[] selected)
+    internal static async Task SavePermissionsAsync(HttpClient client, string url, RoleForm form, params string[] selected)
     {
         using var response = await SubmitAsync(client, url, form, selected.Select(code => ("Permissions", code)).ToArray());
         SeeOther(response, url, "保存角色权限");
     }
 
-    private static async Task AssertSelectedAsync(HttpClient client, string url, params string[] expected)
+    internal static async Task AssertSelectedAsync(HttpClient client, string url, params string[] expected)
     {
         var html = await ReadAsync(client, url);
         var selected = Regex.Matches(html, """<input[^>]+name="Permissions"[^>]+value="([^"]+)"[^>]+checked[^>]*>""")
@@ -260,7 +260,7 @@ internal static class RoleHttpTests
         Require(selected.SetEquals(expected), "刷新后勾选的权限必须与保存的集合完全一致。");
     }
 
-    private static async Task<string> FindRoleAsync(HttpClient client, string name)
+    internal static async Task<string> FindRoleAsync(HttpClient client, string name)
     {
         var list = await ReadAsync(client, $"/roles?q={Uri.EscapeDataString(name)}");
         var match = Regex.Match(list, $"""<th scope="row">{Regex.Escape(name)}</th>\s*<td>[^<]*</td>\s*<td>\s*<a href="(/roles/\d+)/edit" """.TrimEnd());
@@ -277,13 +277,13 @@ internal static class RoleHttpTests
         return await HtmlAsync(response);
     }
 
-    private static async Task ExpectGetAsync(HttpClient client, string url, HttpStatusCode expected)
+    internal static async Task ExpectGetAsync(HttpClient client, string url, HttpStatusCode expected)
     {
         using var response = await client.GetAsync(url);
         Require(response.StatusCode == expected, $"角色验收 GET {url} 预期 {(int)expected}，实际 {(int)response.StatusCode}。");
     }
 
-    private static async Task<RoleForm> ReadFormAsync(HttpClient client, string url)
+    internal static async Task<RoleForm> ReadFormAsync(HttpClient client, string url)
     {
         using var response = await client.GetAsync(url);
         Require(response.StatusCode == HttpStatusCode.OK, $"角色表单 {url} 预期 200，实际 {(int)response.StatusCode}。");
@@ -292,7 +292,7 @@ internal static class RoleHttpTests
         return new RoleForm(token, version.Success ? version.Groups[1].Value : null);
     }
 
-    private static async Task<HttpResponseMessage> SubmitAsync(HttpClient client, string url, RoleForm form,
+    internal static async Task<HttpResponseMessage> SubmitAsync(HttpClient client, string url, RoleForm form,
         params (string Name, string Value)[] values)
     {
         var fields = values.Select(pair => KeyValuePair.Create(pair.Name, pair.Value)).ToList();
