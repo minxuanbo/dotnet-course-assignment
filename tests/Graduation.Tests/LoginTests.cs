@@ -21,6 +21,16 @@ if (args is ["--race-check"])
     return;
 }
 
+if (args is ["--ui26-host", var uiPath])
+{
+    var (host, address, _) = await TopicHttpTests.StartAsync(uiPath);
+    await using var site = host;
+    Console.WriteLine(address);
+    await Console.In.ReadLineAsync();
+    await site.StopAsync();
+    return;
+}
+
 if (args is ["--result-sql", var resultPath])
 {
     await ResultHttpTests.RunSqlAsync(resultPath);
