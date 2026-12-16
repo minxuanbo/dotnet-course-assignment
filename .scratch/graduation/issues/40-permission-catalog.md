@@ -4,7 +4,7 @@
 
 **Blocked by:** [#28 逐项验收官方必做范围](28-baseline-acceptance.md)
 
-**Status:** 实现及离线验证完成，待独占 TEST 验收
+**Status:** done
 
 **范围**　官方选做 · 官方选做 · 基线验收后按需纳入  
 **需求**　A4 · T3 · P03  
@@ -15,8 +15,8 @@
 
 ## 验收条件
 
-- [ ] 权限码不重复，说明可更新。停用点不再授予能力，不能停掉最后一个授权维护入口。
-- [ ] 新增清单项不会自动开放未绑定动作。仅获授权者能维护，旧会话按更新后的集合判定。
+- [x] 权限码不重复，说明可更新。停用点不再授予能力，不能停掉最后一个授权维护入口。
+- [x] 新增清单项不会自动开放未绑定动作。仅获授权者能维护，旧会话按更新后的集合判定。
 
 ## 交接
 
@@ -34,8 +34,15 @@
 - 运行 `dotnet.exe tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`，无参数 22 项、`--catalog-http` 2 项、`--menu-http` 3 项、`--roles-http` 1 项、`--race-check` 1 项通过。最后一项仅复核既有竞争证据。
 - [目录 HTTP 测试](../../../tests/Graduation.Tests/PermissionCatalogTests.cs) 首轮新增页 404、非法新增 404、列表 GET 405，逐项实现后通过。账号和目录使用内存夹具，实际经过登录、防伪校验、Cookie、MVC 授权和 Razor。验证匿名跳转、非法码与缺版本 400、缺防伪令牌 400、存储不可用 503、筛选及编辑后 303 与回显。已登录管理员移除维护码后，即使持有角色授权和相似权限码，菜单仍隐藏，目录读写和旧表单均返回 403。
 
-### 待验证
+### 2026-12-16 · 真实 TEST 数据库验收（由 db agent 执行）
 
-指定 db agent 确认尚无 #40 独占 TEST 窗口，已向其交付脚本、哈希、参数与清理范围。本工作树未连接数据库或执行 DDL。两条验收均涉及真实数据库，暂不勾选。未做浏览器交互验收。
+以下结果由指定 db agent 在隔离 `Graduation_Test` 库执行并回报，本工作树未自行连接数据库或执行 DDL。验收时核对的提交、脚本、测试源码和 Release DLL 哈希均与上节一致。
 
-由 db agent 在获准独占后部署并复跑 092，核对过程授权和幂等性，再用上述 Release 测试入口加 `--catalog-sql <TEST 应用秘密文件>`。验证重复码及旧版本 409、说明与启停持久化、无绑定的新码、学生拒绝、两个维护入口回滚，以及同一会话批次读写撤权和恢复。各 HTTP 写入独立提交，测试在 finally 恢复批次权限。结束时核对 `batch.manage`、`role.grant`、`permission.manage` 原状态，按测试输出的精确 `extra.<guid>` 清理新增无绑定测试点。
+- 部署前 TEST 空闲（其他会话/事务为 0）。`Permission` 尚无 `Enabled`/`RV`，`PermissionList`/`PermissionSave` 不存在，共 26 个权限点且 `extra.*` 为 0。
+- 092 经固定证书连接和隐藏 SA 输入按 `self-managed` 6 批部署，末批绑定 `@AppLogin=graduation_test_app`。同一参数再次部署成功；权限点总数 26→27，复跑未重置说明、角色绑定或 RV。受限应用仍仅持有对象级 `EXECUTE`，授权数 37→39，新增 `dbo.PermissionList` 和 `dbo.PermissionSave`，无表 DML 授权。`permission.manage` 为启用、说明“维护权限点”、仅绑定管理员角色；`role.grant` 与 `batch.manage` 原绑定保留。
+- db agent 使用上述 Release 测试入口执行 `--catalog-sql <TEST 应用秘密文件>`，退出码 0，耗时 9583 ms。两项实测输出均 PASS：
+  - `PASS #40 新增、重复码拒绝、修改后重新查询和旧版本冲突`。
+  - `PASS #40 保护两处维护入口、旧会话批次读写撤权和重新启用`。
+- 测试新增 `extra.564e73e440c24663b551b0c10442247c`，核对说明更新为“更新后的说明”、状态停用且无角色绑定。db agent 仅删除该精确权限点行；终态共 27 个权限点、`extra.*` 为 0。`batch.manage` 恢复为启用、说明“维护批次”、绑定 3 个角色，`role.grant` 与 `permission.manage` 保持启用并仅绑定管理员。终态其他会话/事务及本会话事务均为 0，TEST 已释放空闲。未触碰其他库或 Dev/Demo。
+
+两条验收均有真实数据库实测支持，已勾选。证据范围为离线认证 HTTP 回归与真实 TEST 数据库验收，未单独进行人工浏览器交互验收。
