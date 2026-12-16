@@ -41,6 +41,16 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
         }
     }
 
+    [HttpPost("/me/applications/{id:long}/statement")]
+    [RequiresPermission("application.submit")]
+    public Task<IActionResult> EditStatement([FromRoute] long id, [FromForm] byte[]? version,
+        [FromForm] string? statement, CancellationToken token)
+    {
+        if (id <= 0 || version?.Length != 8 || !ModelState.IsValid)
+            return Task.FromResult<IActionResult>(BadRequest("请刷新我的报名后再修改陈述。"));
+        return SaveStatement(id, statement, version, token);
+    }
+
     [HttpPost("/me/applications/{id:long}/withdraw")]
     [RequiresPermission("application.withdraw")]
     public async Task<IActionResult> Withdraw([FromRoute] long id, [FromForm] byte[]? version,
@@ -74,7 +84,10 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
 
     [HttpPost("/topics/{id:long}/applications")]
     [RequiresPermission("application.submit")]
-    public async Task<IActionResult> Submit([FromRoute] long id, [FromForm] string? statement, CancellationToken token)
+    public Task<IActionResult> Submit([FromRoute] long id, [FromForm] string? statement, CancellationToken token)
+        => SaveStatement(id, statement, null, token);
+
+    private async Task<IActionResult> SaveStatement(long id, string? statement, byte[]? version, CancellationToken token)
     {
         var value = statement?.ReplaceLineEndings("\n").Trim();
         if (string.IsNullOrEmpty(value) || value.Length > 2000)
@@ -86,6 +99,11 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
         {
             try
             {
+                if (version is not null)
+                {
+                    await store.EditStatementAsync(Actor, id, version, value, token);
+                    return BackToList("个人陈述已更新。", Request.QueryString);
+                }
                 await store.SubmitAsync(Actor, id, value, token);
                 return BackToList("报名已提交，等待审核。");
             }
@@ -103,6 +121,7 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
                     ApplicationFailure.Invalid => "请填写不超过 2000 字的个人陈述。",
                     ApplicationFailure.Topic => "课题未发布或已撤回。",
                     ApplicationFailure.Closed => "当前未开放报名，请核对报名时间。",
+                    ApplicationFailure.Changed => "报名状态或陈述已变化，请刷新我的报名后再试。",
                     ApplicationFailure.Admitted => "已有通过记录，不能再次报名。",
                     ApplicationFailure.Duplicate => "已报过该课题，不能重复报名。",
                     ApplicationFailure.Limit => "本批次待审志愿已达上限。",
@@ -112,6 +131,7 @@ public sealed class ApplicationsController(IApplicationStore store) : Controller
             }
         }
         ViewData["Statement"] = statement;
-        return View(id);
+        ViewData["Version"] = version;
+        return View("Submit", id);
     }
 }

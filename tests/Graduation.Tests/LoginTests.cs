@@ -80,6 +80,12 @@ if (args is ["--roster-sql", var rosterPath])
     return;
 }
 
+if (args is ["--statement-sql", var statementPath])
+{
+    await StatementHttpTests.RunSqlAsync(statementPath);
+    return;
+}
+
 if (args is ["--apply-sql", var applyPath])
 {
     await ApplicationHttpTests.RunSqlAsync(applyPath);
@@ -196,6 +202,7 @@ await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
+await ApplicationHttpTests.InvalidStatementAsync();
 await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 await RosterHttpTests.AnonymousRequiresLoginAsync(client);
 ResponseTimeTests.CheckReport();
