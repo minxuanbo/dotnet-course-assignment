@@ -76,6 +76,25 @@ public sealed record AdviseeRow(short Year, string Title, bool IsLead, string St
 
 public sealed record AdviseeList(AdviseeFilter Filter, List<AdviseeTopic> Topics, int Total, List<AdviseeRow> Rows);
 
+public sealed record ExitHistoryFilter(
+    string? Topic = null, string? Handler = null, DateTime? From = null, DateTime? To = null,
+    int Page = 1, int PageSize = 20)
+{
+    private static readonly DateTime BeijingMinimum = new(1, 1, 1, 8, 0, 0);
+
+    public bool IsValid => Topic?.Length is not > 120 && Handler?.Length is not > 80
+        && Page > 0 && PageSize is 10 or 20 or 50
+        && (From is null || From >= BeijingMinimum)
+        && (To is null || To >= BeijingMinimum)
+        && (From is null || To is null || From <= To);
+}
+
+public sealed record ExitHistoryRow(long ApplicationId, string StudentNo, string StudentName,
+    string TopicTitle, string HandlerName, string HandlerNo, DateTime ExitedAt, string Reason,
+    DateTime ApprovedAt);
+
+public sealed record ExitHistory(ExitHistoryFilter Filter, int Total, List<ExitHistoryRow> Rows);
+
 public interface IApplicationStore
 {
     Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed, string reason,
@@ -88,6 +107,7 @@ public interface IApplicationStore
     Task WithdrawAsync(SessionKey actor, long applicationId, byte[] version, CancellationToken token);
     Task<MyResult?> ResultAsync(SessionKey actor, CancellationToken token);
     Task<AdviseeList> AdviseesAsync(SessionKey actor, AdviseeFilter filter, CancellationToken token);
+    Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token);
     Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token);
     Task<AdmissionCorrectionList> AdmissionCorrectionsAsync(SessionKey actor, AdmissionCorrectionFilter filter,
         CancellationToken token);

@@ -131,6 +131,29 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             return command.ExecuteNonQueryAsync(token);
         }, token);
 
+    public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
+        ExecuteAsync<ExitHistory>("dbo.ExitHistory", actor, async command =>
+        {
+            command.Parameters.Add("@Topic", SqlDbType.NVarChar, 120).Value = (object?)filter.Topic ?? DBNull.Value;
+            command.Parameters.Add("@Handler", SqlDbType.NVarChar, 80).Value = (object?)filter.Handler ?? DBNull.Value;
+            command.Parameters.Add("@FromUtc", SqlDbType.DateTime2).Value =
+                filter.From.HasValue ? filter.From.Value.AddHours(-8) : DBNull.Value;
+            command.Parameters.Add("@ToUtcExclusive", SqlDbType.DateTime2).Value =
+                filter.To.HasValue ? filter.To.Value.AddHours(-8).AddMinutes(1) : DBNull.Value;
+            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = (long)(filter.Page - 1) * filter.PageSize;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = filter.PageSize;
+            using var reader = await command.ExecuteReaderAsync(token);
+            await reader.ReadAsync(token);
+            var total = reader.GetInt32(0);
+            await reader.NextResultAsync(token);
+            var rows = new List<ExitHistoryRow>();
+            while (await reader.ReadAsync(token))
+                rows.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                    reader.GetString(4), reader.GetString(5), reader.GetDateTime(6), reader.GetString(7),
+                    reader.GetDateTime(8)));
+            return new(filter, total, rows);
+        }, token);
+
     public Task RecordExitAsync(SessionKey actor, long topicId, long applicationId, byte[] version, bool confirmed,
         string reason, CancellationToken token) =>
         ReviewAsync("dbo.RecordExit", actor, topicId, applicationId, version, reason, token, confirmed);
@@ -193,7 +216,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             throw new RegistrationException(e.Number switch
             {
                 51500 or 51600 => ApplicationFailure.Forbidden,
-                51501 or 51603 => ApplicationFailure.Invalid,
+                51501 or 51603 or 51701 => ApplicationFailure.Invalid,
+                51700 => ApplicationFailure.Forbidden,
                 51602 => ApplicationFailure.ReviewClosed,
                 51502 => ApplicationFailure.Topic,
                 51503 => ApplicationFailure.Closed,
