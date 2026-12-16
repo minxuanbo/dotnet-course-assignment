@@ -1,0 +1,15 @@
+@model (string Search, int Page, int PageSize, int Total)
+<nav class="batch-actions" aria-label="分页">
+    <span>共 @Model.Total 条 · 第 @Model.Page 页</span>
+    @if (Model.Page > 1)
+    {
+        <a asp-route-q="@Model.Search" asp-route-page="@(Model.Page - 1)"
+           asp-route-pageSize="@Model.PageSize">上一页</a>
+    }
+    @if ((long)Model.Page * Model.PageSize < Model.Total)
+    {
+        <a asp-route-q="@Model.Search" asp-route-page="@(Model.Page + 1)"
+           asp-route-pageSize="@Model.PageSize">下一页</a>
+    }
+    <a href="/workspace">返回工作区</a>
+</nav>

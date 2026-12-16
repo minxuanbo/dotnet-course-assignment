@@ -12,13 +12,10 @@ public sealed class InboxController(ITopicStore store) : Controller
     private SessionKey Actor => CookieSessionEvents.ReadKey(User)!.Value;
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? q, int page, int pageSize, CancellationToken token)
+    public async Task<IActionResult> Index([FromQuery] InboxQuery query, CancellationToken token)
     {
-        var search = q?.Trim() ?? "";
-        if (search.Length > 120)
-            return BadRequest("请将题名或发起人缩短至 120 字以内后重试。");
-
-        var query = new InboxQuery(search, Math.Max(1, page), pageSize is 10 or 50 ? pageSize : 20);
+        if (!ModelState.IsValid || !query.IsValid)
+            return BadRequest("请检查收件箱分页和筛选条件，题名或发起人最多 120 字。");
         try
         {
             return View(await store.InboxAsync(Actor, query, token));
@@ -30,24 +27,27 @@ public sealed class InboxController(ITopicStore store) : Controller
     }
 
     [HttpPost("{id:long}/accept")]
-    public Task<IActionResult> Accept([FromRoute] long id, [FromForm] string? version, CancellationToken token) =>
-        RespondAsync(id, version, true, token);
+    public Task<IActionResult> Accept([FromRoute] long id, [FromForm] string? version,
+        [FromQuery] InboxQuery query, CancellationToken token) =>
+        RespondAsync(query, id, version, true, token);
 
     [HttpPost("{id:long}/decline")]
-    public Task<IActionResult> Decline([FromRoute] long id, [FromForm] string? version, CancellationToken token) =>
-        RespondAsync(id, version, false, token);
+    public Task<IActionResult> Decline([FromRoute] long id, [FromForm] string? version,
+        [FromQuery] InboxQuery query, CancellationToken token) =>
+        RespondAsync(query, id, version, false, token);
 
-    private async Task<IActionResult> RespondAsync(long id, string? version, bool accept, CancellationToken token)
+    private async Task<IActionResult> RespondAsync(InboxQuery query, long id, string? version, bool accept,
+        CancellationToken token)
     {
         var bytes = new byte[8];
-        if (version?.Length != 16 ||
+        if (!ModelState.IsValid || !query.IsValid || version?.Length != 16 ||
             Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
-            return BadRequest("邀请版本无效，请刷新收件箱后重试。");
+            return BadRequest("邀请版本或筛选条件无效，请刷新收件箱后重试。");
 
         try
         {
             await store.RespondAsync(Actor, id, bytes, accept, token);
-            Response.Headers.Location = Url.Action(nameof(Index)) + Request.QueryString;
+            Response.Headers.Location = Url.Action(nameof(Index), new { q = query.Search, page = query.Page, pageSize = query.PageSize });
             return StatusCode(StatusCodes.Status303SeeOther);
         }
         catch (TopicException error)

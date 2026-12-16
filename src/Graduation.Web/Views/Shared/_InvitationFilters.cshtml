@@ -1,0 +1,19 @@
+@model (string Search, int PageSize, bool Inbox)
+<form method="get" action="@Context.Request.Path" class="batch-filters">
+    <div class="field">
+        <label for="q">@(Model.Inbox ? "题名或发起人" : "工号或姓名")</label>
+        <input type="search" id="q" name="q" maxlength="@(Model.Inbox ? 120 : 80)" value="@Model.Search">
+    </div>
+    <div class="field">
+        <label for="pageSize">每页条数</label>
+        <select id="pageSize" name="pageSize">
+            @foreach (var size in new[] { 10, 20, 50 })
+            {
+                <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+            }
+        </select>
+    </div>
+    <button type="submit">查询</button>
+    <a href="@Context.Request.Path">重置</a>
+</form>
+<div role="status"></div>

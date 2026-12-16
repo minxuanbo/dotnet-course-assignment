@@ -15,7 +15,11 @@ public sealed record InvitationRow(long Id, string Name, string EmployeeNo, stri
 
 public sealed record InvitationList(InvitationQuery Query, string Title, int Total, IReadOnlyList<InvitationRow> Rows);
 
-public sealed record InboxQuery(string Search, int Page, int PageSize);
+public sealed record InboxQuery(string? Q = null, int Page = 1, int PageSize = 20)
+{
+    public string Search => Q?.Trim() ?? "";
+    public bool IsValid => Search.Length <= 120 && Page > 0 && PageSize is 10 or 20 or 50;
+}
 
 public sealed record ReceivedInvitation(long Id, string Title, string Inviter, DateTime SentAt, string State,
     DateTime? HandledAt, byte[] Version);

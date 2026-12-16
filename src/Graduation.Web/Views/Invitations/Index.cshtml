@@ -13,24 +13,7 @@
         <a asp-action="Index" asp-route-id="@filter.TopicId">邀请进度</a>
     </nav>
     <h2>@(filter.Candidates ? "查找教师" : "邀请进度")</h2>
-    <form method="get" asp-action="@action" asp-route-id="@filter.TopicId" class="batch-filters">
-        <div class="field">
-            <label for="q">工号或姓名</label>
-            <input type="search" id="q" name="q" maxlength="80" value="@filter.Search">
-        </div>
-        <div class="field">
-            <label for="pageSize">每页条数</label>
-            <select id="pageSize" name="pageSize">
-                @foreach (var size in new[] { 10, 20, 50 })
-                {
-                    <option value="@size" selected="@(filter.PageSize == size)">@size</option>
-                }
-            </select>
-        </div>
-        <button type="submit">查询</button>
-        <a asp-action="@action" asp-route-id="@filter.TopicId">重置</a>
-    </form>
-    <div role="status"></div>
+    <partial name="_InvitationFilters" model="(filter.Search, filter.PageSize, false)" />
     @if (Model.Rows.Count == 0)
     {
         if (filter.Search.Length > 0)
@@ -87,18 +70,5 @@
             </table>
         </div>
     }
-    <nav class="batch-actions" aria-label="分页">
-        <span>共 @Model.Total 条 · 第 @filter.Page 页</span>
-        @if (filter.Page > 1)
-        {
-            <a asp-action="@action" asp-route-id="@filter.TopicId" asp-route-q="@filter.Search"
-               asp-route-page="@(filter.Page - 1)" asp-route-pageSize="@filter.PageSize">上一页</a>
-        }
-        @if ((long)filter.Page * filter.PageSize < Model.Total)
-        {
-            <a asp-action="@action" asp-route-id="@filter.TopicId" asp-route-q="@filter.Search"
-               asp-route-page="@(filter.Page + 1)" asp-route-pageSize="@filter.PageSize">下一页</a>
-        }
-        <a href="/workspace">返回工作区</a>
-    </nav>
+    <partial name="_InvitationPager" model="(filter.Search, filter.Page, filter.PageSize, Model.Total)" />
 </section>

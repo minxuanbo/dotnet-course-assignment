@@ -51,11 +51,24 @@ internal static class ReplyHttpTests
         var token = await TokenAsync(received);
         using var notMine = await ReplyAsync(lead, first, "accept", await TokenAsync(outside));
         Require(notMine.StatusCode == HttpStatusCode.Forbidden, "知道编号与版本的发起人不能代答。");
+        foreach (var suffix in new[] { "no-permission", "no-profile" })
+        {
+            using var client = Create(address);
+            using var signed = await SignInAsync(client, $"fixture17-{suffix}", password);
+            using var workspace = await client.GetAsync("/workspace");
+            using var denied = await client.GetAsync(path);
+            using var action = await ReplyAsync(client, first, "decline", await TokenAsync(workspace));
+            Require(signed.StatusCode == HttpStatusCode.SeeOther && denied.StatusCode == HttpStatusCode.Forbidden
+                && action.StatusCode == HttpStatusCode.Forbidden, "无响应权限或无教师资料时须拒绝读写。");
+        }
         using var invalid = await ReplyAsync(peer, (first.Id, "bad"), "decline", token);
         using var stale = await ReplyAsync(peer, (first.Id, "0000000000000000"), "accept", token);
         using var forged = await ReplyAsync(peer, first, "decline", "");
         Require(invalid.StatusCode == HttpStatusCode.BadRequest && stale.StatusCode == HttpStatusCode.Conflict
             && forged.StatusCode == HttpStatusCode.BadRequest, "非法版本、过期版本和无防伪令牌均须拒绝。");
+        using var badFilter = await ReplyAsync(peer, first, "accept", token, new string('x', 121));
+        Require(badFilter.StatusCode == HttpStatusCode.BadRequest,
+            $"非法返回筛选不应提交响应，实际 {(int)badFilter.StatusCode}。");
         using var decline = await ReplyAsync(peer, first, "decline", token, marker);
         var location = decline.Headers.Location?.ToString();
         Require(decline.StatusCode == HttpStatusCode.SeeOther && location?.StartsWith(Inbox + "?") == true
@@ -86,6 +99,60 @@ internal static class ReplyHttpTests
         Require(forbidden.StatusCode == HttpStatusCode.Forbidden && (await HtmlAsync(candidates)).Contains("共 0 条"),
             "已接受者不能代替主指导或被重复邀请。");
         Console.WriteLine("PASS 待响应和拒绝均无权，重邀后接受即见本题，保留主指导与历史");
+
+        using var second = Create(address);
+        using var secondLogin = await SignInAsync(second, "fixture17-peer", password);
+        Require(secondLogin.StatusCode == HttpStatusCode.SeeOther, "第二份独立会话应可登录。");
+        await RaceAsync(lead, peer, second, marker + "-race");
+
+        using var page = await peer.GetAsync($"{Inbox}?q=fixture18-&pageSize=10");
+        var list = await HtmlAsync(page);
+        Require(page.IsSuccessStatusCode && list.Contains("第 1 页") && list.Contains("重置"), "首页应可重置。");
+        var nextPage = Regex.Match(list, "href=\"([^\"]+)\">下一页");
+        if (nextPage.Success)
+        {
+            using var more = await peer.GetAsync(nextPage.Groups[1].Value);
+            var rows = await HtmlAsync(more);
+            Require(more.IsSuccessStatusCode && rows.Contains("第 2 页") && rows.Contains("上一页")
+                && rows.Contains("value=\"fixture18-\"") && Regex.Matches(list, "<th scope=\"row\">").Count == 10,
+                "翻页须保留筛选和每页条数。");
+            Console.WriteLine("PASS 收件箱每页 10 条，翻页、保留筛选和上一页入口");
+        }
+    }
+
+    private static async Task RaceAsync(HttpClient lead, HttpClient peer, HttpClient second, string marker)
+    {
+        var topic = await PublishAsync(lead, marker);
+        await InviteAsync(lead, topic);
+        var path = $"{Inbox}?q={marker}";
+        using var a = await peer.GetAsync(path);
+        using var b = await second.GetAsync(path);
+        var invitation = ReplyForm(await HtmlAsync(a));
+        Require(invitation == ReplyForm(await HtmlAsync(b)), "两个会话须看到同一份待响应邀请。");
+        var tokenA = await TokenAsync(a);
+        var tokenB = await TokenAsync(b);
+        var pair = await Task.WhenAll(ReplyAsync(peer, invitation, "accept", tokenA),
+            ReplyAsync(second, invitation, "decline", tokenB));
+        using var accept = pair[0];
+        using var decline = pair[1];
+        var accepted = accept.StatusCode == HttpStatusCode.SeeOther;
+        Require((accepted ? decline : accept).StatusCode == HttpStatusCode.Conflict
+            && (accepted ? accept : decline).StatusCode == HttpStatusCode.SeeOther,
+            $"并发响应应一成一败，实际 {(int)accept.StatusCode} 和 {(int)decline.StatusCode}。");
+
+        var state = accepted ? "已接受" : "已拒绝";
+        using var result = await peer.GetAsync(path);
+        var html = await HtmlAsync(result);
+        var handled = Regex.Match(html, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}");
+        Require(handled.Success && html.Contains("共 1 条") && html.Contains(state) && !html.Contains("/accept"),
+            "并发胜方应确定唯一终态及处理时间。");
+        using var retry = await ReplyAsync(second, invitation, accepted ? "decline" : "accept", tokenB);
+        using var check = await second.GetAsync(path);
+        var final = await HtmlAsync(check);
+        Require(retry.StatusCode == HttpStatusCode.Conflict && final.Contains(state) && final.Contains(handled.Value),
+            "旧页面重复响应不能改变状态和毫秒级处理时间。");
+        await VerifyScopeAsync(second, topic, marker, accepted);
+        Console.WriteLine($"PASS 并发接受 {(int)accept.StatusCode}、拒绝 {(int)decline.StatusCode}，{state}，处理时间 {handled.Value} 未变，权限一致");
     }
 
     private static async Task VerifyScopeAsync(HttpClient peer, string topic, string marker, bool accepted)
