@@ -239,13 +239,13 @@ internal static class ApplicationHttpTests
             EXEC @code = sys.sp_getapplock @Resource='Graduation.Write.v1', @LockMode='Exclusive',
                 @LockOwner='Transaction', @DbPrincipal='public', @LockTimeout=3000;
             IF @code < 0 THROW 51001, 'Lock unavailable.', 1;
-            WHILE SYSUTCDATETIME() < @end WAITFOR DELAY '00:00:00.025';
+            WAITFOR DELAY '00:00:01.900';
             COMMIT TRANSACTION;
             """, connection);
         acquire.Parameters.Add("@end", System.Data.SqlDbType.DateTime2).Value = end;
         var release = acquire.ExecuteNonQueryAsync();
         using var attempt = new SqlCommand("""
-            WHILE SYSUTCDATETIME() < DATEADD(millisecond,-1000,@end) WAITFOR DELAY '00:00:00.025';
+            WHILE SYSUTCDATETIME() < DATEADD(millisecond,-350,@end) WAITFOR DELAY '00:00:00.025';
             IF APPLOCK_TEST('public','Graduation.Write.v1','Exclusive','Session') <> 0
                 THROW 51524, 'Expected write lock before deadline.', 1;
             DECLARE @start datetime2(7) = SYSUTCDATETIME();
