@@ -1,4 +1,6 @@
 
+using Graduation.Application.Users;
+using Graduation.Infrastructure.Users;
 using Graduation.Application.Authentication;
 using Graduation.Infrastructure.Authentication;
 using Graduation.Web.Authentication;
@@ -20,6 +22,7 @@ public static class Program
             builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         builder.Services.AddSingleton<IAccountAuthStore>(new SqlAccountAuthStore(sql));
         builder.Services.AddRoleManagement(sql);
+        builder.Services.AddSingleton<IUserStore>(new SqlUserStore(sql));
         builder.Services.AddScoped<PasswordSignIn>();
         builder.Services.AddScoped<CookieSessionEvents>();
         builder.Services.AddSingleton<LoginRateLimit>();

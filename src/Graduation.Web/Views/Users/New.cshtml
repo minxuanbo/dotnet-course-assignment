@@ -1,0 +1,58 @@
+@model Graduation.Web.Models.UserForm
+@{ var options = Model.Options!; }
+<link rel="stylesheet" href="~/css/users.css">
+<section class="login-panel user-editor">
+    <h1>新建用户</h1>
+    <form method="post" asp-action="Create">
+        <div class="field">
+            <label asp-for="Login">登录名 <span>*</span></label>
+            <input asp-for="Login" maxlength="64" required>
+            <span class="field-error" aria-live="polite" asp-validation-for="Login"></span>
+        </div>
+        <div class="field">
+            <label asp-for="DisplayName">姓名 <span>*</span></label>
+            <input asp-for="DisplayName" maxlength="80" required>
+            <span class="field-error" aria-live="polite" asp-validation-for="DisplayName"></span>
+        </div>
+        <div>学生请填写学号并选择专业，教师请填写工号。兼任者可同时填写。</div>
+        <div class="field">
+            <label asp-for="StudentNo">学号</label>
+            <input asp-for="StudentNo" maxlength="32">
+            <span class="field-error" aria-live="polite" asp-validation-for="StudentNo"></span>
+        </div>
+        <div class="field">
+            <label asp-for="MajorId">专业</label>
+            <select asp-for="MajorId">
+                <option value="">请选择专业</option>
+                @foreach (var item in options.Majors)
+                {
+                    <option value="@item.Id">@item.Name</option>
+                }
+            </select>
+            <span class="field-error" aria-live="polite" asp-validation-for="MajorId"></span>
+        </div>
+        <div class="field">
+            <label asp-for="EmployeeNo">工号</label>
+            <input asp-for="EmployeeNo" maxlength="32">
+            <span class="field-error" aria-live="polite" asp-validation-for="EmployeeNo"></span>
+        </div>
+        @if (options.Roles.Count > 0)
+        {
+            <div class="field">
+                <label asp-for="RoleId">初始角色</label>
+                <select asp-for="RoleId">
+                    <option value="">暂不授权</option>
+                    @foreach (var item in options.Roles)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+                <span class="field-error" aria-live="polite" asp-validation-for="RoleId"></span>
+            </div>
+        }
+        <div>选择角色会立即授予该角色的全部权限。暂不授权时，须先分配含本人改密权限的角色才能完成首次登录。</div>
+        <button>新建用户并生成临时密码</button>
+        <a href="/workspace">返回工作区</a>
+    </form>
+</section>
+<script src="~/js/users.js" defer></script>
