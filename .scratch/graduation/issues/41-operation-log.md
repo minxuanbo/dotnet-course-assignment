@@ -32,7 +32,18 @@
 - Windows / .NET SDK 10.0.401：`dotnet build Graduation.sln -c Release --no-restore`，6 个项目，0 错误、0 警告。`dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release -- --audit-log-http` 通过，覆盖只读权限与业务授权隔离、查询筛选/分页/空态，以及 SQL 源文件中所有目标写入在提交前写审计行和查询字段脱敏。
 - Release 离线回归通过：无参数套件；`--roles-http`、`--menu-http`、`--catalog-http`、`--exit-history-http`。`--deployment-plan database Graduation_Test` 确认扩展序列将 `101-audit-log.sql` 排在 `102-exit-history.sql` 之前，`101` 末批绑定应用登录。没有连接或修改任何数据库。上述测试使用内存认证/查询夹具，SQL 检查是源码顺序检查，不代表 SQL Server 已部署或实测。
 
-**真实 TEST 验收（待数据库代理执行）**　将 `database/101-audit-log.sql` 按 `GO` 批次、每个脚本单独事务，部署在既有扩展脚本序列中（自动部署计划会将 101 排在 102 之前），末批绑定现有受限应用用户。验证重复部署、只新增 `dbo.AuditLogList` 的 EXECUTE、`audit.read` 初始仅授予管理员角色、查询权限不能执行业务写过程；再以 TEST 中授权的账号实际创建/更新授权、提交与撤回报名、通过/不通过审核、办理退出、编辑/撤回课题，核对各成功动作均有对应日志，故意回滚或触发失败不留成功行，按操作者/时间/动作/对象筛选与分页/空态正确，并确认既有退出及课题撤回记录仍独立可读。此项尚未执行，两个验收条件保持未勾选。
+**真实 TEST 验收（待数据库负责人执行）**　仅对 `Graduation_Test` 执行。部署前 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 复核顺序；再按 `001-auth-schema.sql` → `101-audit-log.sql` → 重部署 `010-role-permissions.sql`、`015-user-management.sql`、`025-user-roles.sql`、`050-applications.sql`、`055-withdraw-application.sql`、`060-roster-reject.sql`、`065-review-approve.sql`、`070-record-exit.sql`、`075-topic-change.sql`、`096-t36-application-pdf.sql`、`098-t42-close-topic.sql`。按部署器方式以 GO 分批、逐脚本事务运行，101 末批绑定受限应用登录。
+
+- 用三个独立新密码产生 Identity hash，按 reader/business/student 顺序赋给 `@FixtureHashes`，在 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixture.sql`。Fixture 会因目标库错误、哈希重复/已存在或 fixture41 命名空间非空而拒绝执行。
+- 将相同明文密码写入权限受限的本机 JSON 秘密文件 `Passwords`（键为 `fixture41-reader`、`fixture41-business`、`fixture41-student`），并填写 TEST 连接串。运行 `dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release -- --audit-log-sql <秘密文件绝对路径>`。
+- 验收结束先保存结果，再于 SSMS 执行 `tests/Graduation.Tests/Sql/AuditLogFixtureCleanup.sql`；核对 `fixture41-%` 账号、2441 批次、专属课题/报名/角色/专业及由 fixture 操作者产生的日志均已移除。
+
+本次新增入口实际校验登录、真实日志读取和复合筛选分页、无权限业务账号/学生拒绝、SQL 坏会话拒绝、日志敏感列缺失、旧退出/撤题字段仍存在及显式回滚。离线测试和代码检查通过，但 TEST 尚未运行；该入口目前未驱动账号/角色/用户授权/课题/报名/审核/退出的真实成功写流程，也未实测 fixture 部署与清理。部署后仍须使用相应既有 HTTP SQL 入口逐个完成成功写动作并核对对应 `AuditLog` 行，不能将当前结果视为两项验收条件通过。验收条件保持未勾选。
+
+### 2026-12-16 · 补充 TEST 入口和隔离 fixture
+
+- 已新增 `--audit-log-sql <本机秘密文件>`、`AuditLogFixture.sql` 与 `AuditLogFixtureCleanup.sql`。入口只接受初始目录为 `Graduation_Test` 的连接；fixture 使用独立 `fixture41-*` 用户、角色、批次、课题和报名。未连接数据库。
+- Release 构建、默认离线套件和单独 `--audit-log-http` 通过。SQL 入口未执行，因为本任务禁止连接数据库。真实业务写覆盖仍待数据库负责人按上文完成，因此票状态和两个验收框均未更改。
 
 ### 2026-12-16 · 合并最新集成与回归复核
 

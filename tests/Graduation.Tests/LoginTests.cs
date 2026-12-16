@@ -271,6 +271,11 @@ if (args is ["--audit-log-http"])
     await AuditLogHttpTests.RunOfflineAsync();
     return;
 }
+if (args is ["--audit-log-sql", var auditPath])
+{
+    await AuditLogHttpTests.RunSqlAsync(auditPath);
+    return;
+}
 if (args is ["--exit-history-sql", var exitHistoryPath])
 {
     await ExitHistoryHttpTests.RunSqlAsync(exitHistoryPath);

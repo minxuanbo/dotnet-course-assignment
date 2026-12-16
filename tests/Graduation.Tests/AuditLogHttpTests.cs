@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Data.SqlClient;
 using Graduation.Application.Audit;
 using Graduation.Application.Authentication;
 using Graduation.Application.Users;
@@ -11,6 +12,65 @@ using WebProgram = Graduation.Web.Program;
 
 internal static class AuditLogHttpTests
 {
+    public static async Task RunSqlAsync(string secretPath)
+    {
+        var secrets = AuthSecrets.Read(secretPath);
+        var sql = Graduation.Infrastructure.Authentication.GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString);
+        Require(sql.InitialCatalog == "Graduation_Test", "#41 SQL 验收只允许 Graduation_Test。");
+        foreach (var login in new[] { "fixture41-reader", "fixture41-business", "fixture41-student" })
+            Require(secrets.Passwords.ContainsKey(login), $"秘密文件缺少 {login} 密码。");
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
+            EnvironmentName = "Production"
+        });
+        builder.Configuration["ConnectionStrings:Graduation"] = secrets.ConnectionString;
+        builder.Logging.ClearProviders();
+        await using var app = WebProgram.Build(builder);
+        app.Urls.Add("https://127.0.0.1:0");
+        await app.StartAsync();
+        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+
+        using var reader = Create(address);
+        using var readerLogin = await SignInAsync(reader, "fixture41-reader", secrets.Passwords["fixture41-reader"]);
+        Require(readerLogin.StatusCode == HttpStatusCode.SeeOther, "fixture41-reader 登录失败。");
+        using var page = await reader.GetAsync("/audit-log");
+        var html = await HtmlAsync(page);
+        Require(page.StatusCode == HttpStatusCode.OK && html.Contains("新建账号")
+            && html.Contains("account#") && html.Contains("下一页"), "真实 SQL 日志查询/分页失败。");
+        using var filtered = await reader.GetAsync("/audit-log?op=fixture41-reader&from=2026-12-15T00%3A00&to=2026-12-17T00%3A00&action=account.create&obj=account%23&page=2&pageSize=10");
+        Require(filtered.StatusCode == HttpStatusCode.OK, "真实 SQL 组合筛选失败。");
+        using var noMatch = await reader.GetAsync("/audit-log?op=no-such-fixture41-user");
+        Require(noMatch.StatusCode == HttpStatusCode.OK && (await HtmlAsync(noMatch)).Contains("没有符合条件的记录"), "筛选空态失败。");
+
+        foreach (var login in new[] { "fixture41-business", "fixture41-student" })
+        {
+            using var client = Create(address);
+            using var signedIn = await SignInAsync(client, login, secrets.Passwords[login]);
+            Require(signedIn.StatusCode == HttpStatusCode.SeeOther, $"{login} 登录失败。");
+            using var denied = await client.GetAsync("/audit-log");
+            Require(denied.StatusCode == HttpStatusCode.Forbidden, $"{login} 不应读取日志。");
+        }
+
+        await using (var connection = new SqlConnection(secrets.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var rollback = new SqlCommand("BEGIN TRAN; INSERT dbo.AuditLog(OperatorId,ActionCode,ObjectType,ObjectId) SELECT Id,'account.create','account',9223372036854770000 FROM dbo.Account WHERE Login='fixture41-reader'; ROLLBACK; SELECT COUNT(*) FROM dbo.AuditLog WHERE ObjectId=9223372036854770000;", connection);
+            Require(Convert.ToInt32(await rollback.ExecuteScalarAsync()) == 0, "事务回滚后不应留下审计记录。");
+            await using var badSession = new SqlCommand("EXEC dbo.AuditLogList @UserId,@Version", connection);
+            badSession.Parameters.AddWithValue("@UserId", -1L);
+            badSession.Parameters.AddWithValue("@Version", -1);
+            try { await badSession.ExecuteNonQueryAsync(); throw new InvalidOperationException("坏会话未被 SQL 拒绝。"); }
+            catch (SqlException error) when (error.Number == 51070) { }
+            await using var metadata = new SqlCommand("SELECT COL_LENGTH('dbo.AuditLog','Password'),COL_LENGTH('dbo.AuditLog','Token'),COL_LENGTH('dbo.AuditLog','Statement'),COL_LENGTH('dbo.Application','ExitedAt'),COL_LENGTH('dbo.Topic','WithdrawnAt')", connection);
+            await using var row = await metadata.ExecuteReaderAsync();
+            Require(await row.ReadAsync() && row.IsDBNull(0) && row.IsDBNull(1) && row.IsDBNull(2)
+                && !row.IsDBNull(3) && !row.IsDBNull(4), "日志敏感字段或原有退出/撤题字段检查失败。");
+        }
+        Console.WriteLine("PASS #41 TEST SQL 实际登录、授权、查询筛选分页、拒绝与回滚检查；业务写入动作须按部署票逐项执行验收。");
+    }
+
     public static async Task RunOfflineAsync()
     {
         VerifySqlAuditWritesAreTransactional();
