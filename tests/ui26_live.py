@@ -30,6 +30,8 @@ def verify(admin, group, base, folder):
     def check(page, label, *words):
         body = page.locator("main").inner_text()
         assert all(word in body for word in words), label
+        if label in ("P09-double", "P09-invalidated", "P09-after-exit"):
+            page.locator("article").first.evaluate("e => e.scrollIntoView()")
         rows.append(measure(page, label, folder))
 
     pages = prepare(admin, group)
@@ -96,6 +98,8 @@ def verify(admin, group, base, folder):
     apply(first, a)
     apply(first, b)
     apply(second, a)
+    first.locator("select[name=year]").select_option(str(group.year))
+    first.get_by_role("button", name="查询").click()
     check(first, "P09-double", a, b, "待审核 2 / 2")
     assert first.locator("article .Pending").count() == 2
     for teacher in (lead, joint):
@@ -125,6 +129,8 @@ def verify(admin, group, base, folder):
     form.get_by_role("button", name="确认办理退出").click()
     check(joint, "P10-released", "已退出", "剩余 1 人")
     first.reload()
+    assert "已退出" in article(first, a).inner_text()
+    assert "失效" in article(first, b).inner_text()
     check(first, "P09-after-exit", "已退出", "失效", "已被其他课题录取")
     first.goto(base + "/me/result")
     check(first, "P11-exited", "已退出，当前没有归属课题")
