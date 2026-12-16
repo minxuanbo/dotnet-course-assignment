@@ -82,6 +82,35 @@ CREATE OR ALTER VIEW dbo.TopicCounts AS
     FROM dbo.Application WHERE State IN ('Pending','Approved')
     GROUP BY TopicId;
 GO
+-- Inline the same visibility and filters for options, totals and the requested page.
+CREATE OR ALTER FUNCTION dbo.CatalogTopics
+(
+    @UserId bigint, @Teacher bit, @History bit, @Now datetime2(7),
+    @Year smallint, @MajorId bigint, @TeacherId bigint, @Q nvarchar(2000), @Status nvarchar(8)
+)
+RETURNS TABLE AS RETURN
+(
+    SELECT t.Id, t.LeadId, b.SchoolYear, t.PublishedAt, t.Title, t.Quota,
+           ISNULL(c.Registered,0) AS Registered, ISNULL(c.Approved,0) AS Approved, st.Status
+    FROM dbo.Topic t JOIN dbo.Batch b ON b.Id = t.BatchId
+    LEFT JOIN dbo.TopicCounts c ON c.TopicId = t.Id
+    CROSS APPLY dbo.BatchWindowState(@Now,b.RegistrationEnabled,b.RegStart,b.RegEnd,b.ReviewStart,b.ReviewEnd) w
+    CROSS APPLY (VALUES (CASE WHEN t.State = 'Withdrawn' THEN N'已撤回'
+                 WHEN ISNULL(c.Approved,0) >= t.Quota THEN N'已满'
+                 WHEN w.RegistrationState = 0 THEN N'已关闭'
+                 WHEN w.RegistrationState = 1 THEN N'未开始'
+                 WHEN w.RegistrationState = 3 THEN N'已截止'
+                 ELSE N'可报名' END)) st(Status)
+    WHERE ((@Teacher = 1 AND EXISTS (SELECT 1 FROM dbo.TopicScope(@UserId) s WHERE s.Id = t.Id))
+        OR (@Teacher = 0 AND (t.State = 'Published' OR @History = 1)))
+      AND (@Year IS NULL OR b.SchoolYear = @Year)
+      AND (@Status IS NULL OR st.Status = @Status)
+      AND (@Q IS NULL OR CHARINDEX(@Q,t.Title) > 0 OR CHARINDEX(@Q,t.Summary) > 0)
+      AND (@MajorId IS NULL OR EXISTS
+           (SELECT 1 FROM dbo.TopicMajor m WHERE m.TopicId = t.Id AND m.MajorId = @MajorId))
+      AND (@TeacherId IS NULL OR EXISTS (SELECT 1 FROM dbo.TopicScope(@TeacherId) g WHERE g.Id = t.Id))
+);
+GO
 CREATE OR ALTER PROCEDURE dbo.TopicDiscovery
     @UserId bigint, @SessionVersion int, @Id bigint = NULL,
     @Year smallint = NULL, @MajorId bigint = NULL, @TeacherId bigint = NULL,
@@ -105,53 +134,54 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.EffectivePermission WHERE UserId = @UserId AND PermissionCode = 'batch.manage')
             SET @History = 1;
 
-        SELECT t.Id, b.SchoolYear, t.LeadId, ISNULL(c.Registered,0) AS Registered, ISNULL(c.Approved,0) AS Approved,
-            CASE WHEN t.State = 'Withdrawn' THEN N'已撤回'
-                 WHEN ISNULL(c.Approved,0) >= t.Quota THEN N'已满'
-                 WHEN w.RegistrationState = 0 THEN N'已关闭'
-                 WHEN w.RegistrationState = 1 THEN N'未开始'
-                 WHEN w.RegistrationState = 3 THEN N'已截止'
-                 ELSE N'可报名' END AS Status
-        INTO #Visible
-        FROM dbo.Topic t JOIN dbo.Batch b ON b.Id = t.BatchId
-        CROSS APPLY dbo.BatchWindowState(@Now,b.RegistrationEnabled,b.RegStart,b.RegEnd,b.ReviewStart,b.ReviewEnd) w
-        LEFT JOIN dbo.TopicCounts c ON c.TopicId = t.Id
-        WHERE (@Id IS NULL OR t.Id = @Id) AND
-            ((@Teacher = 1 AND EXISTS (SELECT 1 FROM dbo.TopicScope(@UserId) s WHERE s.Id = t.Id))
-             OR (@Teacher = 0 AND (t.State = 'Published' OR @History = 1)));
-
-        IF @Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM #Visible)
-            THROW 51400, 'Topic access denied.', 1;
-
         IF @Id IS NULL
         BEGIN
-            SELECT Id AS TopicId, LeadId AS TeacherId INTO #Guides FROM #Visible
-            UNION ALL
-            SELECT v.Id, i.InviteeId FROM #Visible v JOIN dbo.Invitation i ON i.TopicId = v.Id AND i.State = 'Accepted';
+            -- Filter options always span the actor's full visible scope.
+            SELECT DISTINCT SchoolYear
+            FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,NULL,NULL,NULL,NULL,NULL)
+            ORDER BY SchoolYear DESC;
 
-            SELECT DISTINCT SchoolYear FROM #Visible ORDER BY SchoolYear DESC;
-            SELECT DISTINCT m.Id, m.Name FROM #Visible v JOIN dbo.TopicMajor tm ON tm.TopicId = v.Id
-                JOIN dbo.Major m ON m.Id = tm.MajorId ORDER BY m.Name, m.Id;
-            SELECT DISTINCT a.Id, a.DisplayName, t.EmployeeNo FROM #Guides g JOIN dbo.Teacher t ON t.UserId = g.TeacherId
-                JOIN dbo.Account a ON a.Id = g.TeacherId ORDER BY a.DisplayName, a.Id;
-            SELECT DISTINCT Status FROM #Visible ORDER BY Status;
+            SELECT DISTINCT m.Id, m.Name
+            FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,NULL,NULL,NULL,NULL,NULL) v
+            JOIN dbo.TopicMajor tm ON tm.TopicId = v.Id JOIN dbo.Major m ON m.Id = tm.MajorId
+            ORDER BY m.Name, m.Id;
 
-            DELETE v FROM #Visible v JOIN dbo.Topic t ON t.Id = v.Id
-            WHERE (@Year IS NOT NULL AND v.SchoolYear <> @Year)
-               OR (@Status IS NOT NULL AND v.Status <> @Status)
-               OR (@Q IS NOT NULL AND CHARINDEX(@Q, t.Title) = 0 AND CHARINDEX(@Q, t.Summary) = 0)
-               OR (@MajorId IS NOT NULL AND NOT EXISTS
-                   (SELECT 1 FROM dbo.TopicMajor WHERE TopicId = v.Id AND MajorId = @MajorId))
-               OR (@TeacherId IS NOT NULL AND NOT EXISTS
-                   (SELECT 1 FROM #Guides WHERE TopicId = v.Id AND TeacherId = @TeacherId));
-            SELECT COUNT(*) FROM #Visible;
+            SELECT DISTINCT a.Id, a.DisplayName, t.EmployeeNo
+            FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,NULL,NULL,NULL,NULL,NULL) v
+            CROSS APPLY (
+                SELECT v.LeadId AS TeacherId
+                UNION ALL
+                SELECT i.InviteeId FROM dbo.Invitation i WHERE i.TopicId = v.Id AND i.State = 'Accepted'
+            ) g
+            JOIN dbo.Teacher t ON t.UserId = g.TeacherId JOIN dbo.Account a ON a.Id = t.UserId
+            ORDER BY a.DisplayName, a.Id;
+
+            SELECT DISTINCT Status
+            FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,NULL,NULL,NULL,NULL,NULL)
+            ORDER BY Status;
+
+            SELECT COUNT(*)
+            FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,@Year,@MajorId,@TeacherId,@Q,@Status);
+        END
+        ELSE
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,NULL,NULL,NULL,NULL,NULL)
+                           WHERE Id = @Id)
+                THROW 51400, 'Topic access denied.', 1;
+            SELECT @Year = NULL, @MajorId = NULL, @TeacherId = NULL, @Q = NULL, @Status = NULL;
         END;
 
-        SELECT v.Id, t.Title, a.DisplayName, majors.Names, v.Registered, v.Approved, t.Quota, v.Status, v.SchoolYear
-        FROM #Visible v JOIN dbo.Topic t ON t.Id = v.Id JOIN dbo.Account a ON a.Id = t.LeadId
+        ;WITH PageRows AS (
+            SELECT * FROM dbo.CatalogTopics(@UserId,@Teacher,@History,@Now,@Year,@MajorId,@TeacherId,@Q,@Status)
+            WHERE @Id IS NULL OR Id = @Id
+            ORDER BY SchoolYear DESC, PublishedAt DESC, Id DESC
+            OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY
+        )
+        SELECT v.Id, v.Title, a.DisplayName, majors.Names, v.Registered, v.Approved, v.Quota, v.Status, v.SchoolYear
+        FROM PageRows v JOIN dbo.Account a ON a.Id = v.LeadId
         CROSS APPLY (SELECT STRING_AGG(CONVERT(nvarchar(max),m.Name), N'、') WITHIN GROUP (ORDER BY m.Name,m.Id) AS Names
                      FROM dbo.TopicMajor tm JOIN dbo.Major m ON m.Id = tm.MajorId WHERE tm.TopicId = v.Id) majors
-        ORDER BY v.SchoolYear DESC, t.PublishedAt DESC, v.Id DESC OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
+        ORDER BY v.SchoolYear DESC, v.PublishedAt DESC, v.Id DESC;
 
         IF @Id IS NOT NULL
             SELECT t.Summary, t.Requirements, b.RegStart, b.RegEnd, b.ReviewStart, b.ReviewEnd,

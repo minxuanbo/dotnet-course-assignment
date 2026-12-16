@@ -103,6 +103,10 @@ internal static class DiscoveryHttpTests
             "筛选翻页应稳定，重置应清除条件。");
         var empty = await ReadAsync(student, "/topics?year=2211&q=不存在的目录");
         Require(empty.Contains("没有符合条件的记录") && Link(empty, "清空筛选") == "/topics", "无结果应可清空筛选。");
+        var beyond = await ReadAsync(student, "/topics?year=2211&q=目录甲&page=2&pageSize=10");
+        Require(beyond.Contains("共 3 条") && beyond.Contains("没有符合条件的记录")
+            && beyond.Contains("2212–2213 学年") && Option(beyond, "目录联指") == jointId,
+            "超出末页仍保留匹配总数、可见学年与指导教师选项。");
         Console.WriteLine("PASS 单项、组合、字面量、分页、重置和空态");
 
         foreach (var (title, registered, approved, remaining, status) in new[]
