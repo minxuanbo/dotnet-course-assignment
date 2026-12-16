@@ -35,3 +35,9 @@
 - **真实 TEST 验收（2026-12-16）**　数据库负责人通过受保护事务执行器在隔离 TEST 独立部署 `database/106-global-statistics.sql` 两次；每次均为 4 个 GO 批次，均退出码 0 且重跑幂等。脚本 SHA-256：`4B4F3ABDFB5C8215E61BDA52B2EF3CB436268175F93E2E937347D64E73DCC23C`。`--statistics-sql` 退出码 0，2 组 PASS：管理员菜单/读取与学生拒绝；并验证 `GlobalStatistics` 拒绝无权学生及错误会话版本。
 - **TEST 统计夹具结果**　年份 4949 包含 2 个课题、每题 2 个专业、每题 2 个已接受联指、六种状态各 1 份报名（Pending、Approved、Rejected、Withdrawn、Invalidated、Exited）；参与账号包含重复角色账号，并排除禁用、缺学生资料和缺权限账号。结果为 topics=2、applications=6、participants=1184（基线 1178 + 6 个唯一纳入账号）、admitted=1（仅 Approved，Exited 不计）、unmatched=1183。未匹配包含 fixture49-1/4/5/6，排除已录取 fixture49-2 及所有排除账号。清理后恢复基线：batches=94、accounts=1595、teachers=103、students=1494、roles=58、majors=28、topics=4618、applications=32178；无残留 session 或 transaction。零分母页面显示“—”由离线页面/store 测试覆盖，SQL 公式在参与人数为零时返回 NULL。
 - **本次合并验证**　将 `codex/graduation-integration`（`4ecf436634b5fb82d4b9f3c84e0d79da99834a24`）合并到 `codex/graduation-49`，保留后续集成变更并恢复 #49 统计功能。`dotnet build Graduation.sln -c Release` 通过，0 警告、0 错误；`dotnet run --project tests/Graduation.Tests -c Release --no-build` 无参数离线测试通过，统计匿名访问、非管理员拒绝、渲染/零分母、错误处理及撤权检查均 PASS。此工作树未连接数据库；TEST 数据来自受保护执行器的独立实测记录。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- `database/106-global-statistics.sql` 的 `GlobalStatistics` 新增 `@Query`、`@Offset`、`@PageSize` 与 `UnmatchedTotal`，未匹配名单支持按学号、姓名、专业搜索，按固定顺序分页；四项汇总始终按完整批次计算，不随搜索变化。控制器校验 `q`、`page` 与 10/20/50，视图提供总数、页码、前后页、重置和搜索/全局空态。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0；`StatisticsHttpTests.OfflineAsync` 新增搜索学号/姓名/专业、第一页/第二页、每页 10/50、空态、总数和汇总不受搜索影响的断言，全部 PASS。
+- 同时扩充 `--statistics-sql` 的 TEST 断言，在真实返回的未匹配名单非空时按首个专业搜索，核对完整匹配总数、第一页/第二页和带 `q` 的导出。未连接数据库；待主会话重部署 `106` 后运行 `--statistics-sql <本机 TEST 应用秘密配置>` 复测。

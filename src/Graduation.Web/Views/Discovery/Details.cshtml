@@ -1,7 +1,6 @@
 @model Graduation.Application.Topics.TopicDetails
 @{
     var topic = Model.Topic;
-    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
 <link rel="stylesheet" href="~/css/topics.css">
 <link rel="stylesheet" href="~/css/discovery.css">
@@ -19,12 +18,12 @@
         <dt>面向专业</dt><dd>@topic.Majors</dd>
         <dt>简介</dt><dd>@Model.Summary</dd>
         <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
-        <dt>报名（北京时间）</dt><dd>@Beijing(Model.RegStart) 至 @Beijing(Model.RegEnd)</dd>
-        <dt>审核（北京时间）</dt><dd>@Beijing(Model.ReviewStart) 至 @Beijing(Model.ReviewEnd)</dd>
+        <dt>报名（北京时间）</dt><dd>@Graduation.Web.Models.BeijingTime.Format(Model.RegStart) 至 @Graduation.Web.Models.BeijingTime.Format(Model.RegEnd)</dd>
+        <dt>审核（北京时间）</dt><dd>@Graduation.Web.Models.BeijingTime.Format(Model.ReviewStart) 至 @Graduation.Web.Models.BeijingTime.Format(Model.ReviewEnd)</dd>
         @if (Model.ClosedAt is { } closedAt)
         {
             <dt>提前停止受理时间（北京时间）</dt>
-            <dd><time datetime="@closedAt.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")+08:00">@Beijing(closedAt)</time></dd>
+            <dd><time datetime="@Graduation.Web.Models.BeijingTime.Format(closedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@Graduation.Web.Models.BeijingTime.Format(closedAt)</time></dd>
             @if (Model.ClosedBy is not null)
             {
                 <dt>关闭人</dt><dd>@Model.ClosedBy</dd>
@@ -34,7 +33,7 @@
         {
             <dt>撤回人</dt><dd>@Model.WithdrawnBy</dd>
             <dt>撤回时间（北京时间）</dt>
-            <dd><time datetime="@withdrawn.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss.fff")+08:00">@Beijing(withdrawn)</time></dd>
+            <dd><time datetime="@Graduation.Web.Models.BeijingTime.Format(withdrawn, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@Graduation.Web.Models.BeijingTime.Format(withdrawn)</time></dd>
             <dt>撤回原因</dt><dd>@Model.WithdrawReason</dd>
         }
     </dl>

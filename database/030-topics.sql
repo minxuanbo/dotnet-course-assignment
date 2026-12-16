@@ -96,7 +96,7 @@ BEGIN
         DECLARE @LockResult int;
         EXEC @LockResult = sys.sp_getapplock
             @Resource = 'Graduation.Write.v1', @LockMode = 'Exclusive',
-            @LockOwner = 'Transaction', @DbPrincipal = 'public', @LockTimeout = 30000;
+            @LockOwner = 'Transaction', @DbPrincipal = 'public', @LockTimeout = 3000;
         IF @LockResult < 0 THROW 51001, 'Graduation write lock unavailable.', 1;
 
         IF NOT EXISTS (SELECT 1 FROM dbo.TopicPublisher(@UserId, @SessionVersion))

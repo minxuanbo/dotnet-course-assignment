@@ -58,17 +58,47 @@ internal static class ResultReleaseHttpTests
         Require(listResponse.StatusCode == HttpStatusCode.OK, $"结果公布列表应返回 200，实际 {(int)listResponse.StatusCode}。");
         var token = await TokenAsync(listResponse);
         var html = await HtmlAsync(listResponse);
-        Require(html.Contains("action=\"/results/1/mode\"") && html.Contains("action=\"/results/1/publish\"")
+        Require(html.Contains("action=\"/results/1/mode") && html.Contains("action=\"/results/1/publish")
             && html.Contains("待公布，可立即统一公布") && html.Contains("审核结束后公布")
             && html.Contains("即时显示"), "结果公布页应区分可公布、未结束和即时显示批次。");
         Require(html.Contains("未公布（审核结束后可公布）") && !html.Contains("action=\"/results/2/publish\"")
             && !html.Contains("action=\"/results/3/publish\"") && html.Contains("即时可见")
             && html.Contains("结果已公布，显示模式已锁定。") && html.Contains("已公布")
-            && html.Contains("测试管理员") && !html.Contains("action=\"/results/4/mode\""),
+            && html.Contains("测试管理员") && !html.Contains("action=\"/results/4/mode\"")
+            && html.Contains("公布时间（北京时间）：2030-06-03 08:00")
+            && html.Contains("共 4 个批次 · 第 1 页（每页 20 条，时间均为北京时间）"),
             "即时、审核未结束和已公布批次不应提供错误的公布或改模式入口。");
+        using (var secondPage = await client.GetAsync("/results?year=2040&page=2&pageSize=10"))
+        {
+            secondPage.EnsureSuccessStatusCode();
+            var decoded = WebUtility.HtmlDecode(await HtmlAsync(secondPage));
+            Require(decoded.Contains("第 2 页（每页 10 条") && decoded.Contains("上一页") && decoded.Contains("下一页")
+                && decoded.Contains("action=\"/results/11/mode?year=2040&page=2&pageSize=10\"")
+                && decoded.Contains("href=\"/results?year=2040&page=1&pageSize=10\"")
+                && decoded.Contains("href=\"/results?year=2040&page=3&pageSize=10\"")
+                && decoded.Contains("<a href=\"/results\">重置</a>")
+                && !decoded.Contains("action=\"/results/1/mode")
+                && decoded.Contains("<option value=\"10\" selected=\"selected\">10</option>"),
+                "超过 20 个批次应可翻页，链接保留学年和每页条数并提供重置。");
+        }
+        using (var defaultPage = await client.GetAsync("/results?year=2040"))
+        {
+            var decoded = WebUtility.HtmlDecode(await HtmlAsync(defaultPage));
+            Require(decoded.Contains("第 1 页（每页 20 条") && decoded.Contains("下一页")
+                && decoded.Contains("action=\"/results/20/mode")
+                && !decoded.Contains("action=\"/results/21/mode"),
+                "默认每页 20 条时，25 个批次应只显示第一页并提供下一页。");
+        }
+        using (var yearForm = await client.GetAsync("/results?year=2040"))
+        {
+            var decoded = WebUtility.HtmlDecode(await HtmlAsync(yearForm));
+            Require(decoded.Contains("<form method=\"get\" action=\"/results\">")
+                && !decoded.Contains("name=\"page\""), "提交学年筛选不应携带旧页码，应回到第 1 页。");
+        }
         Console.WriteLine("PASS #44 离线结果公布页授权入口、模式表单、公布表单与状态区分");
 
-        foreach (var url in new[] { "/results?year=0", "/results?pageSize=11", "/results?page=0" })
+        foreach (var url in new[] { "/results?year=0", "/results?pageSize=11", "/results?page=0",
+                     "/results?year=abc", "/results?pageSize=abc" })
         {
             using var invalid = await client.GetAsync(url);
             Require(invalid.StatusCode == HttpStatusCode.BadRequest, $"{url} 应返回 400。");
@@ -77,6 +107,14 @@ internal static class ResultReleaseHttpTests
             new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)), ["ResultMode"] = ResultModes.AfterReview });
         Require(version1.StatusCode == HttpStatusCode.SeeOther && store.LastMode == (1, ResultModes.AfterReview),
             "保存结果显示模式应成功并调用独立存储。");
+        using var filteredMode = await PostAsync(client, "/results/1/mode?year=2030&page=2&pageSize=10", token,
+            new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)), ["ResultMode"] = ResultModes.Immediate });
+        Require(filteredMode.StatusCode == HttpStatusCode.SeeOther
+            && filteredMode.Headers.Location?.OriginalString.StartsWith("/results?", StringComparison.Ordinal) == true
+            && filteredMode.Headers.Location?.OriginalString.Contains("year=2030") == true
+            && filteredMode.Headers.Location?.OriginalString.Contains("page=2") == true
+            && filteredMode.Headers.Location?.OriginalString.Contains("pageSize=10") == true,
+            "保存模式后的 303 应保留经校验的 year/page/pageSize。");
         var previousMode = store.LastMode;
         using var invalidMode = await PostAsync(client, "/results/1/mode", token,
             new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)), ["ResultMode"] = "Visible" });
@@ -110,6 +148,23 @@ internal static class ResultReleaseHttpTests
             new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)) });
         Require(published.StatusCode == HttpStatusCode.SeeOther && store.LastPublish == 1,
             "审核结束后公布应成功并调用独立存储。");
+        using var filteredPublish = await PostAsync(client, "/results/1/publish?year=2030&page=2&pageSize=10", token,
+            new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)) });
+        Require(filteredPublish.StatusCode == HttpStatusCode.SeeOther
+            && filteredPublish.Headers.Location?.OriginalString.StartsWith("/results?", StringComparison.Ordinal) == true
+            && filteredPublish.Headers.Location?.OriginalString.Contains("year=2030") == true
+            && filteredPublish.Headers.Location?.OriginalString.Contains("page=2") == true
+            && filteredPublish.Headers.Location?.OriginalString.Contains("pageSize=10") == true,
+            "公布后的 303 应保留经校验的 year/page/pageSize。");
+        foreach (var invalidPost in new[] { "/results/1/publish?page=0", "/results/1/publish?pageSize=11",
+                     "/results/1/mode?year=9999" })
+        {
+            using var badQuery = await PostAsync(client, invalidPost, token,
+                new Dictionary<string, string> { ["Version"] = Convert.ToHexString(Version(1)),
+                    ["ResultMode"] = ResultModes.Immediate });
+            Require(badQuery.StatusCode == HttpStatusCode.BadRequest,
+                $"无效筛选 {invalidPost} 的写请求应在访问存储前返回 400。");
+        }
         store.Failure = null;
         foreach (var (failure, status, message) in new[]
                  {
@@ -726,6 +781,15 @@ internal static class ResultReleaseHttpTests
         {
             ThrowIfFailed();
             var start = new DateTime(2030, 6, 1);
+            if (year == 2040)
+            {
+                var many = Enumerable.Range(1, 25).Select(i =>
+                    new ResultReleaseBatch(i, (short)(2040 + i), start, start.AddDays(1),
+                        i % 2 == 1 ? BatchWindowState.Ended : BatchWindowState.Active, ResultModes.AfterReview,
+                        null, null, Version((byte)i))).ToArray();
+                return Task.FromResult(new ResultReleasePage(year, many.Length,
+                    many.Skip((int)Math.Min(offset, int.MaxValue)).Take(pageSize).ToArray()));
+            }
             var page = new ResultReleasePage(year, 4,
             [
                 new(1, 2030, start, start.AddDays(1), BatchWindowState.Ended, ResultModes.AfterReview,

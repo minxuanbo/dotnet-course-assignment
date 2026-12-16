@@ -161,11 +161,5 @@ public sealed class RolesController(IRoleStore store) : Controller
         return StatusCode(StatusCodes.Status303SeeOther);
     }
 
-    private static byte[]? ParseVersion(string? version)
-    {
-        var bytes = new byte[8];
-        return version?.Length == 16 &&
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
-            ? bytes : null;
-    }
+    private static byte[]? ParseVersion(string? version) => RowVersion.ParseHex(version);
 }

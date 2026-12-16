@@ -60,9 +60,9 @@ public sealed class PermissionsController(IPermissionCatalog catalog) : Controll
         byte[]? version = null;
         if (code is not null)
         {
-            if (code != input.Code || input.Version?.Length != 16 || !input.Version.All(Uri.IsHexDigit))
+            version = RowVersion.ParseHex(input.Version);
+            if (code != input.Code || version is null)
                 return BadRequest("权限码或版本无效，请刷新后重新提交。");
-            version = Convert.FromHexString(input.Version);
         }
 
         if (!ModelState.IsValid)

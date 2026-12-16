@@ -33,10 +33,8 @@ public sealed class AdmissionsController(IApplicationStore store) : Controller
         CancellationToken token)
     {
         var value = reason?.ReplaceLineEndings("\n").Trim();
-        var rv = new byte[8];
         if (!ModelState.IsValid || !filter.IsValid || id <= 0 || !confirmed || string.IsNullOrEmpty(value)
-            || value.Length > 500 || version?.Length != 16
-            || Convert.FromHexString(version.AsSpan(), rv, out _, out _) != System.Buffers.OperationStatus.Done)
+            || value.Length > 500 || RowVersion.ParseHex(version) is not { } rv)
             return BadRequest("请填写 1 至 500 字的更正理由，并确认已核对当前有效录取。");
         try
         {
@@ -55,12 +53,7 @@ public sealed class AdmissionsController(IApplicationStore store) : Controller
     private IActionResult Failure(ApplicationFailure failure)
     {
         if (failure == ApplicationFailure.Forbidden) return Forbid();
-        Response.StatusCode = failure switch
-        {
-            ApplicationFailure.Invalid => 400,
-            ApplicationFailure.Unavailable => 503,
-            _ => 409
-        };
+        Response.StatusCode = ApplicationHttpStatus.For(failure);
         return View("Error", failure);
     }
 }

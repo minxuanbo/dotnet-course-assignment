@@ -25,7 +25,7 @@
             <select id="pageSize" name="pageSize">
                 @foreach (var size in new[] { 10, 20, 50 })
                 {
-                    <option selected="@(size == Model.PageSize)">@size</option>
+                    <option value="@size" selected="@(size == Model.PageSize)">@size</option>
                 }
             </select>
         </div>
@@ -73,6 +73,10 @@
                                 {
                                     var impact = row.LeadTopics == null ? "" : $" 主指导课题包括 {row.LeadTopics}。";
                                     <form action="/users/@row.Id/disable" method="post" asp-antiforgery="true"
+                                          asp-route-q="@(Model.Search.Length == 0 ? null : Model.Search)"
+                                          asp-route-enabled="@(Model.Enabled is null ? null : Model.Enabled)"
+                                          asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+                                          asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)"
                                           data-confirm="确认停用 @row.DisplayName（@row.Login）？现有会话将失效，身份和历史保留。@impact">
                                         <input type="hidden" name="version" value="@row.Version">
                                         <button class="danger">停用</button>
@@ -88,7 +92,11 @@
                                 }
                                 @if (!row.Enabled && permissions.Contains("user.enable"))
                                 {
-                                    <form action="/users/@row.Id/enable" method="post" asp-antiforgery="true">
+                                    <form action="/users/@row.Id/enable" method="post" asp-antiforgery="true"
+                                          asp-route-q="@(Model.Search.Length == 0 ? null : Model.Search)"
+                                          asp-route-enabled="@(Model.Enabled is null ? null : Model.Enabled)"
+                                          asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
+                                          asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">
                                         <input type="hidden" name="version" value="@row.Version">
                                         <button>恢复启用</button>
                                     </form>

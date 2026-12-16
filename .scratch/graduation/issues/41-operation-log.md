@@ -75,3 +75,10 @@
 - 夹具首次执行暴露 `@People.Login` 与 `Role.Name` 的数据库排序规则冲突，已为临时表及角色连接补齐显式排序规则；验收入口改用受限应用可调用的 `AuditLogList` 返回列验证脱敏字段，并用真实撤回/退出结果核对原有 `WithdrawnAt`、`ExitedAt`、`ExitReason` 字段。数据库只读查询确认 `AuditLog` 实际列为 `Id/OperatorId/OccurredAt/ActionCode/ObjectType/ObjectId`，不含 `Password/Token/Statement`，`Application.ExitedAt` 与 `Topic.WithdrawnAt` 均存在。
 - 重新装夹具后执行 `dotnet run --project tests/Graduation.Tests -c Release --no-build -- --audit-log-sql <本机秘密文件>` 通过：`PASS #41 TEST SQL 实际角色、课题、报名、审核、退出写入及日志对应；回滚、拒绝、返回字段和旧字段检查通过。` 覆盖真实角色/权限、课题发布/编辑/撤回、报名提交/撤回、审核通过/不通过、办理退出，以及 `SubmitApplication` 外层回滚不产生成功日志。
 - 验收后执行 `AuditLogFixtureCleanup.sql`，`inspect` 核对 `other_sessions=0 other_transactions=0 other_open_tran=0`，计数恢复为 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。本次证据来自真实 `Graduation_Test`，未写入凭据。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- `database/030-topics.sql` 的统一写锁超时从 30000 ms 收敛为 3000 ms；所有包含 `INSERT dbo.AuditLog` 的过程均先以 `Graduation.Write.v1` 排他事务锁且超时 3000 ms 取得写锁，再写审计。`AuditLogHttpTests` 新增逐过程静态契约断言，扫描全部审计写入脚本并拒绝其他显式超时；`TransferLeadOfflineTests` 同时核对移交过程的 3000 ms 锁。
+- 操作日志页面保留筛选分页，并新增 `role="status"` 的隐藏“正在加载…”节点；时间统一以 `BeijingTime` 显示为北京时间 `yyyy-MM-dd HH:mm`。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0，`--audit-log-http` 退出码 0，全部 PASS。
+- 未连接数据库。待主会话在 `Graduation_Test` 重部署受影响的 `030` 及审计写入脚本后，复跑 `--audit-log-sql <本机 TEST 应用秘密配置>`、锁等待验证和页面无缓存/加载节点检查。

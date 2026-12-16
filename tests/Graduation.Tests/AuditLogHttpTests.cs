@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Graduation.Application.Authentication;
 using Graduation.Application.Users;
@@ -241,14 +242,32 @@ internal static class AuditLogHttpTests
             && schema.IndexOf("IX_AuditLog_Object", StringComparison.Ordinal) > create,
             "AuditLog 表及索引必须在 001 的 Account 建表块之外幂等创建。");
         var createPosition = create;
-        foreach (var file in Directory.GetFiles(Path.Combine(rootPath, "database"), "*.sql")
-                     .Where(path => File.ReadAllText(path).Contains("INSERT dbo.AuditLog", StringComparison.Ordinal)))
+        var auditWriters = Directory.GetFiles(Path.Combine(rootPath, "database"), "*.sql")
+            .Where(path => File.ReadAllText(path).Contains("INSERT dbo.AuditLog", StringComparison.Ordinal))
+            .ToArray();
+        foreach (var file in auditWriters)
         {
             var name = Path.GetFileName(file);
             Require(name != "001-auth-schema.sql" && name != "101-audit-log.sql",
                 $"审计表结构脚本不能同时写入日志：{name}。");
             Require(StringComparer.OrdinalIgnoreCase.Compare("001-auth-schema.sql", name) < 0,
                 $"建表脚本必须早于审计写入脚本：{name}。");
+            var sql = File.ReadAllText(file);
+            foreach (Match match in Regex.Matches(sql,
+                         @"CREATE OR ALTER PROCEDURE\s+dbo\.(?<name>\w+)[\s\S]*?\r?\nGO\b",
+                         RegexOptions.IgnoreCase))
+            {
+                var procedure = match.Value;
+                if (!procedure.Contains("INSERT dbo.AuditLog", StringComparison.Ordinal))
+                    continue;
+                var auditInsert = procedure.IndexOf("INSERT dbo.AuditLog", StringComparison.Ordinal);
+                var lockMatch = Regex.Match(procedure,
+                    @"sp_getapplock[\s\S]*?@Resource\s*=\s*'Graduation\.Write\.v1'[\s\S]*?@LockMode\s*=\s*'Exclusive'[\s\S]*?@LockOwner\s*=\s*'Transaction'[\s\S]*?@LockTimeout\s*=\s*3000\b",
+                    RegexOptions.IgnoreCase);
+                Require(lockMatch.Success && lockMatch.Index < auditInsert
+                    && !Regex.IsMatch(procedure, @"@LockTimeout\s*=\s*(?!3000\b)\d+", RegexOptions.IgnoreCase),
+                    $"{name} 的 {match.Groups["name"].Value} 写审计前必须用 3000 ms 超时取得统一写锁。");
+            }
         }
         var migration = File.ReadAllText(Path.Combine(rootPath, "database", "101-audit-log.sql"));
         Require(!migration.Contains("CREATE TABLE dbo.AuditLog", StringComparison.Ordinal)

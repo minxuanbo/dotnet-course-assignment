@@ -1,20 +1,20 @@
 @using Graduation.Web.Models
 @model BatchForm
-@inject Graduation.Web.BatchRules Rules
 @{
     var editing = Model.Id.HasValue;
+    var listYear = ViewData["ListYear"] as short?;
+    var listPage = ViewData["ListPage"] as int?;
+    var listPageSize = ViewData["ListPageSize"] as int?;
 }
 
 <link rel="stylesheet" href="~/css/batches.css">
 
 <section class="batch-panel batch-editor" aria-labelledby="batch-title">
-    <a asp-action="Index">返回批次列表</a>
+    <a asp-action="Index" asp-route-year="@listYear" asp-route-page="@listPage" asp-route-pageSize="@listPageSize">返回批次列表</a>
     <h1 id="batch-title">@(editing ? "编辑批次" : "新增批次")</h1>
-    @if (Rules.RequireSequentialWindows)
-    {
-        <p id="review-order">审核开始不得早于报名结束。两个时段可以相接，也可以留出间隔。</p>
-    }
-    <form method="post" asp-action="@(editing ? "Update" : "Create")" asp-route-id="@Model.Id" id="batch-form">
+    <p id="review-order">审核开始不得早于报名结束。两个时段可以相接，也可以留出间隔。</p>
+    <form method="post" asp-action="@(editing ? "Update" : "Create")" asp-route-id="@Model.Id"
+          asp-route-year="@listYear" asp-route-page="@listPage" asp-route-pageSize="@listPageSize" id="batch-form">
         <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
         @if (editing)
         {
@@ -34,7 +34,7 @@
             </div>
         </div>
         <div id="zero-wishes">
-            <label class="batch-check"><input asp-for="ConfirmZero" aria-describedby="confirm-zero-error"> 确认将实际可报份数设为 0</label>
+            <label asp-for="ConfirmZero" class="batch-check"><input asp-for="ConfirmZero" aria-describedby="confirm-zero-error"> 确认将实际可报份数设为 0</label>
             <span asp-validation-for="ConfirmZero" id="confirm-zero-error" class="field-error"></span>
         </div>
         <fieldset class="batch-fields">
@@ -67,7 +67,8 @@
             <button type="submit">保存批次</button>
             @if (editing && !ViewData.ModelState.IsValid)
             {
-                <a asp-action="Edit" asp-route-id="@Model.Id">重新打开批次</a>
+                <a asp-action="Edit" asp-route-id="@Model.Id" asp-route-year="@listYear"
+                   asp-route-page="@listPage" asp-route-pageSize="@listPageSize">重新打开批次</a>
             }
         </div>
     </form>

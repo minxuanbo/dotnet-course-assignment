@@ -3,7 +3,6 @@
 @{
     var f = Model.Filter;
     string? PageUrl(int page) => Url.Action("Index", new { status = f.Status, q = f.Q, page, pageSize = f.PageSize });
-    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
 <link rel="stylesheet" href="~/css/topics.css">
 <link rel="stylesheet" href="~/css/discovery.css">
@@ -68,11 +67,11 @@
                             <td>@row.StudentNo</td>
                             <td>@row.Major</td>
                             <td>@(row.Reviewer ?? "—")</td>
-                            <td>@Beijing(row.ApprovedAt)</td>
+                            <td>@Graduation.Web.Models.BeijingTime.Format(row.ApprovedAt)</td>
                             <td>
                                 @if (row.CorrectedAt is DateTime correctedAt)
                                 {
-                                    <span>@row.CorrectedBy · @Beijing(correctedAt) · @row.CorrectionReason</span>
+                                    <span>@row.CorrectedBy · @Graduation.Web.Models.BeijingTime.Format(correctedAt)（北京时间） · @row.CorrectionReason</span>
                                 }
                                 else
                                 {

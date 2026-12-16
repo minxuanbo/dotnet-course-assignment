@@ -4,8 +4,6 @@
 @{
     var f = Model.Filter;
     var filtered = f.Topic is not null || f.Handler is not null || f.From is not null || f.To is not null;
-    static string Beijing(DateTime utc) =>
-        utc.AddHours(8).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
     static string? LocalInput(DateTime? local) =>
         local?.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
     string? PageUrl(int page) => Url.Action("Index", "ExitHistory", new
@@ -49,6 +47,7 @@
         <a href="/exit-history">重置</a>
     </form>
     <div class="summary"><span>共 @Model.Total 条</span></div>
+    <div id="loading" role="status" hidden>正在加载…</div>
     @if (Model.Total == 0)
     {
         <p>
@@ -76,9 +75,9 @@
                             <td>@row.StudentName（@row.StudentNo）</td>
                             <td>@row.TopicTitle</td>
                             <td>@row.HandlerName（@row.HandlerNo）</td>
-                            <td>@Beijing(row.ExitedAt)</td>
+                            <td>@Graduation.Web.Models.BeijingTime.Format(row.ExitedAt)</td>
                             <td class="reason">@row.Reason</td>
-                            <td>@Beijing(row.ApprovedAt)</td>
+                            <td>@Graduation.Web.Models.BeijingTime.Format(row.ApprovedAt)</td>
                         </tr>
                     }
                 </tbody>

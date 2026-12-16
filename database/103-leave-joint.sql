@@ -47,7 +47,7 @@ BEGIN
 
         SELECT i.Id, t.Title, a.DisplayName, i.SentAt, i.State, i.HandledAt, i.RV,
                e.DisplayName AS EndedBy, i.EndedAt, i.EndReason,
-               CONVERT(bit, IIF(i.State = 'Accepted' AND t.LeadId <> i.InviteeId, 1, 0)) AS CanLeave
+               CONVERT(bit, IIF(i.State = 'Accepted' AND t.State = 'Published' AND t.LeadId <> i.InviteeId, 1, 0)) AS CanLeave
         INTO #Inbox
         FROM dbo.Invitation i
         JOIN dbo.Topic t ON t.Id = i.TopicId
@@ -90,6 +90,7 @@ BEGIN
             JOIN dbo.Account a ON a.Id = i.InviteeId
             JOIN dbo.EffectivePermission p ON p.UserId = a.Id
             WHERE i.Id = @InvitationId AND i.InviteeId = @UserId AND t.LeadId <> @UserId
+              AND t.State = 'Published'
               AND a.Enabled = 1 AND a.MustChangePassword = 0 AND a.SessionVersion = @SessionVersion
               AND p.PermissionCode = 'invite.respond'
         ) THROW 51700, 'Invitation access denied.', 1;
@@ -100,7 +101,8 @@ BEGIN
         FROM dbo.Invitation i
         JOIN dbo.Topic t ON t.Id = i.TopicId
         WHERE i.Id = @InvitationId AND i.InviteeId = @UserId AND i.State = 'Accepted'
-          AND DATALENGTH(@Version) = 8 AND i.RV = @Version AND t.LeadId <> @UserId;
+          AND DATALENGTH(@Version) = 8 AND i.RV = @Version AND t.LeadId <> @UserId
+          AND t.State = 'Published';
         IF @@ROWCOUNT <> 1 THROW 51801, 'Invitation no longer available.', 1;
         COMMIT TRANSACTION;
     END TRY

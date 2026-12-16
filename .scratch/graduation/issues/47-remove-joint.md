@@ -71,3 +71,10 @@ RemoveJointFixtureCleanup.sql 70D18E1C81BC3A19CE0DB6FBC4A5D9134A9C2A8EDCA548F4E0
 4. 学生结果/指导组、教师目录/参与范围同步撤权；乙题中联指及主指导本人的关系保持 Accepted，其他题不受影响。
 
 测试后执行 `RemoveJointFixtureCleanup.sql` 并核对 `inspect`：`other_sessions=0`、`other_transactions=0`、`other_open_tran=0`，恢复基线 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。本票两项验收已满足。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- 根因修复：`database/105-remove-joint.sql` 的 `RemoveJoint` 在授权与最终更新都要求课题 `State = 'Published'`，撤回课题后的直接过程调用和旧页面提交均被拒且邀请保持原状态；105 与 107 的 `InvitationList` 继续保持相同已发布入口契约。
+- `RemoveJointTests.RunSqlAsync` 末尾新增撤回乙题后拒绝移除并核对邀请状态/版本不变的最小回归。`--remove-joint-check` 最初发现新断言直接查询 `dbo.Invitation` 基表而失败；已改为通过公共 `SqlTopicStore.InboxAsync` 读取状态，保留原最小权限契约，不放宽断言。复跑 `--remove-joint-check` 退出码 0。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0。
+- 未连接数据库，新增的撤回后断言尚未在真实 TEST 执行。待主会话重部署 `105`，按夹具流程重新准备独立数据，运行 `--remove-joint-sql <本机 TEST 应用秘密配置>` 并核对末尾新增的撤回拒绝 PASS；如继续验证移交，按 `105` → `107` 顺序部署后运行 `--transfer-lead-sql`。

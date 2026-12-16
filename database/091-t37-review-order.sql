@@ -6,7 +6,6 @@ CREATE OR ALTER PROCEDURE dbo.BatchRead
     @SchoolYear smallint = NULL,
     @Offset bigint = 0,
     @PageSize int = 20,
-    @RequireSequentialWindows bit = 0,
     @ConflictYear smallint = NULL OUTPUT
 AS
 BEGIN
@@ -28,7 +27,7 @@ BEGIN
         DECLARE @Now datetime2(7) = SYSUTCDATETIME();
         -- Report a conflict outside the current page/filter without changing either result set.
         SET @ConflictYear = NULL;
-        IF @RequireSequentialWindows = 1 AND @Id IS NULL
+        IF @Id IS NULL
             SELECT @ConflictYear = MAX(SchoolYear) FROM dbo.Batch WHERE ReviewStart < RegEnd;
 
         SELECT COUNT(*) FROM dbo.Batch
@@ -62,8 +61,7 @@ CREATE OR ALTER PROCEDURE dbo.BatchSave
     @ReviewEnd datetime2(7) = NULL,
     @WishLimit int = NULL,
     @ConfirmZero bit = 0,
-    @Open bit = NULL,
-    @RequireSequentialWindows bit = 0
+    @Open bit = NULL
 WITH EXECUTE AS OWNER
 AS
 BEGIN
@@ -99,8 +97,7 @@ BEGIN
 
         IF @Open IS NOT NULL
         BEGIN
-            IF @RequireSequentialWindows = 1 AND @Open = 1
-                AND EXISTS (SELECT 1 FROM dbo.Batch WHERE Id = @Id AND ReviewStart < RegEnd)
+            IF @Open = 1 AND EXISTS (SELECT 1 FROM dbo.Batch WHERE Id = @Id AND ReviewStart < RegEnd)
                 THROW 51206, 'Review cannot start before registration ends.', 1;
             UPDATE dbo.Batch SET RegistrationEnabled = @Open WHERE Id = @Id AND RV = @RV;
             IF @@ROWCOUNT <> 1 THROW 51202, 'Batch version conflict.', 1;
@@ -114,7 +111,7 @@ BEGIN
                 OR (@WishLimit = 1 AND ISNULL(@ConfirmZero, 0) = 0)
                 THROW 51203, 'Invalid batch settings.', 1;
 
-            IF @RequireSequentialWindows = 1 AND @ReviewStart < @RegEnd
+            IF @ReviewStart < @RegEnd
                 THROW 51206, 'Review cannot start before registration ends.', 1;
 
             IF EXISTS (SELECT 1 FROM dbo.Batch WHERE SchoolYear = @SchoolYear AND (@Id IS NULL OR Id <> @Id))

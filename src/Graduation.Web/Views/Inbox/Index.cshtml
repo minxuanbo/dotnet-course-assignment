@@ -38,7 +38,7 @@
                         <tr>
                             <th scope="row">@row.Title</th>
                             <td>@row.Inviter</td>
-                            <td>@BatchForm.Beijing(row.SentAt)</td>
+                            <td>@BeijingTime.Format(row.SentAt)</td>
                             <td>@(row.State switch { "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", "Ended" => "已结束", _ => "已取消" })</td>
                             <td>
                                 @if (row.State == "Waiting")
@@ -57,7 +57,7 @@
                                 }
                                 else if (row.State == "Accepted" && row.HandledAt is DateTime currentAcceptedAt)
                                 {
-                                    <p>接受于 <time datetime="@BatchForm.Beijing(currentAcceptedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BatchForm.Beijing(currentAcceptedAt)</time></p>
+                                    <p>接受于 <time datetime="@BeijingTime.Format(currentAcceptedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BeijingTime.Format(currentAcceptedAt)</time></p>
                                     @if (row.CanLeave)
                                     {
                                         <form method="post" asp-action="Leave" asp-route-id="@row.Id"
@@ -71,14 +71,14 @@
                                 }
                                 else if (row.State == "Ended" && row.HandledAt is DateTime endedAcceptedAt && row.EndedAt is DateTime endedAt)
                                 {
-                                    <p>接受于 <time datetime="@BatchForm.Beijing(endedAcceptedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BatchForm.Beijing(endedAcceptedAt)</time></p>
-                                    <p>结束于 <time datetime="@BatchForm.Beijing(endedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BatchForm.Beijing(endedAt)</time></p>
+                                    <p>接受于 <time datetime="@BeijingTime.Format(endedAcceptedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BeijingTime.Format(endedAcceptedAt)</time></p>
+                                    <p>结束于 <time datetime="@BeijingTime.Format(endedAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BeijingTime.Format(endedAt)</time></p>
                                     <p>办理人：@row.EndedBy</p>
                                     <p>原因：@row.EndReason</p>
                                 }
                                 else if (row.HandledAt is DateTime handledAt)
                                 {
-                                    <time datetime="@BatchForm.Beijing(handledAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BatchForm.Beijing(handledAt)</time>
+                                    <time datetime="@BeijingTime.Format(handledAt, "yyyy-MM-dd HH:mm:ss.fff")+08:00">@BeijingTime.Format(handledAt)</time>
                                 }
                             </td>
                         </tr>

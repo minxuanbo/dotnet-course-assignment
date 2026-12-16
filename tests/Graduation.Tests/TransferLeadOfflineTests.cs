@@ -12,6 +12,7 @@ internal static class TransferLeadOfflineTests
         var contract = File.ReadAllText(Path.Combine(root, "src/Graduation.Application/Topics/ITopicStore.cs"));
         var store = File.ReadAllText(Path.Combine(root, "src/Graduation.Infrastructure/Topics/SqlTopicStore.cs"));
         var controller = File.ReadAllText(Path.Combine(root, "src/Graduation.Web/Controllers/InvitationsController.cs"));
+        var rowVersion = File.ReadAllText(Path.Combine(root, "src/Graduation.Web/RowVersion.cs"));
         var view = File.ReadAllText(Path.Combine(root, "src/Graduation.Web/Views/Invitations/Index.cshtml"));
         var fixture = File.ReadAllText(Path.Combine(root, "tests/Graduation.Tests/Sql/TransferLeadFixture.sql"));
         var cleanup = File.ReadAllText(Path.Combine(root, "tests/Graduation.Tests/Sql/TransferLeadFixtureCleanup.sql"));
@@ -27,6 +28,7 @@ internal static class TransferLeadOfflineTests
         var transfer = Block(sql, @"CREATE OR ALTER PROCEDURE dbo\.TransferLead\b");
         Require(!string.IsNullOrEmpty(transfer), "缺少移交事务过程。");
         Require(transfer.Contains("Graduation.Write.v1", StringComparison.Ordinal)
+            && transfer.Contains("@LockTimeout = 3000", StringComparison.Ordinal)
             && transfer.Contains("IF @LockResult < 0 THROW 51001", StringComparison.Ordinal),
             "移交未加入系统写锁或锁失败错误号不符。");
         Require(transfer.Contains("p.PermissionCode = 'invite.send'", StringComparison.Ordinal)
@@ -129,8 +131,10 @@ internal static class TransferLeadOfflineTests
             && controller.Contains("ReadVersion(invitationVersion)", StringComparison.Ordinal)
             && controller.Contains("ReadVersion(topicVersion)", StringComparison.Ordinal)
             && controller.Contains("ReadVersion(version)", StringComparison.Ordinal)
-            && controller.Contains("value?.Length == 16", StringComparison.Ordinal)
-            && controller.Contains("OperationStatus.Done", StringComparison.Ordinal)
+            && controller.Contains("RowVersion.ParseHex(value)", StringComparison.Ordinal)
+            && rowVersion.Contains("value?.Length != 16", StringComparison.Ordinal)
+            && rowVersion.Contains("new byte[8]", StringComparison.Ordinal)
+            && rowVersion.Contains("OperationStatus.Done", StringComparison.Ordinal)
             && Regex.IsMatch(controller,
                 @"catch \(TopicException error\) when \(error\.Failure == TopicFailure\.LeadTransferChanged\)[\s\S]*?return Conflict\(")
             && Regex.IsMatch(controller, @"RemoveJoint[\s\S]*?catch \(TopicException error\)[\s\S]*?return Failure\(error\);"),

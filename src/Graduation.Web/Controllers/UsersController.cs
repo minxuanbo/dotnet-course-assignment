@@ -97,27 +97,28 @@ public sealed class UsersController(IUserStore store) : Controller
     private static string TemporaryPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
 
     [HttpPost("{id:long}/disable"), RequiresPermission("user.disable")]
-    public Task<IActionResult> Disable([FromRoute] long id, [FromForm] string? version, [FromForm] bool confirmed, CancellationToken ct) =>
-        Change(id, version, "disable", confirmed, ct);
+    public Task<IActionResult> Disable([FromRoute] long id, [FromForm] string? version, [FromForm] bool confirmed,
+        CancellationToken ct, [FromQuery] string? q, [FromQuery] bool? enabled,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        Change(id, version, "disable", confirmed, ct, q, enabled, page, pageSize);
 
     [HttpPost("{id:long}/enable"), RequiresPermission("user.enable")]
-    public Task<IActionResult> Enable([FromRoute] long id, [FromForm] string? version, CancellationToken ct) =>
-        Change(id, version, "enable", true, ct);
+    public Task<IActionResult> Enable([FromRoute] long id, [FromForm] string? version, CancellationToken ct,
+        [FromQuery] string? q, [FromQuery] bool? enabled, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        Change(id, version, "enable", true, ct, q, enabled, page, pageSize);
 
     [HttpPost("{id:long}/reset"), RequiresPermission("user.reset")]
     public Task<IActionResult> Reset([FromRoute] long id, [FromForm] string? version, [FromForm] bool confirmed, CancellationToken ct) =>
-        Change(id, version, "reset", confirmed, ct);
+        Change(id, version, "reset", confirmed, ct, null, null, 1, 20);
 
-    private static byte[]? ParseVersion(string? version)
-    {
-        var bytes = new byte[8];
-        return version?.Length == 16 &&
-            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) == System.Buffers.OperationStatus.Done
-            ? bytes : null;
-    }
+    private static byte[]? ParseVersion(string? version) => RowVersion.ParseHex(version);
 
-    private async Task<IActionResult> Change(long id, string? version, string action, bool confirmed, CancellationToken ct)
+    private async Task<IActionResult> Change(long id, string? version, string action, bool confirmed, CancellationToken ct,
+        string? q, bool? enabled, int page, int pageSize)
     {
+        var search = q?.Trim() ?? "";
+        if (search.Length > 80 || page < 1 || pageSize is not (10 or 20 or 50))
+            return Error(400, "请输入不超过 80 个字符的搜索词，检查状态、页码和每页条数。");
         if (!confirmed || !ModelState.IsValid || ParseVersion(version) is not { } bytes)
             return Error(400, "请刷新列表，核对目标账号并确认操作。");
         try
@@ -127,7 +128,13 @@ public sealed class UsersController(IUserStore store) : Controller
             await store.ChangeAsync(Actor, id, bytes, action, hash, ct);
             if (password != null)
                 return View("Issued", password);
-            Response.Headers.Location = "/users";
+            Response.Headers.Location = Url.Action(nameof(Index), new
+            {
+                q = search.Length == 0 ? null : search,
+                enabled,
+                page = page > 1 ? page : (int?)null,
+                pageSize = pageSize == 20 ? (int?)null : pageSize
+            });
             return StatusCode(StatusCodes.Status303SeeOther);
         }
         catch (UserOperationException ex) { return Failure(ex); }

@@ -53,3 +53,9 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --exit-hist
 - 真实 SQL 与 HTTPS 验收 5 项全部 `PASS`，覆盖权限拒绝、课题/办理人/时间筛选、分页及总数 22、空态、只读入口无办理表单。
 - 验收后无新增数据残留，`Graduation_Test` 已释放并空闲。
 - 已确认最新 `codex/graduation-integration` 为 `181b89b913bbb3f03982a8391246360abc4220a6`，且已通过合并提交 `e870caaf595be25bfb4ba2a3641d3e37fa5996b0` 包含在当前分支。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST/浏览器复测）
+
+- `/exit-history` 的时间列统一经 `BeijingTime` 显示为北京时间 `yyyy-MM-dd HH:mm`，列标题标明“北京时间”；页面加入 `role="status"` 的隐藏“正在加载…”节点，筛选、总数、分页和空态保持不变。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0，`--exit-history-http` 退出码 0（权限、组合筛选、分页、空态和非法参数全部 PASS），全局 `no-store` 覆盖错误与异常响应。
+- 未连接数据库。真实 TEST 页面与浏览器可访问性表现待主会话复测。

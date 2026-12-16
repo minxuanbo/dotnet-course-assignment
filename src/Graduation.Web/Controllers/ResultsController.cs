@@ -13,32 +13,48 @@ public sealed class ResultsController(IResultReleaseStore store) : Controller
     public async Task<IActionResult> Index(short? year, int page = 1, int pageSize = 20, CancellationToken token = default)
     {
         if (!ModelState.IsValid || year is < 1 or > 9998 || page < 1 || pageSize is not (10 or 20 or 50)) return BadRequest();
-        try { return View(await store.ReadAsync(Actor, year, (long)(page - 1) * pageSize, pageSize, token)); }
+        try
+        {
+            var result = await store.ReadAsync(Actor, year, (long)(page - 1) * pageSize, pageSize, token);
+            return View(result with { Page = page, PageSize = pageSize });
+        }
         catch (ResultReleaseException error) { return Failure(error.Failure, publishing: false); }
     }
 
     [HttpPost("/results/{id:long}/mode")]
-    public async Task<IActionResult> Mode(long id, string? version, string? resultMode, CancellationToken token)
+    public async Task<IActionResult> Mode(long id, string? version, string? resultMode, [FromQuery] short? year,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken token = default)
     {
-        if (id <= 0 || !ReadVersion(version, out var bytes) || !ResultModes.IsValid(resultMode)) return BadRequest("请提交有效的显示模式和版本。");
-        try { await store.SetModeAsync(Actor, id, bytes, resultMode!, token); return Saved(); }
+        if (id <= 0 || !ValidQuery(year, page, pageSize) || RowVersion.ParseHex(version) is not { } bytes
+            || !ResultModes.IsValid(resultMode)) return BadRequest("请提交有效的显示模式和版本。");
+        try { await store.SetModeAsync(Actor, id, bytes, resultMode!, token); return Saved(year, page, pageSize); }
         catch (ResultReleaseException error) { return Failure(error.Failure, publishing: false); }
     }
 
     [HttpPost("/results/{id:long}/publish")]
-    public async Task<IActionResult> Publish(long id, string? version, CancellationToken token)
+    public async Task<IActionResult> Publish(long id, string? version, [FromQuery] short? year,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken token = default)
     {
-        if (id <= 0 || !ReadVersion(version, out var bytes)) return BadRequest("请刷新批次后再公布。");
-        try { await store.PublishAsync(Actor, id, bytes, token); return Saved(); }
+        if (id <= 0 || !ValidQuery(year, page, pageSize) || RowVersion.ParseHex(version) is not { } bytes)
+            return BadRequest("请刷新批次后再公布。");
+        try { await store.PublishAsync(Actor, id, bytes, token); return Saved(year, page, pageSize); }
         catch (ResultReleaseException error) { return Failure(error.Failure, publishing: true); }
     }
 
-    private IActionResult Saved() { Response.Headers.Location = "/results"; return StatusCode(303); }
-    private static bool ReadVersion(string? value, out byte[] version)
+    private IActionResult Saved(short? year, int page, int pageSize)
     {
-        try { version = Convert.FromHexString(value ?? ""); return version.Length == 8; }
-        catch (FormatException) { version = []; return false; }
+        Response.Headers.Location = Url.Action(nameof(Index), new
+        {
+            year,
+            page = page > 1 ? page : (int?)null,
+            pageSize = pageSize == 20 ? (int?)null : pageSize
+        });
+        return StatusCode(StatusCodes.Status303SeeOther);
     }
+
+    private static bool ValidQuery(short? year, int page, int pageSize) =>
+        year is null or >= 1 and <= 9998 && page >= 1 && pageSize is 10 or 20 or 50;
+
     private IActionResult Failure(ResultReleaseFailure failure, bool publishing = false) => failure switch
     {
         ResultReleaseFailure.Forbidden => Forbid(),

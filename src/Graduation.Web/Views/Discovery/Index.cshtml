@@ -8,53 +8,59 @@
 <section class="topic-panel catalog">
     <h1>课题目录</h1>
     <form action="/topics" method="get" class="catalog-filters">
-        <label class="field">学年
-            <select name="year">
+        <div class="field">
+            <label for="discovery-year">学年</label>
+            <select id="discovery-year" name="year">
                 <option value="">全部学年</option>
                 @foreach (var year in Model.Years)
                 {
                     <option value="@year" selected="@(year == f.Year)">@year–@(year+1) 学年</option>
                 }
             </select>
-        </label>
-        <label class="field">面向专业
-            <select name="majorId">
+        </div>
+        <div class="field">
+            <label for="discovery-major">面向专业</label>
+            <select id="discovery-major" name="majorId">
                 <option value="">全部专业</option>
                 @foreach (var major in Model.Majors)
                 {
                     <option value="@major.Id" selected="@(major.Id == f.MajorId)">@major.Name</option>
                 }
             </select>
-        </label>
-        <label class="field">指导教师
-            <select name="teacherId">
+        </div>
+        <div class="field">
+            <label for="discovery-teacher">指导教师</label>
+            <select id="discovery-teacher" name="teacherId">
                 <option value="">全部指导教师</option>
                 @foreach (var teacher in Model.Teachers)
                 {
                     <option value="@teacher.Id" selected="@(teacher.Id == f.TeacherId)">@teacher.Name</option>
                 }
             </select>
-        </label>
-        <label class="field">题名或简介
-            <input type="search" name="q" maxlength="2000" value="@f.Q" placeholder="输入关键词">
-        </label>
-        <label class="field">状态
-            <select name="status">
+        </div>
+        <div class="field">
+            <label for="discovery-q">题名或简介</label>
+            <input id="discovery-q" type="search" name="q" maxlength="2000" value="@f.Q" placeholder="输入关键词">
+        </div>
+        <div class="field">
+            <label for="discovery-status">状态</label>
+            <select id="discovery-status" name="status">
                 <option value="">全部状态</option>
                 @foreach (var status in Model.Statuses)
                 {
                     <option value="@status" selected="@(status == f.Status)">@status</option>
                 }
             </select>
-        </label>
-        <label class="field">每页条数
-            <select name="pageSize">
+        </div>
+        <div class="field">
+            <label for="discovery-page-size">每页条数</label>
+            <select id="discovery-page-size" name="pageSize">
                 @foreach (var size in new[] { 10, 20, 50 })
                 {
                     <option value="@size" selected="@(size == f.PageSize)">@size</option>
                 }
             </select>
-        </label>
+        </div>
         <div class="topic-actions">
             <button type="submit">查询</button>
             <a href="/topics">重置</a>

@@ -139,3 +139,9 @@ dotnet run --project tests/Graduation.Tests -c Release --no-build -- --result-re
 测试后执行清理脚本并核对 `inspect`：`other_sessions=0`、`other_transactions=0`、`other_open_tran=0`，恢复基线 `batches=94 accounts=1595 teachers=103 students=1494 roles=58 majors=28 topics=4618 applications=32178 invitations=287`。
 
 离线复核：`dotnet build Graduation.sln -c Release --no-restore` 为 6 个项目 0 错误、0 警告；`dotnet run --project tests/Graduation.Tests -c Release --no-build` 默认完整 HTTP harness 全部 PASS。本票两项验收已满足。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- `/results` 现支持学年筛选与完整分页导航：默认每页 20 条，可选 10/20/50，显示总数、页码、上一页/下一页和空态；筛选表单提交学年时回到第 1 页并提供重置。写成功统一返回 303，保留经校验的 `year/page/pageSize`；待公布时间显示为北京时间 `yyyy-MM-dd HH:mm` 并标明“北京时间”。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0；`ResultReleaseHttpTests.OfflineAsync` 用 25 个批次验证默认第一页 20 条、第二页链接、每页 10 条第 2 页的上一页/下一页与筛选保留、非法 `year/page/pageSize` 写请求 400，以及模式和公布成功后的 303 回写，全部 PASS。
+- 未连接数据库。真实 TEST 的超过 20 个批次翻页、筛选表单、303 回写及公布行为待主会话复跑 `--result-release-sql <本机 TEST 应用秘密配置>` 并做浏览器复测。

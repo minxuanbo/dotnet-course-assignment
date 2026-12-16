@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Graduation.Infrastructure.Batches;
 
-public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = false) : IBatchStore
+public sealed class SqlBatchStore(string? sql) : IBatchStore
 {
     private readonly string? connectionString = string.IsNullOrWhiteSpace(sql)
         ? null : GraduationSqlConnection.ForCourseDatabase(sql).ConnectionString;
@@ -20,9 +20,8 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
             command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = offset;
             command.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
             SqlParameter? conflictYear = null;
-            if (requireSequentialWindows && id is null)
+            if (id is null)
             {
-                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
                 conflictYear = command.Parameters.Add("@ConflictYear", SqlDbType.SmallInt);
                 conflictYear.Direction = ParameterDirection.Output;
             }
@@ -78,8 +77,6 @@ public sealed class SqlBatchStore(string? sql, bool requireSequentialWindows = f
             command.Parameters.Add("@Id", SqlDbType.BigInt).Value = (object?)id ?? DBNull.Value;
             command.Parameters.Add("@RV", SqlDbType.VarBinary, 8).Value = (object?)version ?? DBNull.Value;
             bind(command);
-            if (requireSequentialWindows)
-                command.Parameters.Add("@RequireSequentialWindows", SqlDbType.Bit).Value = true;
             return (int)(await command.ExecuteScalarAsync(cancellationToken))!;
         }, cancellationToken);
 

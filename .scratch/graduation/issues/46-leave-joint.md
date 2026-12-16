@@ -61,3 +61,10 @@
 - TEST 夹具使用 8 个独立盐值 Identity 散列，成功运行一次。Release `--leave-joint-sql` 退出码 0，4 组验证通过：无效身份/权限/旧会话/主指导调用以 51700 拒绝；待处理或版本冲突以 51801 拒绝；双会话并发退出得到且仅得到 303+409，旧表单重放为 409；收件箱保留接受与结束历史并移除退出入口，主指导进度显示已结束且可重邀。刷新后原联指失去详情、名单和目录访问，旧页面批准/拒绝/退出写入均为 403；学生指导组已更新，同账号仍可管理另一课题。
 - 早先一次 TEST 断言失败源于测试断言回显搜索输入的缺陷，已在 `32d0246` 修正并重跑通过。清理后基线计数恢复为 batches=94、accounts=1595、teachers=103、students=1494、roles=58、majors=28、topics=4618、applications=32178、invitations=287；无夹具残留，也无其他会话或事务。
 - 合并后本机验证：Windows，.NET SDK 10.0.401；`dotnet build Graduation.sln -c Release` 通过，6 个项目、0 警告、0 错误。`dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll` 无参数离线套件通过，34 项。上述 TEST 数据库证据由数据库代理提供；本次实现者收尾未连接数据库。
+
+### 2026-12-17 · 最终审查修复离线回归（待主会话在 TEST 复测）
+
+- 根因修复：`database/103-leave-joint.sql` 的 `InvitationInbox` 计算 `CanLeave` 时要求课题 `State = 'Published'`，`LeaveJoint` 的权限复核和实际更新也同时要求已发布；课题撤回后收件箱不再提供退出入口，直接过程调用以 51700 拒绝、旧页面提交返回 403，邀请关系保持不变。
+- `ReviewContractTests.OfflineContracts` 静态断言 103 在收件箱、授权与写入三处均检查 `Published`；`LeaveJointHttpTests.RunSqlAsync` 末尾新增撤回乙题后检查 `CanLeave=false`、页面无 `/leave`、直接过程和旧页面写入拒绝、邀请仍为 `Accepted` 的最小回归。
+- 清除进程级数据库连接变量后，Release 构建通过（5 个项目、0 错误、0 警告），默认离线套件退出码 0，全部 PASS。
+- 未连接数据库，新增的撤回后断言尚未在真实 TEST 执行。待主会话重部署新的 `103`，按既有一次性夹具流程重新准备独立数据，再运行 `--leave-joint-sql <本机 TEST 应用秘密配置>` 并核对末尾新增的撤回拒绝 PASS 及无残留。

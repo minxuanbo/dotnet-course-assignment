@@ -5,7 +5,6 @@
     var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions;
     var editableYears = Model.Batches.Where(b => b.Open).Select(b => b.Year).ToHashSet();
     string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
-    static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
 <link rel="stylesheet" href="~/css/topics.css">
 <link rel="stylesheet" href="~/css/discovery.css">
@@ -17,35 +16,39 @@
         <p role="status">@message</p>
     }
     <form action="/me/applications" method="get" class="catalog-filters">
-        <label class="field">学年
-            <select name="year">
+        <div class="field">
+            <label for="applications-year">学年</label>
+            <select id="applications-year" name="year">
                 <option value="">全部学年</option>
                 @foreach (var batch in Model.Batches)
                 {
                     <option value="@batch.Year" selected="@(batch.Year == f.Year)">@batch.Year–@(batch.Year+1) 学年</option>
                 }
             </select>
-        </label>
-        <label class="field">状态
-            <select name="state">
+        </div>
+        <div class="field">
+            <label for="applications-state">状态</label>
+            <select id="applications-state" name="state">
                 <option value="">全部状态</option>
                 @foreach (var (state, label) in ApplicationList.States.Where(item => item.Key != "Unpublished"))
                 {
                     <option value="@state" selected="@(state == f.State)">@label</option>
                 }
             </select>
-        </label>
-        <label class="field">课题名称
-            <input type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
-        </label>
-        <label class="field">每页条数
-            <select name="pageSize">
+        </div>
+        <div class="field">
+            <label for="applications-q">课题名称</label>
+            <input id="applications-q" type="search" name="q" maxlength="120" value="@f.Q" placeholder="输入题名关键词">
+        </div>
+        <div class="field">
+            <label for="applications-page-size">每页条数</label>
+            <select id="applications-page-size" name="pageSize">
                 @foreach (var size in new[] { 10, 20, 50 })
                 {
                     <option value="@size" selected="@(size == f.PageSize)">@size</option>
                 }
             </select>
-        </label>
+        </div>
         <div class="topic-actions">
             <button type="submit">查询</button>
             <a href="/me/applications">重置</a>
@@ -69,12 +72,12 @@
     {
         <article class="application">
             <h2>@row.Title <span class="@row.State">@ApplicationList.States[row.State]</span></h2>
-            <p>@row.Year–@(row.Year + 1) 学年 · 提交于 @Beijing(row.SubmittedAt)（北京时间）</p>
+            <p>@row.Year–@(row.Year + 1) 学年 · 提交于 @Graduation.Web.Models.BeijingTime.Format(row.SubmittedAt)（北京时间）</p>
             <dl>
                 <dt>个人陈述</dt><dd>@row.Statement</dd>
                 @if (row.HandledAt is DateTime at)
                 {
-                    <dt>处理时间</dt><dd>@Beijing(at)（北京时间）</dd>
+                    <dt>处理时间</dt><dd>@Graduation.Web.Models.BeijingTime.Format(at)（北京时间）</dd>
                 }
                 @if (row.State is "Rejected" or "Invalidated" or "Exited" or "Corrected")
                 {

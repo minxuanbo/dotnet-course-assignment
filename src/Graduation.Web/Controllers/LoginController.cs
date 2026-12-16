@@ -30,7 +30,7 @@ public sealed class LoginController(PasswordSignIn signIn, LoginRateLimit rateLi
 
         var login = input.Account!.Trim();
         var source = HttpContext.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown";
-        if (!rateLimit.Allow(login, source))
+        if (rateLimit.IsBlocked(login, source))
             return LoginError(StatusCodes.Status429TooManyRequests, input, InvalidCredentials);
 
         SignedInAccount? signedIn;
@@ -44,8 +44,12 @@ public sealed class LoginController(PasswordSignIn signIn, LoginRateLimit rateLi
         }
 
         if (signedIn is null)
+        {
+            rateLimit.RecordFailure(login, source);
             return LoginError(StatusCodes.Status401Unauthorized, input, InvalidCredentials);
+        }
 
+        rateLimit.RecordSuccess(login);
         await HttpContext.SignInAsync(CookieSessionEvents.CreateTicket(signedIn.Key));
         Response.Headers.Location = signedIn.MustChangePassword
             ? CookieSessionEvents.PasswordPath

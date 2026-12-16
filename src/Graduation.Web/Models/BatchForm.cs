@@ -8,7 +8,6 @@ namespace Graduation.Web.Models;
 public sealed class BatchForm
 {
     private const string InputFormat = "yyyy-MM-dd'T'HH:mm";
-    private static readonly TimeSpan BeijingOffset = TimeSpan.FromHours(8);
 
     [Display(Name = "学年起始年")]
     [Required(ErrorMessage = "请输入学年起始年。")]
@@ -36,7 +35,7 @@ public sealed class BatchForm
     public string? Version { get; set; }
     public long? Id { get; set; }
 
-    public BatchSettings? ReadSettings(ModelStateDictionary errors, bool requireSequentialWindows)
+    public BatchSettings? ReadSettings(ModelStateDictionary errors)
     {
         var regStart = ReadTime(RegStart, nameof(RegStart), errors);
         var regEnd = ReadTime(RegEnd, nameof(RegEnd), errors);
@@ -44,7 +43,7 @@ public sealed class BatchForm
         var reviewEnd = ReadTime(ReviewEnd, nameof(ReviewEnd), errors);
         if (regStart >= regEnd)
             errors.AddModelError(nameof(RegEnd), "报名结束须晚于报名开始。");
-        if (requireSequentialWindows && reviewStart < regEnd)
+        if (reviewStart < regEnd)
             errors.AddModelError(nameof(ReviewStart), "审核开始不得早于报名结束。");
         if (reviewStart >= reviewEnd)
             errors.AddModelError(nameof(ReviewEnd), "审核结束须晚于审核开始。");
@@ -63,20 +62,17 @@ public sealed class BatchForm
         Version = Convert.ToHexString(batch.Version),
         SchoolYear = batch.Settings.SchoolYear,
         WishLimit = batch.Settings.WishLimit,
-        RegStart = Beijing(batch.Settings.RegStart, InputFormat),
-        RegEnd = Beijing(batch.Settings.RegEnd, InputFormat),
-        ReviewStart = Beijing(batch.Settings.ReviewStart, InputFormat),
-        ReviewEnd = Beijing(batch.Settings.ReviewEnd, InputFormat)
+        RegStart = BeijingTime.Format(batch.Settings.RegStart, InputFormat),
+        RegEnd = BeijingTime.Format(batch.Settings.RegEnd, InputFormat),
+        ReviewStart = BeijingTime.Format(batch.Settings.ReviewStart, InputFormat),
+        ReviewEnd = BeijingTime.Format(batch.Settings.ReviewEnd, InputFormat)
     };
-
-    public static string Beijing(DateTime utc, string format = "yyyy-MM-dd HH:mm") =>
-        utc.Add(BeijingOffset).ToString(format, CultureInfo.InvariantCulture);
 
     private static DateTime? ReadTime(string? value, string field, ModelStateDictionary errors)
     {
         if (DateTime.TryParseExact(value, InputFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
-            && local.Ticks >= BeijingOffset.Ticks)
-            return local.Subtract(BeijingOffset);
+            && local.Ticks >= BeijingTime.Offset.Ticks)
+            return local.Subtract(BeijingTime.Offset);
 
         errors.AddModelError(field, "请输入有效的北京时间。");
         return null;

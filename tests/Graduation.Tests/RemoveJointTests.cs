@@ -153,6 +153,29 @@ internal static class RemoveJointTests
         using var otherRoster = await ReadPageAsync(otherJointClient, $"/topics/{topicB.Id}/applications");
         Require(otherRoster.IsSuccessStatusCode, "其他题的有效参与范围应继续允许联指读取名单。");
         Console.WriteLine("PASS 学生结果/指导组、教师目录/参与范围更新，乙题两条关系保持 Accepted");
+
+        await using var db = new SqlConnection(config.ConnectionString);
+        await db.OpenAsync();
+        await using (var withdraw = db.CreateCommand())
+        {
+            withdraw.CommandText = """
+                UPDATE dbo.Topic SET State = 'Withdrawn', WithdrawnBy = @Lead, WithdrawnAt = SYSUTCDATETIME(),
+                    WithdrawReason = N'撤回后拒绝移除验收'
+                WHERE Id = @Topic AND State = 'Published';
+                """;
+            withdraw.Parameters.Add("@Lead", SqlDbType.BigInt).Value = otherJointAccount.Account.Id;
+            withdraw.Parameters.Add("@Topic", SqlDbType.BigInt).Value = topicB.Id;
+            Require(await withdraw.ExecuteNonQueryAsync() == 1, "撤回乙题夹具更新失败。");
+        }
+        var deniedSql = await CallRemoveAsync(config.ConnectionString, otherJointAccount.Account.Id,
+            otherJointAccount.SessionVersion, otherTopicJoint.Id, otherTopicJoint.Version!);
+        using var deniedHttp = await PostAsync(otherJointClient, topicB.Id, otherTopicJoint.Id,
+            Convert.ToHexString(otherTopicJoint.Version!), await WorkspaceTokenAsync(otherJointClient));
+        var untouched = await ReadInvitationAsync(store, joint, topicB.Title, otherTopicJoint.Id);
+        Require(deniedSql == 51700 && deniedHttp.StatusCode == HttpStatusCode.Forbidden
+            && untouched.State == "Accepted" && untouched.Version.SequenceEqual(otherTopicJoint.Version!),
+            $"已撤回课题必须拒绝 RemoveJoint：SQL {deniedSql}，HTTP {(int)deniedHttp.StatusCode}。");
+        Console.WriteLine("PASS 撤回课题后 RemoveJoint 直调与旧页面均拒绝且关系不变");
     }
 
     private sealed record InvitationSnapshot(string State, DateTime SentAt, DateTime? HandledAt,
