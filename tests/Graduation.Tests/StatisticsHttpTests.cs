@@ -1,0 +1,238 @@
+using System.Globalization;
+using System.Net;
+using System.Text.RegularExpressions;
+using Graduation.Application.Authentication;
+using Graduation.Application.Statistics;
+using Graduation.Infrastructure.Authentication;
+using Graduation.Infrastructure.Statistics;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using static AuthHttpClient;
+using WebProgram = Graduation.Web.Program;
+
+internal static class StatisticsHttpTests
+{
+    public static async Task AnonymousRequiresLoginAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/statistics");
+        Require(response.StatusCode == HttpStatusCode.Redirect
+            && response.Headers.Location?.AbsolutePath == "/login",
+            $"匿名访问全局统计应跳转登录，实际 {(int)response.StatusCode}。");
+        Console.WriteLine("PASS 匿名访问全局统计需登录");
+    }
+
+    public static async Task OfflineAsync()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(WebProgram).Assembly.GetName().Name,
+            EnvironmentName = "Production"
+        });
+        builder.Logging.ClearProviders();
+        builder.Configuration["ConnectionStrings:Graduation"] = null;
+        var accounts = new MenuHttpTests.MenuAccounts { ExtraPermissions = ["statistics.read"] };
+        var store = new FakeStore();
+        builder.Host.ConfigureContainer<IServiceCollection>((_, services) => services
+            .AddSingleton<IAccountAuthStore>(accounts)
+            .AddSingleton<IStatisticsStore>(store));
+
+        await using var app = WebProgram.Build(builder);
+        app.Urls.Add("https://127.0.0.1:0");
+        await app.StartAsync();
+        var address = new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri;
+
+        using var student = Create(address);
+        using var studentLogin = await SignInAsync(student, "student", accounts.Password);
+        Require(studentLogin.StatusCode == HttpStatusCode.SeeOther, "离线学生登录失败。");
+        Require(!(await student.GetStringAsync("/workspace")).Contains("href=\"/statistics\""),
+            "未获 statistics.read 时不应显示统计入口。");
+        using (var denied = await student.GetAsync("/statistics?year=2026"))
+        {
+            Require(denied.StatusCode == HttpStatusCode.Forbidden,
+                $"非授权学生直访统计应返回 403，实际 {(int)denied.StatusCode}。");
+        }
+        Console.WriteLine("PASS 非管理员默认不可见且直访 /statistics 返回 403");
+
+        using var admin = Create(address);
+        using var adminLogin = await SignInAsync(admin, "admin", accounts.Password);
+        Require(adminLogin.StatusCode == HttpStatusCode.SeeOther, "离线管理员登录失败。");
+        Require((await admin.GetStringAsync("/workspace")).Contains("href=\"/statistics\""),
+            "获 statistics.read 的管理员应看到统计入口。");
+
+        using (var selectPage = await admin.GetAsync("/statistics"))
+        {
+            selectPage.EnsureSuccessStatusCode();
+            Require(selectPage.Headers.CacheControl?.NoStore == true, "统计页必须禁止缓存。");
+            var html = await HtmlAsync(selectPage);
+            Require(html.Contains("全局统计") && html.Contains("2026–2027 学年")
+                && html.Contains("2025–2026 学年") && html.Contains("请选择学年查看统计"),
+                "统计空选页应列出学年选项和选择提示。");
+        }
+
+        using (var page = await admin.GetAsync("/statistics?year=2026"))
+        {
+            page.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(page);
+            Require(html.Contains("href=\"/statistics\" aria-current=\"page\"") || html.Contains("aria-current=\"page\" href=\"/statistics\""),
+                "统计页应标记当前导航。");
+            Require(Regex.IsMatch(html, """<dd id="stat-topics">3</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-applications">7</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-admitted">2</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-participants">4</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-rate">50%</dd>"""),
+                "统计页应显示课题数、累计报名、当前录取、参与人数和录取率。");
+            Require(html.Contains("2026002") && html.Contains("李宁") && html.Contains("软件工程")
+                && html.Contains("2026004") && html.Contains("王晴") && html.Contains("计算机科学与技术")
+                && html.Contains("未匹配学生"), "未匹配名单应显示学号、姓名和专业。");
+            Require(html.Contains("application.mine") && html.Contains("Application.State = Approved")
+                && html.Contains("退出"),
+                "页面应说明参与范围和录取口径。");
+            Require(store.LastActor == new SessionKey(2, 1), "统计查询应使用当前登录会话。");
+        }
+
+        using (var zero = await admin.GetAsync("/statistics?year=2025"))
+        {
+            zero.EnsureSuccessStatusCode();
+            var html = await HtmlAsync(zero);
+            Require(Regex.IsMatch(html, """<dd id="stat-participants">0</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-admitted">0</dd>""")
+                && Regex.IsMatch(html, """<dd id="stat-rate">—</dd>""")
+                && html.Contains("没有未匹配学生"), "参与人数为零时录取率应显示破折号。");
+        }
+        Console.WriteLine("PASS 管理员按学年查看四项统计、零分母破折号和未匹配名单");
+
+        foreach (var invalid in new[] { "/statistics?year=9999", "/statistics?year=abc" })
+        {
+            using var bad = await admin.GetAsync(invalid);
+            Require(bad.StatusCode == HttpStatusCode.BadRequest, $"{invalid} 应返回 400。");
+        }
+
+        store.Failure = StatisticsFailure.Missing;
+        using (var missing = await admin.GetAsync("/statistics?year=2098"))
+        {
+            Require(missing.StatusCode == HttpStatusCode.NotFound
+                && (await HtmlAsync(missing)).Contains("找不到该学年批次"),
+                "存储找不到学年时应返回 404。");
+        }
+        store.Failure = StatisticsFailure.Invalid;
+        Require((await admin.GetAsync("/statistics?year=2026")).StatusCode == HttpStatusCode.BadRequest,
+            "存储报告无效条件时应返回 400。");
+        store.Failure = StatisticsFailure.Forbidden;
+        Require((await admin.GetAsync("/statistics?year=2026")).StatusCode == HttpStatusCode.Forbidden,
+            "数据库复核会话或权限失败时应返回 403。");
+        store.Failure = StatisticsFailure.Unavailable;
+        using (var down = await admin.GetAsync("/statistics?year=2026"))
+        {
+            Require(down.StatusCode == HttpStatusCode.ServiceUnavailable
+                && (await HtmlAsync(down)).Contains("统计服务暂不可用"),
+                "统计存储不可用时应返回 503。");
+        }
+        store.Failure = null;
+        Console.WriteLine("PASS 非法学年、批次缺失、会话权限复核和存储不可用分别处理");
+
+        accounts.ExtraPermissions = [];
+        Require(!(await admin.GetStringAsync("/workspace")).Contains("href=\"/statistics\""),
+            "撤去 statistics.read 后应隐藏导航入口。");
+        using var revoked = await admin.GetAsync("/statistics?year=2026");
+        Require(revoked.StatusCode == HttpStatusCode.Forbidden, "同一会话撤权后直访应返回 403。");
+        Console.WriteLine("PASS 同一 Cookie 撤权后入口隐藏且统计请求被拒");
+    }
+
+    public static async Task RunSqlAsync(string secretPath)
+    {
+        var secrets = AuthSecrets.Read(secretPath);
+        var database = GraduationSqlConnection.ForCourseDatabase(secrets.ConnectionString);
+        Require(database.InitialCatalog == "Graduation_Test", "全局统计验收只使用 Graduation_Test。");
+        var (host, address, _) = await TopicHttpTests.StartAsync(secretPath);
+        await using var app = host;
+
+        using var admin = Create(address);
+        using var student = Create(address);
+        using var adminLogin = await SignInAsync(admin, "admin", secrets.Passwords["admin"]);
+        using var studentLogin = await SignInAsync(student, "S01", secrets.Passwords["S01"]);
+        Require(adminLogin.StatusCode == HttpStatusCode.SeeOther
+            && studentLogin.StatusCode == HttpStatusCode.SeeOther,
+            "请准备已改密的 TEST 管理员和 S01 账号。");
+
+        Require((await admin.GetStringAsync("/workspace")).Contains("href=\"/statistics\""),
+            "管理员应看到全局统计入口。");
+        Require(!(await student.GetStringAsync("/workspace")).Contains("href=\"/statistics\""),
+            "学生不应看到全局统计入口。");
+        using (var denied = await student.GetAsync("/statistics"))
+        {
+            Require(denied.StatusCode == HttpStatusCode.Forbidden, "学生直访全局统计应返回 403。");
+        }
+
+        var auth = new SqlAccountAuthStore(database.ConnectionString);
+        var administrator = await auth.FindLoginAsync("admin", default);
+        if (administrator is not { Enabled: true, MustChangePassword: false } adminAccount)
+            throw new InvalidOperationException("TEST 管理员账号未就绪。");
+        var actor = new SessionKey(adminAccount.Account.Id, adminAccount.SessionVersion);
+        var store = new SqlStatisticsStore(database.ConnectionString);
+        var options = await store.ReadAsync(actor, null, default);
+        Require(options.Years.Count > 0, "TEST 需要至少一个批次后才能核对全局统计。");
+
+        var year = options.Years[0];
+        var selected = await store.ReadAsync(actor, year, default);
+        if (selected.Result is not { } result || result.SchoolYear != year)
+            throw new InvalidOperationException("统计存储未返回所选学年结果。");
+        using var page = await admin.GetAsync($"/statistics?year={year}");
+        page.EnsureSuccessStatusCode();
+        var html = await HtmlAsync(page);
+        var rate = result.AdmissionRate is decimal value
+            ? value.ToString("0.##%", CultureInfo.InvariantCulture) : "—";
+        Require(html.Contains($"""<dd id="stat-topics">{result.TopicCount}</dd>""")
+            && html.Contains($"""<dd id="stat-applications">{result.ApplicationCount}</dd>""")
+            && html.Contains($"""<dd id="stat-admitted">{result.AdmittedCount}</dd>""")
+            && html.Contains($"""<dd id="stat-participants">{result.ParticipatingCount}</dd>""")
+            && html.Contains($"""<dd id="stat-rate">{rate}</dd>"""),
+            "真实 TEST 页面与 GlobalStatistics 快照结果不一致。");
+        Console.WriteLine($"PASS #49 管理员按学年读取全局统计（{year}：课题 {result.TopicCount}，"
+            + $"报名 {result.ApplicationCount}，录取 {result.AdmittedCount}，参与 {result.ParticipatingCount}）");
+
+        var studentAccount = await auth.FindLoginAsync("S01", default);
+        if (studentAccount is null)
+            throw new InvalidOperationException("TEST 缺少 S01。");
+        try
+        {
+            await store.ReadAsync(new SessionKey(studentAccount.Account.Id, studentAccount.SessionVersion), year, default);
+            throw new InvalidOperationException("无 statistics.read 的 S01 不应通过数据库统计校验。");
+        }
+        catch (StatisticsException error) when (error.Failure == StatisticsFailure.Forbidden) { }
+
+        try
+        {
+            await store.ReadAsync(actor with { Version = actor.Version + 1 }, year, default);
+            throw new InvalidOperationException("错误会话版本不应通过数据库统计校验。");
+        }
+        catch (StatisticsException error) when (error.Failure == StatisticsFailure.Forbidden) { }
+        Console.WriteLine("PASS #49 GlobalStatistics 独立拒绝无权限学生和错误会话版本");
+    }
+
+    private sealed class FakeStore : IStatisticsStore
+    {
+        public StatisticsFailure? Failure { get; set; }
+        public SessionKey? LastActor { get; private set; }
+
+        public Task<StatisticsPage> ReadAsync(SessionKey actor, short? schoolYear, CancellationToken token)
+        {
+            LastActor = actor;
+            if (Failure is { } failure)
+                throw new StatisticsException(failure);
+
+            short[] years = [2026, 2025];
+            if (schoolYear is null)
+                return Task.FromResult(new StatisticsPage(null, years, null));
+            if (schoolYear == 2026)
+                return Task.FromResult(new StatisticsPage(2026, years, new BatchStatistics(2026, 3, 7, 4, 2,
+                [
+                    new UnmatchedStudent("2026002", "李宁", "软件工程"),
+                    new UnmatchedStudent("2026004", "王晴", "计算机科学与技术")
+                ])));
+            if (schoolYear == 2025)
+                return Task.FromResult(new StatisticsPage(2025, years, new BatchStatistics(2025, 0, 0, 0, 0, [])));
+            throw new StatisticsException(StatisticsFailure.Missing);
+        }
+    }
+}
