@@ -1,0 +1,59 @@
+@model Graduation.Web.Models.TopicForm
+
+<link rel="stylesheet" href="~/css/topics.css">
+<section class="topic-panel" aria-labelledby="topic-title">
+    <h1 id="topic-title">发布课题</h1>
+    @if (Model.Options.Batches.Count == 0 || Model.Options.Majors.Count == 0)
+    {
+        <p>暂无可选批次或专业，请联系管理员配置后刷新。</p>
+    }
+    <form method="post" asp-action="Publish" id="topic-form">
+        <div class="field">
+            <label asp-for="BatchId">批次 <span aria-hidden="true">*</span></label>
+            <select asp-for="BatchId" required aria-describedby="batch-error">
+                <option value="">请选择学年</option>
+                @foreach (var batch in Model.Options.Batches)
+                {
+                    <option value="@batch.Id">@batch.Year–@(batch.Year + 1) 学年</option>
+                }
+            </select>
+            <span asp-validation-for="BatchId" id="batch-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Title">题目名称 <span aria-hidden="true">*</span></label>
+            <input asp-for="Title" required maxlength="120" aria-describedby="title-error">
+            <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Summary">简介 <span aria-hidden="true">*</span></label>
+            <textarea asp-for="Summary" required rows="4" maxlength="2000" aria-describedby="summary-error"></textarea>
+            <span asp-validation-for="Summary" id="summary-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Requirements">对学生的要求 <span aria-hidden="true">*</span></label>
+            <textarea asp-for="Requirements" required rows="3" maxlength="1000" aria-describedby="requirements-error"></textarea>
+            <span asp-validation-for="Requirements" id="requirements-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Quota">名额 <span aria-hidden="true">*</span></label>
+            <input asp-for="Quota" inputmode="numeric" required aria-describedby="quota-error">
+            <span asp-validation-for="Quota" id="quota-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="MajorIds">面向专业 <span aria-hidden="true">*</span></label>
+            <select asp-for="MajorIds" multiple required size="4" aria-describedby="major-error major-hint">
+                @foreach (var major in Model.Options.Majors)
+                {
+                    <option value="@major.Id">@major.Name</option>
+                }
+            </select>
+            <span asp-validation-for="MajorIds" id="major-error" class="field-error"></span>
+            <small id="major-hint">至少选择一个专业。按住 Ctrl 或 ⌘ 可多选，其他专业学生也能报名。</small>
+        </div>
+        <div class="topic-actions">
+            <button type="submit">发布课题</button>
+            <a href="/workspace">返回工作区</a>
+        </div>
+    </form>
+</section>
+<script src="~/js/topics.js" defer></script>

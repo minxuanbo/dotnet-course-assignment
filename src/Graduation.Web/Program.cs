@@ -1,6 +1,8 @@
 
 using Graduation.Application.Authentication;
+using Graduation.Application.Topics;
 using Graduation.Infrastructure.Authentication;
+using Graduation.Infrastructure.Topics;
 using Graduation.Web.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -43,6 +45,7 @@ public static class Program
         });
 
         builder.Services.AddBatchManagement(sql);
+        builder.Services.AddSingleton<ITopicStore>(new SqlTopicStore(sql));
         var app = builder.Build();
         app.UseExceptionHandler(error => error.Run(context =>
             context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));

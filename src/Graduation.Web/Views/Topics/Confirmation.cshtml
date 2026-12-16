@@ -1,0 +1,17 @@
+@model Graduation.Application.Topics.Publication
+
+<link rel="stylesheet" href="~/css/topics.css">
+<section class="topic-panel" aria-labelledby="topic-title">
+    <h1 id="topic-title">发布成功</h1>
+    <dl>
+        <dt>题目名称</dt><dd>@Model.Title</dd>
+        <dt>批次</dt><dd>@Model.SchoolYear–@(Model.SchoolYear + 1) 学年</dd>
+        <dt>主指导</dt><dd>@Model.Lead</dd>
+        <dt>名额</dt><dd>@Model.Quota</dd>
+        <dt>发布时已报名人数</dt><dd>0</dd>
+        <dt>面向专业</dt><dd>@string.Join("、", Model.Majors)</dd>
+        <dt>简介</dt><dd>@Model.Summary</dd>
+        <dt>对学生的要求</dt><dd>@Model.Requirements</dd>
+    </dl>
+    <a href="/workspace">返回工作区</a>
+</section>

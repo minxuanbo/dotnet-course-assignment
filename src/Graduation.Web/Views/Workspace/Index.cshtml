@@ -6,4 +6,8 @@
     {
         <p><a href="/roles">角色管理</a></p>
     }
+    @if (Context.Features.Get<AccountSession>()?.Permissions.Contains("topic.publish") == true)
+    {
+        <p><a asp-controller="Topics" asp-action="New">发布课题</a></p>
+    }
 </section>
