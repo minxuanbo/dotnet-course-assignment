@@ -94,7 +94,7 @@
                 }
                 @if (canReject)
                 {
-                    <form method="post" data-review asp-action="Reject" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
+                    <form method="post" asp-action="Reject" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
                           asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize">
                         <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
                         <label class="field" for="reason-@row.Id">不通过理由（选填，最多 500 字）
@@ -137,5 +137,4 @@
         <a href="/topics/@Model.TopicId">返回课题详情</a>
     </nav>
 </section>
-<script src="~/js/catalog.js" defer></script>
 <script src="~/js/application-confirm.js" defer></script>

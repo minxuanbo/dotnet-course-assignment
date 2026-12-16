@@ -1,0 +1,26 @@
+@model IReadOnlySet<string>
+@{
+    var path = Context.Request.Path;
+    var links = new (string Url, string Label, bool Visible)[]
+    {
+        ("/workspace", "工作区", true),
+        ("/users", "用户管理", Model.Contains("user.read")),
+        ("/users/new", "新建用户", !Model.Contains("user.read") && Model.Contains("user.create")),
+        ("/roles", "角色管理", Model.Contains("role.manage") || Model.Contains("role.grant")),
+        ("/batches", "批次管理", Model.Contains("batch.manage")),
+        ("/topics", "课题目录", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
+        ("/topics/new", "发布课题", Model.Contains("topic.publish")),
+        ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),
+        ("/me/advisees", "我指导的学生", Model.Contains("result.advisees")),
+        ("/me/applications", "我的报名", Model.Contains("application.mine")),
+        ("/me/result", "我的毕设", Model.Contains("result.mine"))
+    };
+    var visible = links.Where(link => link.Visible).ToArray();
+    var current = visible.LastOrDefault(link => path.StartsWithSegments(link.Url)).Url;
+}
+<nav id="navigation" aria-label="主导航">
+    @foreach (var link in visible)
+    {
+        <a aria-current="@(link.Url == current ? "page" : null)" href="@link.Url">@link.Label</a>
+    }
+</nav>

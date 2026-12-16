@@ -1,6 +1,3 @@
-body, main { grid-template-columns: minmax(0, 1fr); }
-main { align-items: start; }
-.site-header, .account-nav, .topic-actions { flex-wrap: wrap; }
 .catalog { width: min(100%, 1200px); }
 .catalog-filters {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));

@@ -30,6 +30,5 @@
 .users .actions button { padding-inline: 0; background: transparent; color: var(--primary); }
 .users .actions .danger { color: var(--danger); }
 .users button:disabled, .user-editor button:disabled { opacity: .6; cursor: wait; }
-main:has(.users) { grid-template-columns: minmax(0, 1fr); }
 .user-editor .field { min-width: 0; }
 .user-editor select { min-width: 0; }

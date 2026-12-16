@@ -18,10 +18,8 @@ form.addEventListener('submit', event => {
         statement.focus();
         return;
     }
-    submit.disabled = true;
     submit.textContent = '正在提交…';
 });
 window.addEventListener('pageshow', () => {
-    submit.disabled = false;
     submit.textContent = '提交报名';
 });

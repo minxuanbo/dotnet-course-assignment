@@ -36,6 +36,7 @@
         <button type="submit">查询批次</button>
         <a asp-action="Index">重置</a>
     </form>
+    <p id="loading" role="status" hidden>正在加载…</p>
 
     <div class="batch-actions">
         <a class="batch-primary" asp-action="New">新增批次</a>
@@ -43,7 +44,14 @@
     </div>
     @if (Model.Results.Batches.Count == 0)
     {
-        <p>没有符合条件的批次。</p>
+        @if (Model.Year.HasValue || Model.Page > 1)
+        {
+            <p>没有符合条件的记录。<a asp-action="Index">清空筛选</a></p>
+        }
+        else
+        {
+            <p>暂无批次。</p>
+        }
     }
     else
     {

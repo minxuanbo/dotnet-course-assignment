@@ -32,27 +32,3 @@ if (editor) {
         }
     });
 }
-
-const users = document.querySelector(".users");
-if (users) {
-    const loading = () => users.querySelector("[role=status]").hidden = false;
-    users.querySelector(".filters").addEventListener("submit", loading);
-    users.querySelectorAll("a[href]").forEach(link => link.addEventListener("click", loading));
-}
-
-document.addEventListener("submit", event => {
-    const form = event.target;
-    if (!form.closest(".users, .user-editor") || event.defaultPrevented) return;
-    if (form.dataset.confirm) {
-        if (!window.confirm(form.dataset.confirm)) {
-            event.preventDefault();
-            return;
-        }
-        form.addEventListener("formdata", e => e.formData.set("confirmed", "true"), { once: true });
-    }
-    form.querySelector("button").disabled = true;
-});
-window.addEventListener("pageshow", () => {
-    document.querySelectorAll(".users button, .user-editor button").forEach(button => button.disabled = false);
-    if (users) users.querySelector("[role=status]").hidden = true;
-});
