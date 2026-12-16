@@ -67,6 +67,31 @@ internal static class AuditLogHttpTests
             root = root.Parent;
         Require(root is not null, "找不到 SQL 源目录。");
         var rootPath = root!.FullName;
+        var schema = File.ReadAllText(Path.Combine(rootPath, "database", "001-auth-schema.sql"));
+        var create = schema.IndexOf("CREATE TABLE dbo.AuditLog", StringComparison.Ordinal);
+        Require(create > schema.IndexOf("END;", StringComparison.Ordinal)
+            && schema.IndexOf("IX_AuditLog_OccurredAt", StringComparison.Ordinal) > create
+            && schema.IndexOf("IX_AuditLog_Object", StringComparison.Ordinal) > create,
+            "AuditLog 表及索引必须在 001 的 Account 建表块之外幂等创建。");
+        var createPosition = create;
+        foreach (var file in Directory.GetFiles(Path.Combine(rootPath, "database"), "*.sql")
+                     .Where(path => File.ReadAllText(path).Contains("INSERT dbo.AuditLog", StringComparison.Ordinal)))
+        {
+            var name = Path.GetFileName(file);
+            Require(name != "001-auth-schema.sql" && name != "101-audit-log.sql",
+                $"审计表结构脚本不能同时写入日志：{name}。");
+            Require(StringComparer.OrdinalIgnoreCase.Compare("001-auth-schema.sql", name) < 0,
+                $"建表脚本必须早于审计写入脚本：{name}。");
+        }
+        var migration = File.ReadAllText(Path.Combine(rootPath, "database", "101-audit-log.sql"));
+        Require(!migration.Contains("CREATE TABLE dbo.AuditLog", StringComparison.Ordinal)
+            && !migration.Contains("CREATE INDEX IX_AuditLog_", StringComparison.Ordinal),
+            "101 只能配置权限、查询过程和授权，不能重复创建审计表结构。");
+        var finalSubmit = File.ReadAllText(Path.Combine(rootPath, "database", "098-t42-close-topic.sql"));
+        var submit = finalSubmit[finalSubmit.IndexOf("CREATE OR ALTER PROCEDURE dbo.SubmitApplication", StringComparison.Ordinal)..];
+        submit = submit[..submit.IndexOf("GO", StringComparison.Ordinal)];
+        Require(submit.Contains("INSERT dbo.AuditLog", StringComparison.Ordinal),
+            "最终部署的 SubmitApplication 覆盖定义必须保留真实报名审计。");
         var expected = new Dictionary<string, string[]>
         {
             ["015-user-management.sql"] = ["account.create", "CONCAT('account.'"],
@@ -88,8 +113,7 @@ internal static class AuditLogHttpTests
                 Require(insert >= 0 && commit > write, $"{file} 的 {code} 审计行必须在事务提交前写入。");
             }
         }
-        var migration = File.ReadAllText(Path.Combine(rootPath, "database", "101-audit-log.sql"));
-        var table = migration[..migration.IndexOf("GO", StringComparison.Ordinal)];
+        var table = schema[createPosition..];
         Require(table.Contains("OperatorId") && table.Contains("OccurredAt") && table.Contains("ActionCode")
             && table.Contains("ObjectType") && table.Contains("ObjectId")
             && !table.Contains("Password") && !table.Contains("Statement") && !table.Contains("Token"),

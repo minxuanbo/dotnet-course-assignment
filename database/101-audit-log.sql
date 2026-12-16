@@ -1,20 +1,4 @@
--- Apply after the business procedures through 096. No database execution is part of offline implementation.
-IF OBJECT_ID(N'dbo.AuditLog', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.AuditLog
-    (
-        Id bigint IDENTITY CONSTRAINT PK_AuditLog PRIMARY KEY,
-        OperatorId bigint NOT NULL CONSTRAINT FK_AuditLog_Operator REFERENCES dbo.Account(Id),
-        OccurredAt datetime2(3) NOT NULL CONSTRAINT DF_AuditLog_OccurredAt DEFAULT SYSUTCDATETIME(),
-        ActionCode varchar(32) COLLATE Latin1_General_100_BIN2 NOT NULL,
-        ObjectType varchar(24) COLLATE Latin1_General_100_BIN2 NOT NULL,
-        ObjectId bigint NOT NULL
-    );
-    CREATE INDEX IX_AuditLog_OccurredAt ON dbo.AuditLog (OccurredAt DESC, Id DESC)
-        INCLUDE (OperatorId, ActionCode, ObjectType, ObjectId);
-    CREATE INDEX IX_AuditLog_Object ON dbo.AuditLog (ObjectType, ObjectId, OccurredAt DESC, Id DESC);
-END;
-GO
+-- dbo.AuditLog and its indexes are created by 001-auth-schema.sql before any audit-writing procedure.
 IF NOT EXISTS (SELECT 1 FROM dbo.Permission WHERE Code = 'audit.read')
     INSERT dbo.Permission (Code, Label) VALUES ('audit.read', N'查询操作日志');
 INSERT dbo.RolePermission (RoleId, PermissionCode)

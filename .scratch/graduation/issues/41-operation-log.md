@@ -39,3 +39,12 @@
 - 已将 `codex/graduation-integration`（`81cc3c22aac2ef8d6e848af75f3b0695144584e2`，包含 #36 PDF 与 #42 提前关闭课题）合入本票分支。合并无需手工解决冲突；#41 审计实现及 `database/101-audit-log.sql` 保留，#42 的 `database/098-t42-close-topic.sql` 和 `LoginTests` 测试入口同时纳入。
 - Windows / .NET SDK 10.0.401：`dotnet build Graduation.sln -c Release --no-restore` 成功，6 个项目，0 错误、0 警告；`dotnet run --project tests/Graduation.Tests/Graduation.Tests.csproj -c Release --no-build` 默认离线套件通过，包含 #41 与 #42 覆盖；单独运行 `--audit-log-http` 通过。
 - `database/101-audit-log.sql` SHA-256 仍为 `49981B119F9213F61E52890D1FC6D11883675FB76A165DE046655BC68BBCA7E4`，本次未修改迁移。`git diff --check` 通过。未连接数据库，真实 TEST 验收和两项验收条件状态不变。
+
+### 2026-12-16 · 合并 a68888f 与修复建表顺序
+
+- 合并 `codex/graduation-integration` 指定提交 `a68888f204415d5ee8bdbead3a629e7cacd9d3a3`，包含 #38/#46/#49；`LoginTests.cs` 的无参数离线调用冲突已解决，保留双方测试调用。
+- 根因修复：将原 `101-audit-log.sql` 中 AuditLog 表及两个索引的幂等 DDL 移至 `001-auth-schema.sql` 现有 Account 建表块之外；重跑 001 时也会补建缺失表。101 不再建表，只保留 `audit.read` 配置、`AuditLogList` 和应用登录授权。
+- 回归检查发现 #42 的 `098-t42-close-topic.sql` 覆盖 `SubmitApplication` 时漏掉 `application.submit` 日志；已在成功插入报名后、事务提交前恢复审计写入。离线断言现在检查 001 建表位置、101 无重复 DDL、所有 `INSERT dbo.AuditLog` 脚本排序和最终有效的报名过程。
+- Windows / .NET SDK 10.0.401：`dotnet build Graduation.sln -c Release --no-restore` 成功，6 项目、0 警告/错误；Release 测试宿主无参数、`--roles-http`、`--menu-http`、`--catalog-http`、`--exit-history-http`、`--audit-log-http` 及 `./tests/Test-DeploymentPlan.ps1` 全部通过。没有连接数据库。
+
+**TEST 部署与真实验收仍待数据库代理完成；验收项不勾选。** 在授权的 `Graduation_Test` 按顺序部署并检查：先 `database/001-auth-schema.sql`（创建 AuditLog 表及索引），再部署 `database/101-audit-log.sql`，随后重部署 `010-role-permissions.sql`、`015-user-management.sql`、`025-user-roles.sql`、`050-applications.sql`、`055-withdraw-application.sql`、`060-roster-reject.sql`、`065-review-approve.sql`、`070-record-exit.sql`、`075-topic-change.sql`，以及最终覆盖报名过程的 `096-t36-application-pdf.sql`、`098-t42-close-topic.sql`。需按部署器要求对每个脚本分 GO 批、同脚本事务执行；101 末批绑定受限应用登录。部署前使用 `./tools/Initialize-AuthDatabase.ps1 -Plan Graduation_Test` 核对计划；执行前由数据库代理确认目标及独占窗口。尚未交付 `--audit-log-sql`、独立 `AuditLogFixture.sql` 与清理脚本，真实业务动作覆盖、回滚实测和清理验证均未完成，不能据此勾选验收。
