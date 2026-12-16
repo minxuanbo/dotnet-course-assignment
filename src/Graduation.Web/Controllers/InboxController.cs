@@ -36,6 +36,27 @@ public sealed class InboxController(ITopicStore store) : Controller
         [FromQuery] InboxQuery query, CancellationToken token) =>
         RespondAsync(query, id, version, false, token);
 
+    [HttpPost("{id:long}/leave")]
+    public async Task<IActionResult> Leave([FromRoute] long id, [FromForm] string? version,
+        [FromForm] bool confirmed, [FromQuery] InboxQuery query, CancellationToken token)
+    {
+        var bytes = new byte[8];
+        if (!ModelState.IsValid || !query.IsValid || !confirmed || version?.Length != 16 ||
+            Convert.FromHexString(version.AsSpan(), bytes, out _, out _) != System.Buffers.OperationStatus.Done)
+            return BadRequest("请确认退出并刷新收件箱后重试。");
+
+        try
+        {
+            await store.LeaveJointAsync(Actor, id, bytes, token);
+            Response.Headers.Location = Url.Action(nameof(Index), new { q = query.Search, page = query.Page, pageSize = query.PageSize });
+            return StatusCode(StatusCodes.Status303SeeOther);
+        }
+        catch (TopicException error)
+        {
+            return Failure(error);
+        }
+    }
+
     private async Task<IActionResult> RespondAsync(InboxQuery query, long id, string? version, bool accept,
         CancellationToken token)
     {
