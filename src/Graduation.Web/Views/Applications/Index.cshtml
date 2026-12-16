@@ -2,6 +2,7 @@
 @model ApplicationList
 @{
     var f = Model.Filter;
+    var canWithdraw = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("application.withdraw");
     string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
     static string Beijing(DateTime utc) => utc.AddHours(8).ToString("yyyy-MM-dd HH:mm");
 }
@@ -78,6 +79,14 @@
                     <dt>处理原因</dt><dd>@(string.IsNullOrWhiteSpace(row.Reason) ? "未填写理由" : row.Reason)</dd>
                 }
             </dl>
+            @if (canWithdraw && row.State == "Pending")
+            {
+                <form action="@($"/me/applications/{row.Id}/withdraw{Context.Request.QueryString}")" method="post" asp-antiforgery="true"
+                      data-confirm="确认撤回《@row.Title》的报名？撤回后保留记录，不能再次报名该课题。">
+                    <input type="hidden" name="version" value="@Convert.ToBase64String(row.Version)">
+                    <button type="submit">撤回报名</button>
+                </form>
+            }
         </article>
     }
     <nav class="topic-actions" aria-label="报名分页">
@@ -90,3 +99,4 @@
     </nav>
 </section>
 <script src="~/js/catalog.js" defer></script>
+<script src="~/js/withdraw.js" defer></script>

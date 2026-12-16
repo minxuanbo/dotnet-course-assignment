@@ -59,6 +59,12 @@ if (args is ["--topic-sql", var topicSecretPath])
     return;
 }
 
+if (args is ["--withdraw-sql", var withdrawalPath])
+{
+    await WithdrawalHttpTests.RunSqlAsync(withdrawalPath);
+    return;
+}
+
 if (args is ["--batch-sql", var batchSecretPath])
 {
     await BatchHttpTests.RunSqlAsync(batchSecretPath);
@@ -71,7 +77,7 @@ if (args is [var command, var secretPath] && command is "--sql" or "--password-s
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --apply-sql 和本机秘密文件路径。");
+    throw new ArgumentException("使用无参数 HTTP 测试入口，或传 --sql / --password-sql / --first-password-sql / --batch-sql / --topic-sql / --users-sql / --user-roles-sql / --invite-sql / --discovery-sql / --reply-sql / --apply-sql / --withdraw-sql 和本机秘密文件路径。");
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -98,6 +104,7 @@ await ReplyHttpTests.AnonymousRequiresLoginAsync(client);
 await DiscoveryHttpTests.AnonymousRequiresLoginAsync(client);
 await UserHttpTests.AnonymousRequiresLoginAsync(client);
 await ApplicationHttpTests.AnonymousRequiresLoginAsync(client);
+await WithdrawalHttpTests.AnonymousRequiresLoginAsync(client);
 
 async Task LoginPageShowsChineseFormWithLabeledFields()
 {
