@@ -10,9 +10,10 @@ public sealed record ApplicationFilter(short? Year = null, string? State = null,
         && Page > 0 && PageSize is 10 or 20 or 50;
 }
 
-public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool Open, bool Admitted)
+public sealed record BatchAllowance(short Year, int Pending, int Maximum, bool Open,
+    bool ReapplyBlocked, bool ResultPending)
 {
-    public int Remaining => !Open || Admitted ? 0 : Maximum - Pending;
+    public int Remaining => !Open || ReapplyBlocked ? 0 : Maximum - Pending;
 }
 
 public sealed record MyResult(string State, string? Title, string? Lead, string? Joint);
@@ -27,7 +28,7 @@ public sealed record ApplicationList(ApplicationFilter Filter, List<BatchAllowan
     {
         ["Pending"] = "待审核", ["Approved"] = "已通过", ["Rejected"] = "不通过",
         ["Withdrawn"] = "已撤回", ["Invalidated"] = "失效", ["Exited"] = "已退出",
-        ["Corrected"] = "已更正"
+        ["Unpublished"] = "结果尚未公布", ["Corrected"] = "已更正"
     };
 }
 
@@ -117,7 +118,7 @@ public interface IApplicationStore
         CancellationToken token);
 }
 
-public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, ReviewClosed, Unavailable, TopicClosed }
+public enum ApplicationFailure { Forbidden, Invalid, Topic, Closed, Admitted, Duplicate, Limit, Full, Changed, ReviewClosed, Unpublished, Unavailable, TopicClosed }
 
 public sealed class RegistrationException(ApplicationFailure failure) : Exception
 {

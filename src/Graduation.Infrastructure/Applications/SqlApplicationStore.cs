@@ -66,7 +66,7 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
             var batches = new List<BatchAllowance>();
             while (await reader.ReadAsync(token))
                 batches.Add(new(reader.GetInt16(0), reader.GetInt32(1), reader.GetInt32(2),
-                    reader.GetInt32(3) == 2, reader.GetBoolean(4)));
+                    reader.GetInt32(3) == 2, reader.GetBoolean(4), reader.GetBoolean(5)));
             await reader.NextResultAsync(token);
             await reader.ReadAsync(token);
             var total = reader.GetInt32(0);
@@ -241,7 +241,8 @@ public sealed class SqlApplicationStore(string? configuration) : IApplicationSto
                 51506 => ApplicationFailure.Limit,
                 51507 => ApplicationFailure.Full,
                 51509 or 51601 => ApplicationFailure.Changed,
-                51510 => ApplicationFailure.TopicClosed,
+                51510 => ApplicationFailure.Unpublished,
+                51511 => ApplicationFailure.TopicClosed,
                 _ => ApplicationFailure.Unavailable
             });
         }

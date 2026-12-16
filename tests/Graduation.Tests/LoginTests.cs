@@ -56,6 +56,12 @@ if (args is ["--result-sql", var resultPath])
     return;
 }
 
+if (args is ["--result-release-sql", var releasePath])
+{
+    await ResultReleaseHttpTests.RunSqlAsync(releasePath);
+    return;
+}
+
 if (args is ["--correction-sql", var correctionPath])
 {
     await AdmissionCorrectionHttpTests.RunSqlAsync(correctionPath);
@@ -330,6 +336,8 @@ await ExitHttpTests.AnonymousRequiresLoginAsync(client);
 await ResultHttpTests.AnonymousRequiresLoginAsync(client);
 await AdmissionCorrectionHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
+await ResultReleaseHttpTests.OfflineAsync();
+await ResultReleaseHttpTests.OfflineDisplaysAsync();
 await StatisticsHttpTests.AnonymousRequiresLoginAsync(client);
 await StatisticsHttpTests.OfflineAsync();
 using var advisees = await client.GetAsync("/me/advisees");
