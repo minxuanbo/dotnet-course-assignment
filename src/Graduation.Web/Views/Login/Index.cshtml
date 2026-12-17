@@ -1,21 +1,33 @@
 @model Graduation.Web.Models.LoginInput
 
-<section class="login-panel" aria-labelledby="login-title">
-    <h1 id="login-title">登录</h1>
-    <form method="post" asp-antiforgery="true">
-        <input asp-for="ReturnUrl" type="hidden">
-        <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
-        <div class="field">
-            <label for="Account">账号 <span aria-hidden="true">*</span></label>
-            <input asp-for="Account" autocomplete="username" aria-describedby="account-error" required>
-            <span asp-validation-for="Account" id="account-error" class="field-error" aria-live="polite"></span>
-        </div>
-        <div class="field">
-            <label for="Password">密码 <span aria-hidden="true">*</span></label>
-            <input asp-for="Password" type="password" autocomplete="current-password" aria-describedby="password-error" required>
-            <span asp-validation-for="Password" id="password-error" class="field-error" aria-live="polite"></span>
-        </div>
-        <button type="submit">登录</button>
-    </form>
-</section>
+<div class="welcome">
+    <div class="cover">
+        <span>毕业设计</span>
+        <h2>从选题到录取</h2>
+        <p>浏览课题、提交志愿、跟进审核结果。</p>
+    </div>
+    <section class="login-panel" aria-labelledby="login-title">
+        <h1 id="login-title">登录</h1>
+        <p>使用学校分配的账号进入工作区</p>
+        <form method="post" asp-antiforgery="true">
+            <input asp-for="ReturnUrl" type="hidden">
+            <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
+            @if (Context.Response.StatusCode == 429)
+            {
+                <p class="login-error">尝试次数过多，请稍后再登录。</p>
+            }
+            <div class="field">
+                <label for="Account">账号 <span aria-hidden="true">*</span></label>
+                <input asp-for="Account" placeholder="请输入账号" autocomplete="username" aria-describedby="account-error" required>
+                <span asp-validation-for="Account" id="account-error" class="field-error" aria-live="polite"></span>
+            </div>
+            <div class="field">
+                <label for="Password">密码 <span aria-hidden="true">*</span></label>
+                <input asp-for="Password" type="password" placeholder="请输入密码" autocomplete="current-password" aria-describedby="password-error" required>
+                <span asp-validation-for="Password" id="password-error" class="field-error" aria-live="polite"></span>
+            </div>
+            <button type="submit">登录</button>
+        </form>
+    </section>
+</div>
 <script src="~/js/login.js" defer></script>

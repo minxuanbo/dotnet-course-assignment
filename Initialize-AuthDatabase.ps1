@@ -66,18 +66,13 @@ end {
         }
         $deployment = [ordered]@{ ConnectionString = $deploymentConnection.Trim() }
         $deployment | ConvertTo-Json | Set-Content -LiteralPath $DeploymentSecretPath -Encoding utf8
-        $app = [ordered]@{
-            ConnectionString = $appConnection.Trim()
-            Passwords = [ordered]@{
-                admin = 'dotnetadmin'
-                T01 = 'dotnetuser'
-                T02 = 'dotnetuser'
-                T03 = 'dotnetuser'
-                S01 = 'dotnetuser'
-                S02 = 'dotnetuser'
-                S03 = 'dotnetuser'
-                S04 = 'dotnetuser'
-                S05 = 'dotnetuser'
+        $target = [System.Data.Common.DbConnectionStringBuilder]::new()
+        $target.set_ConnectionString($appConnection.Trim())
+        $isDemo = $target['Database'] -eq 'Graduation_Demo' -or $target['Initial Catalog'] -eq 'Graduation_Demo'
+        $app = [ordered]@{ ConnectionString = $appConnection.Trim(); Passwords = [ordered]@{} }
+        if (-not $UpgradeRules) {
+            foreach ($login in 'admin','T01','T02','T03','S01','S02','S03','S04','S05') {
+                $app.Passwords[$login] = if ($isDemo) { '123456' } elseif ($login -eq 'admin') { 'dotnetadmin' } else { 'dotnetuser' }
             }
         }
         $app | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $AppSecretPath -Encoding utf8
@@ -99,6 +94,9 @@ end {
     if ($Interactive) {
         Write-Host '数据库初始化完成。'
         Write-Host "本机连接配置目录：$secretDir"
-        if (-not $UpgradeRules) { Write-Host '默认账号：admin / dotnetadmin，其他测试账号 / dotnetuser' }
+        if (-not $UpgradeRules) {
+            if ($isDemo) { Write-Host '仅限本机演示：9 个种子账号初始密码均为 123456，首次登录必须改密。' }
+            else { Write-Host '测试库默认账号：admin / dotnetadmin，其他测试账号 / dotnetuser' }
+        }
     }
 }

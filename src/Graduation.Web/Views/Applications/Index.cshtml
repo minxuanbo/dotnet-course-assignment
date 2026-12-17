@@ -65,7 +65,7 @@
     }
     @if (Model.Rows.Count == 0)
     {
-        <p>@(f.Year == null && f.State == null && f.Q == null && f.Page == 1 ? "暂无报名" : "没有符合条件的记录")
+        <p class="empty">@(f.Year == null && f.State == null && f.Q == null && f.Page == 1 ? "暂无报名" : "没有符合条件的记录")
             <a href="/me/applications">清空筛选</a></p>
     }
     @foreach (var row in Model.Rows)

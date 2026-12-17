@@ -221,16 +221,16 @@ internal static class AuthSqlHttpTests
 
         using var form = await client.GetAsync(changePath);
         var markup = await HtmlAsync(form);
-        Require(form.StatusCode == HttpStatusCode.OK && markup.Contains("data-val-length-min=\"10\"")
-            && markup.Contains("data-val-length-max=\"128\"") && markup.Contains("data-val-equalto-other=\"*.NewPassword\"")
+        Require(form.StatusCode == HttpStatusCode.OK && markup.Contains("data-val-minlength-min=\"8\"")
+            && markup.Contains("data-val-maxlength-max=\"128\"") && markup.Contains("data-val-equalto-other=\"*.NewPassword\"")
             && markup.Contains("/js/change-password.js"), "改密表单应将长度、确认密码及即时校验脚本交给浏览器。");
 
-        using var shortResult = await SubmitPasswordChangeAsync(client, original, "short-123", "short-123");
-        await CheckFieldErrorAsync(shortResult, "新密码长度应为 10–128 个字符。", original, "short-123");
+        using var shortResult = await SubmitPasswordChangeAsync(client, original, "short-1", "short-1");
+        await CheckFieldErrorAsync(shortResult, "新密码至少需要 8 个字符。", original, "short-1");
 
         var longPassword = new string('z', 129);
         using var longResult = await SubmitPasswordChangeAsync(client, original, longPassword, longPassword);
-        await CheckFieldErrorAsync(longResult, "新密码长度应为 10–128 个字符。", original, longPassword);
+        await CheckFieldErrorAsync(longResult, "新密码不能超过 128 个字符。", original, longPassword);
 
         var candidate = Guid.NewGuid().ToString("N");
         using var mismatch = await SubmitPasswordChangeAsync(client, original, candidate, "mismatch-confirmation");
@@ -248,7 +248,7 @@ internal static class AuthSqlHttpTests
         using var deviceAfterInvalid = await device.GetAsync(landing);
         Require(deviceAfterInvalid.StatusCode == HttpStatusCode.OK, "改密失败应保留原会话。");
 
-        var next = candidate[..10];
+        var next = candidate[..8];
         var maximum = string.Concat(Enumerable.Range(0, 4).Select(_ => Guid.NewGuid().ToString("N")));
         var activePassword = original;
         var canRestoreFromClient = false;
@@ -268,7 +268,7 @@ internal static class AuthSqlHttpTests
             using var oldLogin = await SignInAsync(client, account, original);
             Require(oldLogin.StatusCode == HttpStatusCode.Unauthorized, "原密码应无法重新登录。");
             using var newLogin = await SignInAsync(client, account, activePassword);
-            IsSeeOther(newLogin, Workspace, "以 10 字符新密码登录");
+            IsSeeOther(newLogin, Workspace, "以 8 字符新密码登录");
             canRestoreFromClient = true;
             using var workspace = await client.GetAsync(Workspace);
             Require(workspace.StatusCode == HttpStatusCode.OK, "以新密码重新登录后能访问工作区。");
@@ -309,8 +309,8 @@ internal static class AuthSqlHttpTests
             }
         }
 
-        Console.WriteLine($"PASS {account} 拒绝 9/129 字符及错误提交，接受 10/128 字符，双客户端旧会话失效，原口令散列已恢复验证。");
-        return [original, "short-123", longPassword, candidate, "mismatch-confirmation", wrong, next, maximum];
+        Console.WriteLine($"PASS {account} 拒绝 7/129 字符及错误提交，接受 8/128 字符，双客户端旧会话失效，原口令散列已恢复验证。");
+        return [original, "short-1", longPassword, candidate, "mismatch-confirmation", wrong, next, maximum];
     }
 
     private static void CheckIndependentSalts()

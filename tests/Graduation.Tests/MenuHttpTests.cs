@@ -22,6 +22,30 @@ internal static class MenuHttpTests
 
         using var student = await SignInAsync(address, "student", accounts.Password);
         await MenuAsync(student, "/workspace", "/topics", "/me/applications", "/me/favorites", "/me/result");
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/roles"))
+        {
+            request.Headers.Accept.ParseAdd("text/html");
+            using var response = await student.SendAsync(request);
+            var html = await HtmlAsync(response);
+            Require(response.StatusCode == HttpStatusCode.Forbidden && html.Contains("当前账号无权访问该资源。")
+                && html.Contains("返回工作区") && !html.Contains("href=\"/roles\""), "越权页应保留 403、返回入口并隐藏受限菜单。");
+        }
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/topics?page=0"))
+        {
+            request.Headers.Accept.ParseAdd("text/html");
+            using var response = await student.SendAsync(request);
+            var html = await HtmlAsync(response);
+            Require(response.StatusCode == HttpStatusCode.BadRequest && html.Contains("请检查课题筛选条件和分页。")
+                && html.Contains("清空筛选"), "筛选错误应保留 400、原因与恢复入口。");
+        }
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/missing-page"))
+        {
+            request.Headers.Accept.ParseAdd("text/html");
+            using var response = await student.SendAsync(request);
+            Require(response.StatusCode == HttpStatusCode.NotFound && (await HtmlAsync(response)).Contains("找不到页面"),
+                "已登录用户访问不存在的地址应显示 404。");
+        }
+        Console.WriteLine("PASS 浏览器 403、400、404 错误提示及恢复入口");
         using var admin = await SignInAsync(address, "admin", accounts.Password);
         await MenuAsync(admin, "/workspace", "/users", "/roles", "/batches", "/topics", "/exit-history");
         using var teacher = await SignInAsync(address, "teacher", accounts.Password);
@@ -77,8 +101,9 @@ internal static class MenuHttpTests
     private static async Task MenuAsync(HttpClient client, params string[] expected)
     {
         var html = await DiscoveryHttpTests.ReadAsync(client, "/workspace");
+        Require(html.Contains("部分数据暂时无法加载") && html.Contains("重新加载"), "无数据库时应保留工作区和重试入口。");
         var nav = Regex.Match(html, @"<nav\b[^>]*>(.*?)</nav>", RegexOptions.Singleline).Groups[1].Value;
-        var links = Regex.Matches(nav, "href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToArray();
+        var links = Regex.Matches(nav, "<a\\b[^>]*href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToArray();
         Require(links.Order().SequenceEqual(expected.Order()),
             $"主导航预期 {string.Join(", ", expected)}，实际 {string.Join(", ", links)}。");
     }

@@ -537,14 +537,19 @@ internal static class FavoritesHttpTests
             LastRemovedVersion = version.ToArray();
             return Task.CompletedTask;
         }
-        public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) => throw new NotSupportedException();
+        public Task<InvitationInbox> InboxAsync(SessionKey actor, InboxQuery query, CancellationToken token) =>
+            Task.FromResult(new InvitationInbox(query, 0, []));
         public Task SendInvitationAsync(SessionKey actor, long topicId, long inviteeId, CancellationToken token)
         {
             LastSentInvitee = inviteeId;
             return Task.CompletedTask;
         }
         public Task<InvitationList> InvitationsAsync(SessionKey actor, InvitationQuery query, CancellationToken token) => throw new NotSupportedException();
-        public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token) => throw new NotSupportedException();
+        public Task<TopicCatalog> BrowseAsync(SessionKey actor, TopicFilter filter, CancellationToken token)
+        {
+            var visible = topics.Values.Where(item => item.WithdrawnAt is null).Select(item => item.Topic).ToList();
+            return Task.FromResult(new TopicCatalog(filter, [], [], [], [], visible.Count, visible.Take(filter.PageSize).ToList()));
+        }
         public Task<EditableTopic> ReadEditAsync(SessionKey actor, long id, CancellationToken token) => throw new NotSupportedException();
         public Task<TopicOptions> OptionsAsync(SessionKey actor, CancellationToken token) => throw new NotSupportedException();
         public Task CloseAsync(SessionKey actor, long id, byte[] version, CancellationToken token) => throw new NotSupportedException();

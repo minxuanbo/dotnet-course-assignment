@@ -14,10 +14,10 @@ function messageFor(field) {
         return field.dataset.valRequired;
     }
 
-    const { valLength, valLengthMin, valLengthMax, valEqualto } = field.dataset;
-    if (valLength && (field.value.length < Number(valLengthMin) || field.value.length > Number(valLengthMax))) {
-        return valLength;
-    }
+    const { valMinlength, valMinlengthMin, valMaxlength, valMaxlengthMax, valEqualto } = field.dataset;
+    if (valMinlength && field.value.length < Number(valMinlengthMin)) return valMinlength;
+    if (valMaxlength && field.value.length > Number(valMaxlengthMax)) return valMaxlength;
+    if (field === next && field.value === current.value) return "新密码须与旧密码不同。";
     if (field === confirmation && field.value !== next.value) {
         return valEqualto;
     }
@@ -41,6 +41,7 @@ for (const field of fields) {
         if (field.hasAttribute("aria-invalid")) {
             validate(field);
         }
+        if (field === current && next.hasAttribute("aria-invalid")) validate(next);
         if (field === next && confirmation.hasAttribute("aria-invalid")) {
             validate(confirmation);
         }

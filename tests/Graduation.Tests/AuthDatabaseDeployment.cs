@@ -18,6 +18,17 @@ internal static class AuthDatabaseDeployment
         "065-review-approve.sql", "070-record-exit.sql", "075-topic-change.sql", "080-my-result.sql", "085-advisees.sql"
     ];
 
+    internal static string HashSeed(string database, string login, string password)
+    {
+        var account = new Account(0, login);
+        // The public classroom password is never accepted by the normal password setter.
+        if (database == "Graduation_Demo" && password == "123456")
+            return new Microsoft.AspNetCore.Identity.PasswordHasher<Account>().HashPassword(account, password);
+        if (!AccountPasswords.HasValidLength(password))
+            throw new InvalidOperationException("种子密码长度无效。");
+        return AccountPasswords.Hash(account, password);
+    }
+
     public record Batch(string Sql, bool BindLogin);
 
     public static IEnumerable<(string Name, Batch[] Batches)> Plan(string directory, string database)
@@ -64,9 +75,9 @@ internal static class AuthDatabaseDeployment
         var hashes = new Dictionary<string, string>();
         foreach (var login in upgradeRules ? Array.Empty<string>() : Accounts)
         {
-            if (!appSecrets.Passwords.TryGetValue(login, out var password) || !AccountPasswords.HasValidLength(password))
+            if (!appSecrets.Passwords.TryGetValue(login, out var password) || string.IsNullOrEmpty(password))
                 throw new InvalidOperationException("种子配置必须为全部九个账号提供有效密码。");
-            hashes[login] = AccountPasswords.Hash(new Account(0, login), password);
+            hashes[login] = HashSeed(app.InitialCatalog, login, password);
         }
 
         try

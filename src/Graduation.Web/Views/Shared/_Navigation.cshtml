@@ -1,33 +1,43 @@
 @model IReadOnlySet<string>
 @{
     var path = Context.Request.Path;
-    var links = new (string Url, string Label, bool Visible)[]
+    var links = new (string Url, string Label, string Icon, string Group, bool Visible)[]
     {
-        ("/workspace", "工作区", true),
-        ("/users", "用户管理", Model.Contains("user.read")),
-        ("/users/new", "新建用户", !Model.Contains("user.read") && Model.Contains("user.create")),
-        ("/roles", "角色管理", Model.Contains("role.manage") || Model.Contains("role.grant")),
-        ("/permissions", "权限点维护", Model.Contains("permission.manage")),
-        ("/batches", "批次管理", Model.Contains("batch.manage")),
-        ("/results", "结果公布", Model.Contains("result.publish")),
-        ("/admissions", "录取更正", Model.Contains("admission.correct")),
-        ("/statistics", "全局统计", Model.Contains("statistics.read")),
-        ("/exit-history", "退出记录", Model.Contains("exit.read")),
-        ("/audit-log", "操作日志", Model.Contains("audit.read")),
-        ("/topics", "课题目录", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
-        ("/topics/new", "发布课题", Model.Contains("topic.publish")),
-        ("/me/invitations", "收到的邀请", Model.Contains("invite.respond")),
-        ("/me/advisees", "我指导的学生", Model.Contains("result.advisees")),
-        ("/me/applications", "我的报名", Model.Contains("application.mine")),
-        ("/me/favorites", "我的收藏", Model.Contains("favorite.manage")),
-        ("/me/result", "我的毕设", Model.Contains("result.mine"))
+        ("/workspace", "工作区", "grid", "", true),
+        ("/topics", "课题目录", "book", "课题与报名", Model.Contains("topic.catalog") || Model.Contains("topic.participating")),
+        ("/topics/new", "发布课题", "plus", "课题与报名", Model.Contains("topic.publish")),
+        ("/me/invitations", "收到的邀请", "mail", "课题与报名", Model.Contains("invite.respond")),
+        ("/me/advisees", "我指导的学生", "people", "课题与报名", Model.Contains("result.advisees")),
+        ("/me/applications", "我的报名", "file", "课题与报名", Model.Contains("application.mine")),
+        ("/me/favorites", "我的收藏", "star", "课题与报名", Model.Contains("favorite.manage")),
+        ("/me/result", "我的毕设", "cap", "课题与报名", Model.Contains("result.mine")),
+        ("/batches", "批次管理", "calendar", "教务管理", Model.Contains("batch.manage")),
+        ("/results", "结果公布", "send", "教务管理", Model.Contains("result.publish")),
+        ("/admissions", "录取更正", "edit", "教务管理", Model.Contains("admission.correct")),
+        ("/statistics", "全局统计", "chart", "教务管理", Model.Contains("statistics.read")),
+        ("/exit-history", "退出记录", "history", "教务管理", Model.Contains("exit.read")),
+        ("/users", "用户管理", "people", "系统管理", Model.Contains("user.read")),
+        ("/users/new", "新建用户", "plus", "系统管理", !Model.Contains("user.read") && Model.Contains("user.create")),
+        ("/roles", "角色管理", "shield", "系统管理", Model.Contains("role.manage") || Model.Contains("role.grant")),
+        ("/permissions", "权限点维护", "key", "系统管理", Model.Contains("permission.manage")),
+        ("/audit-log", "操作日志", "file", "系统管理", Model.Contains("audit.read"))
     };
     var visible = links.Where(link => link.Visible).ToArray();
     var current = visible.LastOrDefault(link => path.StartsWithSegments(link.Url)).Url;
 }
 <nav id="navigation" aria-label="主导航">
-    @foreach (var link in visible)
+    <span class="brand"><img alt="" src="/mark.svg">毕设报名管理系统</span>
+    @foreach (var group in visible.GroupBy(link => link.Group))
     {
-        <a aria-current="@(link.Url == current ? "page" : null)" href="@link.Url">@link.Label</a>
+        if (group.Key.Length > 0)
+        {
+            <small>@group.Key</small>
+        }
+        foreach (var link in group)
+        {
+            <a aria-current="@(link.Url == current ? "page" : null)" href="@link.Url">
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#@link.Icon"/></svg>@link.Label
+            </a>
+        }
     }
 </nav>

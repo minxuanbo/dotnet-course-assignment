@@ -8,7 +8,8 @@
     {
         <p>首次登录请先修改临时密码。</p>
     }
-    <p>新密码须为 @AccountPasswords.MinimumLength–@AccountPasswords.MaximumLength 个字符。保存后，所有会话将退出，请用新密码重新登录。</p>
+    <p>新密码至少需要 @AccountPasswords.MinimumLength 个字符，建议使用字母和数字组合。</p>
+    <p>保存后，所有设备都需要用新密码重新登录。</p>
     <form method="post" asp-antiforgery="true" id="change-password">
         <div class="field">
             <label for="CurrentPassword">旧密码 <span aria-hidden="true">*</span></label>

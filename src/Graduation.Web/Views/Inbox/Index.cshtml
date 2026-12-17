@@ -46,7 +46,7 @@
                                     <div class="batch-actions">
                                         @foreach (var (action, label) in new[] { ("Accept", "接受"), ("Decline", "拒绝") })
                                         {
-                                            <form method="post" asp-action="@action" asp-route-id="@row.Id"
+                                            <form method="post" data-confirm="@(action == "Decline" ? $"确认拒绝《{row.Title}》的联合指导邀请？" : null)" asp-action="@action" asp-route-id="@row.Id"
                                                   asp-route-q="@filter.Search" asp-route-page="@filter.Page"
                                                   asp-route-pageSize="@filter.PageSize">
                                                 <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">

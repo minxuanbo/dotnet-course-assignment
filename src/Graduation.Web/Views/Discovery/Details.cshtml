@@ -10,7 +10,7 @@
     {
         <p role="status">@message</p>
     }
-    <p><strong>@topic.Status</strong> · 已报名 @topic.Registered 人 · 已通过 @topic.Approved / @topic.Quota · 剩余 @topic.Remaining 人</p>
+    <p class="quota"><strong class="tag" data-state="@topic.Status">@topic.Status</strong> · 已报名 @topic.Registered 人 · 已通过 @topic.Approved / @topic.Quota · 剩余 @topic.Remaining 人</p>
     <dl>
         <dt>学年</dt><dd>@topic.Year–@(topic.Year + 1) 学年</dd>
         <dt>主指导</dt><dd>@topic.Lead</dd>

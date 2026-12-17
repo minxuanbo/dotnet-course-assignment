@@ -2,7 +2,20 @@
 
 基于 .NET 10、ASP.NET Core MVC、Razor 和 SQL Server 的本科毕业设计师生双选系统。
 
-教师可以发布和指导课题，学生可以报名和查看结果，教师完成审核与退出办理。
+学生可以检索课题、提交志愿并查看录取结果。教师可以发布课题、邀请联合指导教师并审核报名。管理员负责账号、批次、录取更正和统计。
+
+[首次运行](#运行) · [演示账号](#默认账号) · [完整设计方案](doc/毕设报名管理系统_完整设计方案.md) · [答辩参考](doc/答辩参考资料.md)
+
+![管理员工作区，展示课题、批次和用户总数及报名审核日程](doc/preview/images/02-admin-workspace.png)
+
+## 页面与操作
+
+- 工作区根据当前权限展示真实数据。学生查看报名进度，教师查看联合指导邀请，管理员查看批次日程。点击数字卡片可进入对应列表。数据暂时不可用时显示“—”，可以重新加载。
+- 将鼠标移到右上角姓名旁的三点菜单，或在手机上点按，即可修改密码或退出登录。键盘可用 Enter 展开、Tab 选择、Esc 收起。首次改密期间只开放改密页和退出操作。
+- 手机端通过左上角按钮打开导航。课题列表可横向滑动，右侧保留“详情”入口。提交个人陈述时显示字数，PDF 附件须为单个文件且不超过 5 MB。
+- 重要操作会弹出确认框。断网时保留当前页面并阻止提交。遇到版本冲突，先核对最新状态再操作，避免重复提交。
+
+[登录页](doc/preview/images/01-login.png) · [学生工作区](doc/preview/images/19-student-workspace.png) · [教师工作区](doc/preview/images/18-teacher-workspace.png) · [手机端](doc/preview/images/17-mobile.png)。下载仓库后，可直接用浏览器打开 [离线预览](doc/preview/index.html)。
 
 ## 功能
 
@@ -63,10 +76,10 @@
 ```powershell
 dotnet restore Graduation.sln --locked-mode
 dotnet build Graduation.sln -c Release --no-restore
-dotnet dev-certs https --check --trust
+dotnet dev-certs https --check
 ```
 
-开发证书未受信任时，可运行 `dotnet dev-certs https --trust` 并核对系统提示。浏览器和本机 HTTPS 回归测试都要使用此证书。SQL Server 使用独立的服务器证书。
+如果访问 localhost 时浏览器提示“您的连接不是私密连接”，请先核对地址和开发证书。仅在确认是自己电脑的 .NET 开发证书后运行 `dotnet dev-certs https --trust` 并核对系统提示，再重启浏览器。浏览器和本机 HTTPS 回归测试都要使用此证书。SQL Server 使用独立的服务器证书。
 
 ### 2. 首次建库
 
@@ -87,6 +100,8 @@ CREATE LOGIN [GraduationDemoWeb] WITH PASSWORD = N'<替换为随机强密码>',
 - 两个连接串的服务器名和库名必须一致。命名实例需把 `localhost` 改为实际实例名。部署连接串示例为 `Server=localhost;Database=Graduation_Demo;Integrated Security=True;Encrypt=True;`。应用连接串示例为 `Server=localhost;Database=Graduation_Demo;User ID=GraduationDemoWeb;Password=<实际密码>;Encrypt=True;`。
 
 ### 3. 初始化或升级
+
+如果已经部署了 `c0537d6` 对应的数据库，本次界面和密码规则更新只需重新构建、重启站点，无需执行数据库脚本。已有账号密码及首次改密状态保持不变。
 
 在 PowerShell 中隐藏输入应用连接串，避免密码进入命令历史。随后按提示输入部署连接串。
 
@@ -126,11 +141,18 @@ dotnet run --project src/Graduation.Web -c Release --no-build --no-launch-profil
 
 ## 默认账号
 
-| 账号 | 角色 | 默认密码 |
-|---|---|---|
-| `admin` | 管理员 | `dotnetadmin` |
-| `T01`、`T02`、`T03` | 教师 | `dotnetuser` |
-| `S01`、`S02`、`S03`、`S04`、`S05` | 学生 | `dotnetuser` |
+以下为 `Initialize-AuthDatabase.ps1 -Interactive` 首次初始化空库时创建的账号。**只在隔离的本机演示环境中使用公开初始密码。** SQL Server 登录密码须另设随机强密码。
+
+| 角色 | 账号 | 演示库 Graduation_Demo | 测试库 Graduation_Test |
+|---|---|---|---|
+| 管理员 | `admin` | `123456` | `dotnetadmin` |
+| 教师 | `T01`、`T02`、`T03` | `123456` | `dotnetuser` |
+| 学生 | `S01`、`S02`、`S03`、`S04`、`S05` | `123456` | `dotnetuser` |
+
+1. 首次进入演示库时，在“旧密码”中填写初始密码。新密码至少需要 8 个字符，建议使用字母和数字组合，最长 128 个字符，且不能沿用旧密码。保存后用新密码重新登录。
+2. 如果演示库是在本次更新前建好的，未改密账号仍使用当时的密码（旧版交互初始化与上表测试库一致）。已改密账号使用自己的密码。升级不会重置任何账号。
+3. 管理员在页面中新建账号或重置密码时，系统单独生成随机临时密码，仅展示一次。请通过安全渠道交给本人。改密或重置会使旧会话失效。
+4. 测试库默认也要求首次改密。仅测试库可使用 `-ReadyTestAccounts`，此时只有 `S05` 保留首次改密流程。
 
 ## 外部代码与许可证
 

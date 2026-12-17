@@ -24,7 +24,7 @@ internal static class DiscoveryHttpTests
 
     internal static string Link(string html, string label)
     {
-        var link = Regex.Match(html, $"href=\"([^\"]+)\"[^>]*>{label}</a>");
+        var link = Regex.Match(html, $"<a\\b[^>]*href=\"([^\"]+)\"[^>]*>\\s*(?:<svg[^>]*>.*?</svg>)?{Regex.Escape(label)}\\s*</a>");
         Require(link.Success, $"缺少{label}链接。");
         return link.Groups[1].Value;
     }

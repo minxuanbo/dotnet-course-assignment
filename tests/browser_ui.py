@@ -27,7 +27,7 @@ def login(page, url, folder):
     assert page.goto(url + "/login").status == 200
     assert page.locator("header").bounding_box()["height"] == 56
     account = page.get_by_label("账号")
-    password = page.get_by_label("密码")
+    password = page.locator("#Password")
     submit = page.get_by_role("button", name="登录")
     result = [measure(page, "login", folder)]
     page.keyboard.press("Tab")
@@ -38,6 +38,10 @@ def login(page, url, folder):
     assert account.evaluate("e => e === document.activeElement")
     account.fill(folder.name)
     assert page.locator("#account-error").is_hidden()
+    page.locator(".secret button").click()
+    assert password.get_attribute("type") == "text"
+    page.locator(".secret button").click()
+    assert password.get_attribute("type") == "password"
     password.fill("local-example")
     # 在导航发生前记录表单是否锁定，避免靠网络速度推断防重复提交效果。
     page.evaluate("""() => window.addEventListener("submit", e => {

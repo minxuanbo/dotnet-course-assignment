@@ -15,7 +15,7 @@ for (const field of form.querySelectorAll("input[required]")) {
     });
 }
 form.querySelector(".input-validation-error")?.focus();
-form.addEventListener("submit", event => {
-    if (form.elements.Version && form.elements.Enabled.value === "false"
-        && !window.confirm("确认停用此权限点？所有关联角色将暂时失去此能力。")) event.preventDefault();
+form.addEventListener("submit", () => {
+    form.dataset.confirm = form.elements.Version && form.elements.Enabled.value === "false"
+        ? "确认停用此权限点？所有关联角色将暂时失去此能力。" : "";
 });

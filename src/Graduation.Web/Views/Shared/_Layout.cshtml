@@ -1,37 +1,55 @@
-
 @using Graduation.Application.Authentication
 @using Graduation.Web.Authentication
+@using Graduation.Web.Models
 @{
     var session = Context.Features.Get<AccountSession>();
     var showMenu = session is { MustChangePassword: false };
+    var today = DateTime.UtcNow.Add(BeijingTime.Offset);
 }
-
 <!doctype html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>毕设报名管理系统</title>
-    <link rel="stylesheet" href="~/css/site.css">
+    <link rel="icon" href="/mark.svg">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
 </head>
-<body>
+<body class="@(showMenu ? "signed-in" : "entry")">
     <header class="site-header">
         @if (showMenu)
         {
-            <button type="button" id="menu" aria-controls="navigation" aria-expanded="false">菜单</button>
+            <button type="button" id="menu" aria-label="菜单" aria-controls="navigation" aria-expanded="false"><svg class="icon"><use href="/icons.svg#menu"/></svg></button>
+            <a class="home" href="/workspace"><svg class="icon"><use href="/icons.svg#home"/></svg>工作区</a>
+            <span class="today"><svg class="icon"><use href="/icons.svg#calendar"/></svg>@today.ToString("yyyy年M月d日 dddd", System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))</span>
         }
-        <span>毕设报名管理系统</span>
+        else
+        {
+            <span class="brand"><img src="/mark.svg" alt="">毕设报名管理系统</span>
+        }
         @if (session is not null)
         {
             <div class="account-nav">
-                <span>@session.DisplayName</span>
-                @if (!session.MustChangePassword && session.Permissions.Contains("account.self"))
-                {
-                    <a href="@CookieSessionEvents.PasswordPath">账号</a>
-                }
-                <form method="post" asp-controller="Workspace" asp-action="Logout">
-                    <button type="submit">退出登录</button>
-                </form>
+                <span class="avatar" aria-hidden="true">@(session.DisplayName.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(session.DisplayName) : "我")</span>
+                <span class="name">@session.DisplayName</span>
+                <details class="account-menu">
+                    <summary aria-label="账号操作">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                        </svg>
+                    </summary>
+                    <div class="account-actions">
+                        @if (showMenu && session.Permissions.Contains("account.self"))
+                        {
+                            <a href="@CookieSessionEvents.PasswordPath">
+                                <svg class="icon" aria-hidden="true"><use href="/icons.svg#key"/></svg>修改密码
+                            </a>
+                        }
+                        <form method="post" action="/logout" asp-antiforgery="true">
+                            <button type="submit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#logout"/></svg>退出登录</button>
+                        </form>
+                    </div>
+                </details>
             </div>
         }
     </header>
@@ -42,6 +60,15 @@
     <main>
         @RenderBody()
     </main>
-    <script src="~/js/site.js" type="module"></script>
+    <div id="feedback" role="status" hidden></div>
+    <dialog id="confirmation" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
+        <h2 id="confirm-heading">确认操作</h2>
+        <p id="confirm-text"></p>
+        <div class="topic-actions">
+            <button type="button" autofocus>取消</button>
+            <button type="button" class="confirm-action">确认</button>
+        </div>
+    </dialog>
+    <script src="~/js/site.js" asp-append-version="true" type="module"></script>
 </body>
 </html>

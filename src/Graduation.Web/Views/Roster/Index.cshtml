@@ -104,7 +104,7 @@
                 }
                 @if (canReject)
                 {
-                    <form method="post" asp-action="Reject" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
+                    <form method="post" asp-action="Reject" data-confirm="确认不通过 @row.Name（@row.StudentNo）对《@Model.Title》的报名？" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
                           asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize">
                         <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
                         <div class="field">

@@ -69,10 +69,11 @@
     <p id="loading" role="status" hidden>正在加载…</p>
     @if (Model.Rows.Count == 0)
     {
-        <p>@(Model.Years.Count == 0 ? "暂无课题" : "没有符合条件的记录") <a href="/topics">清空筛选</a></p>
+        <p class="empty">@(Model.Years.Count == 0 ? "暂无课题" : "没有符合条件的记录") <a href="/topics">清空筛选</a></p>
     }
     else
     {
+        <small class="scroll-tip">左右滑动表格，查看专业、名额和报名状态。</small>
         <div class="catalog-table" role="region" aria-label="课题列表" tabindex="0">
             <table>
                 <thead><tr>
@@ -85,7 +86,7 @@
                     <tr>
                         <td>@row.Title</td><td>@row.Lead</td><td>@row.Majors</td>
                         <td>@row.Registered</td><td>@row.Approved / @row.Quota</td><td>@row.Remaining</td>
-                        <td>@row.Status</td><td><a href="@($"/topics/{row.Id}{Context.Request.QueryString}")">详情</a></td>
+                        <td><span class="tag" data-state="@row.Status">@row.Status</span></td><td><a href="@($"/topics/{row.Id}{Context.Request.QueryString}")">详情</a></td>
                     </tr>
                 }
                 </tbody>

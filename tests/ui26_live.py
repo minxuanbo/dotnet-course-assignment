@@ -12,17 +12,12 @@ from ui26_fixture import begin_review, plan, prepare
 
 
 def confirm(page, button, wording, status=303):
-    messages = []
-    def accept(dialog):
-        messages.append(dialog.message)
-        if wording in dialog.message:
-            dialog.accept()
-        else:
-            dialog.dismiss()
-    page.once("dialog", accept)
+    button.click()
+    dialog = page.locator("#confirmation")
+    assert dialog.is_visible() and wording in dialog.inner_text()
     with page.expect_response(lambda r: r.request.method == "POST") as response:
-        button.click()
-    assert messages and wording in messages[0] and response.value.status == status
+        dialog.locator(".confirm-action").click()
+    assert response.value.status == status
 
 
 def verify(admin, group, base, folder, checkpoint=None, majors=None):

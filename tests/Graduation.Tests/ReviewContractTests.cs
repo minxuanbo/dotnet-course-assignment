@@ -107,6 +107,75 @@ internal static class ReviewContractTests
         Console.WriteLine("PASS 撤回课题拒绝、105/107 契约、共享 RowVersion 与视图标签/北京时间/加载静态契约");
     }
 
+    private sealed class DemoAccountStore : IAccountAuthStore
+    {
+        public LoginAccount Login { get; private set; } = new(new(1, "S01"),
+            AuthDatabaseDeployment.HashSeed("Graduation_Demo", "S01", "123456"), true, true, 1);
+
+        public Task<LoginAccount?> FindLoginAsync(string login, CancellationToken token) =>
+            Task.FromResult(login == Login.Account.Login ? Login : null);
+
+        public Task<AccountSession?> ReadSessionAsync(SessionKey key, CancellationToken token) =>
+            Task.FromResult(key.Version == Login.SessionVersion
+                ? new AccountSession("学生", Login.MustChangePassword, new HashSet<string> { "account.self" }) : null);
+
+        public Task<LoginAccount?> GetOwnPasswordAsync(SessionKey key, CancellationToken token) =>
+            Task.FromResult<LoginAccount?>(Login);
+
+        public Task<bool> ChangeOwnPasswordAsync(SessionKey key, string hash, CancellationToken token)
+        {
+            Login = Login with { PasswordHash = hash, MustChangePassword = false, SessionVersion = Login.SessionVersion + 1 };
+            return Task.FromResult(true);
+        }
+
+        public Task RevokeSessionsAsync(SessionKey key, CancellationToken token) => throw new NotSupportedException();
+    }
+
+    public static async Task DemoPasswordAsync()
+    {
+        var store = new DemoAccountStore();
+        const string initial = "123456";
+        Require(store.Login.PasswordHash != AuthDatabaseDeployment.HashSeed("Graduation_Demo", "S02", initial)
+            && !AccountPasswords.Verify(store.Login with { MustChangePassword = false }, initial)
+            && !AccountPasswords.HasValidLength(initial), "演示初始密码须独立加盐，不能用作正式密码。");
+        var rejected = false;
+        try { AuthDatabaseDeployment.HashSeed("Graduation_Test", "S01", initial); }
+        catch (InvalidOperationException) { rejected = true; }
+        Require(rejected, "测试库不得接受六位演示初始密码。");
+
+        await using var app = await StartAsync(store);
+        using var client = Create(new UriBuilder(app.Urls.Single()) { Host = "localhost" }.Uri);
+        const string change = "/account/password";
+        using var login = await SignInAsync(client, "S01", initial);
+        AssertRedirect(login, change);
+        using var blocked = await client.GetAsync("/workspace");
+        Require(blocked.StatusCode == HttpStatusCode.Redirect && blocked.Headers.Location?.OriginalString == change,
+            "首次登录必须改密。");
+        using var form = await client.GetAsync(change);
+        var markup = await HtmlAsync(form);
+        Require(markup.Contains("data-val-minlength-min=\"8\"") && markup.Contains("data-val-maxlength-max=\"128\"")
+            && markup.Contains("至少需要 8 个字符"), "改密表单应下发 8 位下限及 128 位上限。");
+        var token = await TokenAsync(form);
+        Task<HttpResponseMessage> Change(string password) => PostFormAsync(client, change, token, new()
+        {
+            ["CurrentPassword"] = initial, ["NewPassword"] = password, ["ConfirmPassword"] = password
+        });
+        foreach (var invalid in new[] { new string('x', 7), new string('x', 129) })
+        {
+            using var result = await Change(invalid);
+            Require(result.StatusCode == HttpStatusCode.BadRequest && store.Login.MustChangePassword,
+                "过短或过长的新密码应被拒绝。");
+        }
+        var next = Guid.NewGuid().ToString("N")[..8];
+        using var changed = await Change(next);
+        AssertRedirect(changed, "/login");
+        using var old = await SignInAsync(client, "S01", initial);
+        Require(old.StatusCode == HttpStatusCode.Unauthorized, "改密后初始密码应失效。");
+        using var updated = await SignInAsync(client, "S01", next);
+        AssertRedirect(updated, "/workspace");
+        Console.WriteLine("PASS Demo 独立加盐、首登强制改密、7/129 位拒绝、8 位重登及旧密码失效");
+    }
+
     public static async Task AuthenticationAsync()
     {
         var accounts = new MenuHttpTests.MenuAccounts();

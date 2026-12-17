@@ -382,6 +382,7 @@ await AdmissionCorrectionHttpTests.AnonymousRequiresLoginAsync(client);
 await ExitHistoryHttpTests.RunOfflineAsync();
 await AuditLogHttpTests.RunOfflineAsync();
 ReviewContractTests.OfflineContracts();
+await ReviewContractTests.DemoPasswordAsync();
 await ReviewContractTests.AuthenticationAsync();
 await ReviewContractTests.FilteredRedirectsAsync();
 await ResultReleaseHttpTests.OfflineAsync();

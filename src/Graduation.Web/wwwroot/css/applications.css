@@ -1,27 +1,9 @@
-.application { border-top: 1px solid var(--border); }
-.application h2 { display: flex; flex-wrap: wrap; gap: 12px; font-size: 18px; line-height: 26px; font-weight: 600; }
-.application h2 span { font-size: 14px; color: var(--muted); }
-.application h2 .Pending { color: var(--primary); }
-.application h2 .Approved { color: #166534; }
-.application h2 .Rejected { color: var(--danger); }
-.application h2 .Invalidated { color: #92400e; }
-.application h2 .Exited { color: var(--muted); }
-.application h2 .Corrected { color: #6d28d9; }
+.application { border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 18px; }
+.application h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
 .application p { color: var(--muted); }
-.application button { width: auto; margin-bottom: 16px; }
-.application form[data-confirm] button { background: var(--danger); }
-.application summary { color: var(--primary); cursor: pointer; margin-bottom: 16px; }
-
-.application dialog {
-    width: min(480px, 92vw);
-    padding: 24px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text);
-    overflow-wrap: anywhere;
-}
-.application dialog::backdrop { background: rgb(23 43 77 / 45%); }
-.application dialog h2 { margin-top: 0; }
-.application dialog .topic-actions { justify-content: end; gap: 8px; }
-.application dialog button { margin: 0; }
-.application dialog button[type=button] { color: var(--text); background: var(--page); }
+.application form { margin-top: 16px; }
+.application button { justify-self: start; }
+.application form[data-confirm] button, .application form[action*="/reject"] button { background: var(--danger); }
+.application form[action*="/approve"] button { background: #147153; }
+summary { color: var(--primary); cursor: pointer; }
+@media (max-width: 600px) { .application { padding: 12px; } }

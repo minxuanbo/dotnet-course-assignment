@@ -491,6 +491,6 @@ internal static class AdmissionCorrectionHttpTests
         public Task<ExitHistory> ExitHistoryAsync(SessionKey actor, ExitHistoryFilter filter, CancellationToken token) =>
             throw new NotSupportedException();
         public Task<ApplicationList> MineAsync(SessionKey actor, ApplicationFilter filter, CancellationToken token) =>
-            Mine is { } mine ? Task.FromResult(mine with { Filter = filter }) : throw new NotSupportedException();
+            Task.FromResult(Mine is { } mine ? mine with { Filter = filter } : new ApplicationList(filter, [], 0, []));
     }
 }

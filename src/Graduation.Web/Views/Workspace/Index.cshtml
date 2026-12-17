@@ -1,4 +1,110 @@
-<section class="login-panel" aria-labelledby="workspace-title">
-    <h1 id="workspace-title">工作区</h1>
-    <p>请从导航菜单选择要办理的事项。</p>
+@using Graduation.Application.Authentication
+@using Graduation.Web.Models
+@model WorkspaceOverview
+@{
+    var session = Context.Features.Get<AccountSession>()!;
+    var grants = session.Permissions;
+    var (destination, label, introduction) = grants.Contains("batch.manage") ? ("/batches", "管理批次", "设置报名和审核时间，跟进各学年的录取进度。")
+        : grants.Contains("topic.publish") ? ("/topics/new", "发布课题", "发布毕业设计课题，查看学生报名与联合指导邀请。")
+        : grants.Contains("topic.catalog") || grants.Contains("topic.participating") ? ("/topics", "浏览课题", "按专业、指导教师或关键词，找到感兴趣的课题。")
+        : ("", "", "从菜单选择要办理的事项。");
+}
+<link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true">
+<section class="dashboard" aria-labelledby="workspace-title">
+    <div class="hero">
+        <h1 id="workspace-title">你好，@session.DisplayName</h1>
+        <p>@introduction</p>
+        @if (destination.Length > 0)
+        {
+            <a href="@destination">@label<svg class="icon"><use href="/icons.svg#arrow"/></svg></a>
+        }
+    </div>
+    @if (Model.Incomplete)
+    {
+        <p class="warning" role="status">部分数据暂时无法加载，已用“—”标记。<a href="/workspace">重新加载</a></p>
+    }
+    @if (Model.Links.Count > 0)
+    {
+        <div class="metrics">
+            @foreach (var item in Model.Links)
+            {
+                <a href="@item.Url">
+                    <span class="tile"><svg class="icon"><use href="/icons.svg#@item.Icon"/></svg></span>
+                    <span>@item.Label<strong>@(item.Total?.ToString() ?? "—")</strong></span>
+                    <svg class="icon"><use href="/icons.svg#up"/></svg>
+                </a>
+            }
+        </div>
+    }
+    <div class="overview">
+        @if (Model.Catalog is { } catalog)
+        {
+            <section class="recent">
+                <div class="section-title"><h2>课题一览</h2><a href="/topics">查看全部 <svg class="icon"><use href="/icons.svg#arrow"/></svg></a></div>
+                @if (catalog.Rows.Count == 0) { <p class="empty">暂无可查看的课题</p> }
+                @foreach (var row in catalog.Rows.Take(4))
+                {
+                    <a class="topic-row" href="/topics/@row.Id">
+                        <span class="tile"><svg class="icon"><use href="/icons.svg#book"/></svg></span>
+                        <span><b>@row.Title</b><small>@row.Lead · @row.Year–@(row.Year + 1) 学年</small></span>
+                        <span class="tag" data-state="@row.Status">@row.Status</span>
+                    </a>
+                }
+            </section>
+        }
+        @if (Model.Allowance is { } quota)
+        {
+            <section class="spotlight">
+                <h2>报名进度</h2>
+                <p>@quota.Year–@(quota.Year + 1) 学年</p>
+                @if (quota.ResultPending) { <p>本批次结果尚未公布。</p> }
+                else if (quota.ReapplyBlocked) { <p>已有有效录取，不能再次报名。</p> }
+                else
+                {
+                    <div>剩余可报 <strong>@quota.Remaining</strong> 份</div>
+                    <progress value="@quota.Pending" max="@quota.Maximum" aria-label="待审核志愿占比"></progress>
+                    <p>待审核 @quota.Pending 份 · 志愿上限 @quota.Maximum 份</p>
+                }
+                <a href="/me/applications">查看我的报名 <svg class="icon"><use href="/icons.svg#arrow"/></svg></a>
+            </section>
+        }
+        else if (Model.Batch is { } batch)
+        {
+            var settings = batch.Settings;
+            <section class="spotlight">
+                <h2>批次日程</h2>
+                <p>@settings.SchoolYear–@(settings.SchoolYear + 1) 学年 · 北京时间</p>
+                <ul>
+                    <li>报名开始 <time>@BeijingTime.Format(settings.RegStart)</time></li>
+                    <li>报名截止 <time>@BeijingTime.Format(settings.RegEnd)</time></li>
+                    <li>审核开始 <time>@BeijingTime.Format(settings.ReviewStart)</time></li>
+                    <li>审核截止 <time>@BeijingTime.Format(settings.ReviewEnd)</time></li>
+                </ul>
+                <a href="/batches?year=@settings.SchoolYear">查看批次 <svg class="icon"><use href="/icons.svg#arrow"/></svg></a>
+            </section>
+        }
+        else if (Model.Inbox is { } inbox)
+        {
+            <section class="spotlight">
+                <h2>联合指导邀请</h2>
+                @if (inbox.Total == 0) { <p>还没有收到邀请。</p> }
+                <ul>
+                    @foreach (var invite in inbox.Rows.Take(3))
+                    {
+                        <li><b>@invite.Title</b><small>@invite.Inviter · @(invite.State switch {
+                            "Waiting" => "待响应", "Accepted" => "已接受", "Declined" => "已拒绝", "Ended" => "已结束", _ => "已取消" })</small></li>
+                    }
+                </ul>
+                <a href="/me/invitations">查看邀请 <svg class="icon"><use href="/icons.svg#arrow"/></svg></a>
+            </section>
+        }
+        else if (grants.Contains("application.mine") && !Model.Incomplete)
+        {
+            <section class="spotlight">
+                <h2>报名进度</h2>
+                <p>当前没有开放报名的批次。你可以查看以往提交的报名和审核状态。</p>
+                <a href="/me/applications">查看我的报名 <svg class="icon"><use href="/icons.svg#arrow"/></svg></a>
+            </section>
+        }
+    </div>
 </section>

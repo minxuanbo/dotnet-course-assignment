@@ -43,6 +43,7 @@ public static class Program
         builder.Services.AddControllersWithViews(options =>
         {
             options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            options.Filters.Add<RequestErrorFilter>();
         });
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
         {
@@ -77,26 +78,15 @@ public static class Program
             });
             await next(context);
         });
-        app.UseExceptionHandler(error => error.Run(context =>
-            context.Response.WriteAsync("暂时无法处理请求，请稍后重试。")));
+        app.UseExceptionHandler(error => error.Run(context => RequestError.WriteAsync(context, 500)));
         app.UseHttpsRedirection();
         app.UseStatusCodePages(context =>
-        {
-            var response = context.HttpContext.Response;
-            response.ContentType = "text/plain; charset=utf-8";
-            return response.WriteAsync(response.StatusCode switch
-            {
-                StatusCodes.Status401Unauthorized => "登录状态已失效，请重新登录。",
-                StatusCodes.Status403Forbidden => "当前账号无权访问该资源。",
-                _ => "请求未完成，请刷新页面后重试。"
-            });
-        });
+            RequestError.WriteAsync(context.HttpContext, context.HttpContext.Response.StatusCode));
         app.Use(async (context, next) =>
         {
             if (requireHttps && !context.Request.IsHttps)
             {
-                context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                await context.Response.WriteAsync("请通过 HTTPS 访问系统。");
+                await RequestError.WriteAsync(context, 400, "请通过 HTTPS 访问系统。");
                 return;
             }
 
@@ -106,8 +96,7 @@ public static class Program
             }
             catch (AuthenticationUnavailableException)
             {
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                await context.Response.WriteAsync("登录服务暂不可用，请稍后重试。");
+                await RequestError.WriteAsync(context, 503, "登录服务暂不可用，请稍后重试。");
             }
         });
         app.UseStaticFiles();
@@ -124,8 +113,7 @@ public static class Program
                 }
                 else
                 {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsync("请先修改密码，再进行其他操作。");
+                    await RequestError.WriteAsync(context, 403, "请先修改密码，再进行其他操作。");
                 }
                 return;
             }

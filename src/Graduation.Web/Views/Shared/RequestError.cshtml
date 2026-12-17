@@ -1,0 +1,31 @@
+@model Graduation.Web.RequestError
+@{
+    var login = Model.Status == 401 || Context.User.Identity?.IsAuthenticated != true;
+    var heading = Model.Status switch
+    {
+        400 => "请检查提交的信息",
+        401 => "请重新登录",
+        403 => "无法访问",
+        404 => "找不到页面",
+        409 => "数据已更新",
+        413 => "文件太大",
+        429 => "请稍后再试",
+        _ => "请求未完成"
+    };
+}
+<section class="request-error">
+    <strong>@Model.Status</strong>
+    <h1>@heading</h1>
+    <p role="alert">@Model.Message</p>
+    <nav aria-label="后续操作">
+        @if (Model.Status == 400 && Context.Request.QueryString.HasValue && HttpMethods.IsGet(Context.Request.Method))
+        {
+            <a href="?">清空筛选</a>
+        }
+        @if (Model.Status >= 500 && HttpMethods.IsGet(Context.Request.Method))
+        {
+            <a href="">重新加载</a>
+        }
+        <a href="@(login ? "/login" : "/workspace")">@(login ? "返回登录" : "返回工作区")</a>
+    </nav>
+</section>

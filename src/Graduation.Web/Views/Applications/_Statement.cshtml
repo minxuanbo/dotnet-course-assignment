@@ -13,7 +13,7 @@
     }
     <div class="field">
         <label for="@field">个人陈述 <span aria-hidden="true">*</span></label>
-        <textarea id="@field" name="Statement" rows="5" required aria-describedby="@(field)-help @(field)-error">@ViewData["Statement"]</textarea>
+        <textarea id="@field" name="Statement" rows="5" maxlength="2000" required aria-describedby="@(field)-help @(field)-error">@ViewData["Statement"]</textarea>
         <small id="@(field)-help">请说明报名理由与相关经历，最多 2000 字。</small>
         <span class="field-error" id="@(field)-error" role="alert">@ViewData["Error"]</span>
     </div>

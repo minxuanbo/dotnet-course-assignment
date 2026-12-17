@@ -1,31 +1,22 @@
-.catalog { width: min(100%, 1200px); }
-.catalog-filters {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-    align-items: end;
-    margin-bottom: 24px;
-}
-.catalog-filters label { min-width: 0; }
-.catalog-table { overflow-x: auto; }
-.catalog table { border-collapse: collapse; width: 100%; min-width: 820px; }
-.catalog th, .catalog td {
-    padding: 12px;
-    border-bottom: 1px solid var(--border);
-    text-align: left;
-    white-space: nowrap;
-}
-.catalog th { background: var(--page); }
+.catalog table { min-width: 820px; }
+.catalog td { white-space: nowrap; }
 .catalog td:nth-child(-n+3) { white-space: normal; min-width: 100px; max-width: 24em; }
-.catalog :is(th,td):nth-child(n+4):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
-.favorites-table :is(th,td):nth-child(n+4) { text-align: left; }
-.favorite-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.favorite-actions form { display: inline-flex; gap: 0; }
-.favorite-actions button { width: auto; height: 32px; padding: 0 10px; }
-.topic-actions form { display: inline-flex; gap: 0; }
+.catalog table:not([aria-label]) :is(th,td):nth-child(n+4):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
+.catalog details[open] { white-space: normal; min-width: 220px; }
+.catalog .favorites-table :is(th,td):nth-child(n+4) { text-align: left; }
+.favorite-actions button { min-height: 34px; padding: 0 10px; }
 .Withdrawn { color: var(--muted); font-weight: 600; }
-.catalog nav { margin-top: 24px; }
 .catalog nav a:last-child { margin-inline-start: auto; }
-@media (max-width: 600px) {
-    main, .topic-panel { padding: 16px; }
-    .topic-panel dl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-    .topic-panel dd { margin-bottom: 10px; }
+
+@media (min-width: 601px) {
+    .catalog-filters:has(#discovery-q) .field { flex-basis: 137px; }
+    .catalog-filters:has(#discovery-q) .field:has(select[name=pageSize]) { flex-basis: 88px; }
+}
+.scroll-tip { display: none; }
+@media (max-width: 959px) {
+    .scroll-tip { display: block; }
+    .catalog-table[aria-label="课题列表"] :is(td,th):last-child {
+        position: sticky; right: 0; background: white; box-shadow: -6px 0 8px #2721390b;
+    }
+    .catalog-table[aria-label="课题列表"] th:last-child { background: #f5f6fb; }
 }

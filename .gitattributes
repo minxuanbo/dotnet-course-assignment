@@ -1,0 +1,5 @@
+# Keep published files byte-identical to the assets their fingerprints cover.
+src/Graduation.Web/wwwroot/** text eol=lf
+output/wwwroot/** text eol=lf
+output/wwwroot/**/*.br binary
+output/wwwroot/**/*.gz binary

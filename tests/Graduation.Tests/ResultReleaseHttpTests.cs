@@ -53,7 +53,7 @@ internal static class ResultReleaseHttpTests
         using var client = Create(new Uri(app.Urls.Single()));
 
         var workspace = await GetOkAsync(client, "/workspace");
-        Require(workspace.Contains("href=\"/results\">结果公布</a>"), "有公布权限时应显示结果公布入口。");
+        Require(DiscoveryHttpTests.Link(workspace, "结果公布") == "/results", "有公布权限时应显示结果公布入口。");
         using var listResponse = await client.GetAsync("/results?year=2030");
         Require(listResponse.StatusCode == HttpStatusCode.OK, $"结果公布列表应返回 200，实际 {(int)listResponse.StatusCode}。");
         var token = await TokenAsync(listResponse);

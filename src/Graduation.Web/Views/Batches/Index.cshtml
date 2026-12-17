@@ -106,7 +106,7 @@
                                        asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">编辑批次</a>
                                     @if (!conflict || batch.RegistrationEnabled)
                                     {
-                                        <form method="post" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id"
+                                        <form method="post" data-confirm="@(batch.RegistrationEnabled ? $"确认关闭 {settings.SchoolYear} 学年的报名？学生将无法提交新报名。" : null)" asp-action="@(batch.RegistrationEnabled ? "Close" : "Open")" asp-route-id="@batch.Id"
                                               asp-route-year="@(Model.Year is null ? null : Model.Year)"
                                               asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
                                               asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">
