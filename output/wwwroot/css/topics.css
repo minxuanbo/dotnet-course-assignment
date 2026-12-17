@@ -1,0 +1,73 @@
+.topic-panel {
+    width: min(100%, 720px);
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+.topic-panel select,
+.topic-panel textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid #8b9ab0;
+    border-radius: 6px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    resize: vertical;
+}
+
+.topic-panel [aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+.topic-panel small,
+.topic-panel dt {
+    color: var(--muted);
+}
+
+.topic-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.topic-actions button {
+    width: auto;
+}
+
+.topic-panel a {
+    color: var(--primary);
+}
+
+.topic-panel dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 16px 24px;
+    margin: 0 0 24px;
+}
+
+.topic-panel dd {
+    margin: 0;
+    white-space: pre-wrap;
+}
+.close-topic {
+    margin-top: 24px;
+}
+
+.close-topic button {
+    width: fit-content;
+}
+.withdraw-topic {
+    margin-top: 24px;
+}
+
+.withdraw-topic button {
+    width: fit-content;
+    background: var(--danger);
+}

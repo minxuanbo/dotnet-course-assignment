@@ -214,6 +214,18 @@ internal static class ReviewContractTests
         using var adminLogin = await SignInAsync(admin, "admin", accounts.Password);
         Require(adminLogin.StatusCode == HttpStatusCode.SeeOther, "管理员登录失败。");
         var adminToken = await TokenAsync(await admin.GetAsync("/workspace"));
+        using (var list = await admin.GetAsync("/users?q=alice&enabled=true&page=2&pageSize=10"))
+        {
+            Require(list.StatusCode == HttpStatusCode.OK, $"用户列表包含可操作行时应正常渲染，实际 {(int)list.StatusCode}。");
+            var html = await HtmlAsync(list);
+            var disableAction = WebUtility.HtmlDecode(Regex.Match(html,
+                "<form[^>]+action=\"([^\"]*/users/2/disable[^\"]*)\"").Groups[1].Value);
+            var enableAction = WebUtility.HtmlDecode(Regex.Match(html,
+                "<form[^>]+action=\"([^\"]*/users/3/enable[^\"]*)\"").Groups[1].Value);
+            Require(disableAction.Contains("q=alice") && disableAction.Contains("page=2") && disableAction.Contains("pageSize=10")
+                && enableAction.Contains("q=alice") && enableAction.Contains("page=2") && enableAction.Contains("pageSize=10"),
+                "用户列表操作表单应保留筛选、状态和分页条件。");
+        }
         foreach (var action in new[] { "disable", "enable" })
         {
             using var response = await PostFormAsync(admin,
@@ -334,6 +346,10 @@ internal static class ReviewContractTests
         public Task<UserOptions> OptionsAsync(SessionKey actor, CancellationToken ct) => throw new NotSupportedException();
         public Task CreateAsync(SessionKey actor, NewUser user, string hash, CancellationToken ct) => throw new NotSupportedException();
         public Task<UserPage> ListAsync(SessionKey actor, string search, bool? enabled, int page, int pageSize,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct) => Task.FromResult(new UserPage(2, page, pageSize, search, enabled,
+                [
+                    new UserRow(2, "alice", "Alice", true, "0000000000000001", null, null, null, null),
+                    new UserRow(3, "bob", "Bob", false, "0000000000000002", null, null, null, null)
+                ]));
     }
 }

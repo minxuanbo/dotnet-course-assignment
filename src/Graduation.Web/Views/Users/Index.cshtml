@@ -72,7 +72,7 @@
                                 @if (row.Enabled && permissions.Contains("user.disable"))
                                 {
                                     var impact = row.LeadTopics == null ? "" : $" 主指导课题包括 {row.LeadTopics}。";
-                                    <form action="/users/@row.Id/disable" method="post" asp-antiforgery="true"
+                                    <form asp-action="Disable" asp-route-id="@row.Id" method="post" asp-antiforgery="true"
                                           asp-route-q="@(Model.Search.Length == 0 ? null : Model.Search)"
                                           asp-route-enabled="@(Model.Enabled is null ? null : Model.Enabled)"
                                           asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
@@ -92,7 +92,7 @@
                                 }
                                 @if (!row.Enabled && permissions.Contains("user.enable"))
                                 {
-                                    <form action="/users/@row.Id/enable" method="post" asp-antiforgery="true"
+                                    <form asp-action="Enable" asp-route-id="@row.Id" method="post" asp-antiforgery="true"
                                           asp-route-q="@(Model.Search.Length == 0 ? null : Model.Search)"
                                           asp-route-enabled="@(Model.Enabled is null ? null : Model.Enabled)"
                                           asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
