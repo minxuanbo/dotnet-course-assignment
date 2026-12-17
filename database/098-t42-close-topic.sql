@@ -148,14 +148,14 @@ BEGIN
                      WHEN NOT EXISTS (SELECT 1 FROM dbo.EffectivePermission WHERE UserId = @UserId
                                       AND PermissionCode = 'application.submit') THEN N'没有报名权限'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
-                                  WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)
+                                  WHERE x.StudentId=@UserId AND x.State='Approved' AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)
                         THEN N'结果尚未公布，暂不能再次报名'
-                     WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
-                        THEN N'已有通过记录，不能再次报名'
+                     WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
+                        THEN N'已有有效录取，不能再次报名'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = t.Id)
                         THEN N'已报过该课题，不能重复报名'
                      WHEN (SELECT COUNT(*) FROM dbo.Application x JOIN dbo.Topic y ON y.Id = x.TopicId
-                           WHERE x.StudentId = @UserId AND x.State = 'Pending' AND y.BatchId = b.Id) >= b.WishLimit - 1
+                           WHERE x.StudentId = @UserId AND x.State = 'Pending' AND y.BatchId = b.Id) >= b.WishLimit
                         THEN N'本批次待审志愿已达上限' END AS Restriction,
                 CASE WHEN t.LeadId = @UserId AND t.State = 'Published' THEN t.RV END AS LeadVersion,
                 CASE WHEN @Teacher = 1 THEN t.WithdrawnAt END AS WithdrawnAt,
@@ -215,15 +215,15 @@ BEGIN
         IF @ClosedAt IS NOT NULL THROW 51511, 'Topic registration closed early.', 1;
         IF @Window <> 2 THROW 51503, 'Registration closed.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
-                   WHERE a.StudentId=@UserId AND a.ApprovedAt IS NOT NULL AND b.ResultMode='AfterReview'
+                   WHERE a.StudentId=@UserId AND a.State='Approved' AND b.ResultMode='AfterReview'
                      AND b.ResultsPublishedAt IS NULL)
             THROW 51510, 'Result not published.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
+        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
             THROW 51504, 'Already admitted.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = @TopicId)
             THROW 51505, 'Duplicate application.', 1;
         IF (SELECT COUNT_BIG(*) FROM dbo.Application a JOIN dbo.Topic t ON t.Id = a.TopicId
-            WHERE a.StudentId = @UserId AND t.BatchId = @BatchId AND a.State = 'Pending') >= @Limit - 1
+            WHERE a.StudentId = @UserId AND t.BatchId = @BatchId AND a.State = 'Pending') >= @Limit
             THROW 51506, 'Wish limit reached.', 1;
         IF EXISTS (SELECT 1 FROM dbo.TopicCounts WHERE TopicId = @TopicId AND Approved >= @Quota)
             THROW 51507, 'Topic full.', 1;

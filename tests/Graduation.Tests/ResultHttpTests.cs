@@ -81,16 +81,16 @@ internal static class ResultHttpTests
             && !exited.Contains("归属教师") && !exited.Contains("尚未匹配") && !exited.Contains("/exit")
             && !exited.Contains("已线下确认"), "退出后只能提示无当前归属并提供历史入口。");
         Require(history.Contains(">已退出</span>") && history.Contains("已线下确认")
-            && history.Contains("已被其他课题录取") && !history.Contains(">待审核</span>")
-            && !history.Contains(">已通过</span>"), "退出历史和失效记录应保留。");
+            && !history.Contains("已被其他课题录取") && history.Contains(">待审核</span>")
+            && !history.Contains(">已通过</span>"), "退出历史应保留，关联志愿应恢复。");
         var next = await Topic(student, "新题");
         using var page = await student.GetAsync(next);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
-            { ["Statement"] = "退出后禁报", ["__RequestVerificationToken"] = await TokenAsync(page) });
+            { ["Statement"] = "退出后再报", ["__RequestVerificationToken"] = await TokenAsync(page) });
         using var retry = await student.PostAsync(next + "/applications", form);
-        Require(retry.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(retry)).Contains("已有通过记录"),
-            "退出后不能跨批次重新报名。");
-        Console.WriteLine("PASS 退出后仅显示无归属和历史入口，失效不恢复，新题直报 409");
+        Require(retry.StatusCode == HttpStatusCode.SeeOther,
+            "退出后应能跨批次报名新题。");
+        Console.WriteLine("PASS 退出后仅显示无归属和历史入口，关联志愿恢复，新题报名 303");
     }
 
     private static async Task<string> Topic(HttpClient client, string label)

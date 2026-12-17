@@ -151,7 +151,7 @@ public sealed class ApplicationsController(IApplicationStore store, ApplicationP
                     ApplicationFailure.Topic => "课题未发布或已撤回。",
                     ApplicationFailure.Closed => "当前未开放报名，请核对报名时间。",
                     ApplicationFailure.Changed => "报名状态或陈述已变化，请刷新我的报名后再试。",
-                    ApplicationFailure.Admitted => "已有通过记录，不能再次报名。",
+                    ApplicationFailure.Admitted => "已有有效录取，不能再次报名。",
                     ApplicationFailure.Duplicate => "已报过该课题，不能重复报名。",
                     ApplicationFailure.Limit => "本批次待审志愿已达上限。",
                     ApplicationFailure.Full => "课题名额已满。",

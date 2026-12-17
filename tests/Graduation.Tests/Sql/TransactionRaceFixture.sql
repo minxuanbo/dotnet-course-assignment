@@ -30,7 +30,7 @@ DECLARE @Major bigint=SCOPE_IDENTITY(), @Lead bigint=(SELECT Id FROM @People WHE
         @Joint bigint=(SELECT Id FROM @People WHERE N=1);
 INSERT dbo.Student(UserId,StudentNo,MajorId) SELECT Id,Login,@Major FROM @People WHERE N>=2;
 INSERT dbo.Batch(SchoolYear,RegStart,RegEnd,ReviewStart,ReviewEnd,RegistrationEnabled,WishLimit)
-    VALUES (2223,'20200101','20990101','20200101','20990101',1,3),
+    VALUES (2223,'20200101','20990101','20200101','20990101',1,2),
            (2323,'20200101','20990101','20200101','20990101',1,3),
            (2423,'20200101','20200201','20200101','20990101',1,3);
 

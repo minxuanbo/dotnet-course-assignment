@@ -151,9 +151,9 @@ if (args is ["--deployment-plan", var folder, var targetDatabase])
 }
 
 if (args is ["--deploy-auth", var directory, var deploymentPath, var appPath, .. var flags]
-    && (flags.Length == 0 || flags is ["--ready-test-accounts"]))
+    && (flags.Length == 0 || flags is ["--ready-test-accounts"] or ["--upgrade-rules"]))
 {
-    try { await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags.Length == 1); }
+    try { await AuthDatabaseDeployment.RunAsync(directory, deploymentPath, appPath, flags is ["--ready-test-accounts"], flags is ["--upgrade-rules"]); }
     catch (InvalidOperationException error)
     {
         Console.Error.WriteLine(error.Message);

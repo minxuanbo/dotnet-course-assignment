@@ -176,8 +176,8 @@ internal static class CoreRecordsHttpTests
             BatchFields(mainYear, 2, created.Version), adminToken))
             Require(edited.StatusCode == HttpStatusCode.SeeOther, "批次配置应可修改。");
         var afterEdit = await ReadBatchAsync(admin, mainYear);
-        Require(afterEdit.Html.Contains("<td>2</td>") && afterEdit.Html.Contains("<td>1</td>"),
-            "修改 L=2 后应显示实际可报 1 份。");
+        Require(afterEdit.Html.Contains("<td>2</td>"),
+            "修改上限后应显示可报 2 份。");
         Console.WriteLine($"PASS #39 {mainYear} 批次新增、查询和修改");
 
         using (var opened = await PostAsync(admin, $"/batches/{mainBatchId}/open",
@@ -525,7 +525,7 @@ internal static class CoreRecordsHttpTests
         private static Batch Create(long id, short year, bool open, int seed)
         {
             var settings = new BatchSettings(year, new(2020, 1, 1), new(2099, 1, 1),
-                new(2020, 1, 1), new(2099, 1, 1), 3, false);
+                new(2099, 1, 1), new(2099, 1, 2), 2);
             var version = Enumerable.Range(1, 8).Select(index => (byte)(seed + index)).ToArray();
             return new Batch(id, settings, open, version,
                 open ? BatchWindowState.Active : BatchWindowState.Closed, BatchWindowState.Active);

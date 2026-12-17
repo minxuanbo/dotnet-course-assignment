@@ -34,7 +34,7 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
             while (await reader.ReadAsync(cancellationToken))
             {
                 var settings = new BatchSettings(reader.GetInt16(1), reader.GetDateTime(2), reader.GetDateTime(3),
-                    reader.GetDateTime(4), reader.GetDateTime(5), reader.GetInt32(7), false);
+                    reader.GetDateTime(4), reader.GetDateTime(5), reader.GetInt32(7));
                 batches.Add(new Batch(reader.GetInt64(0), settings, reader.GetBoolean(6),
                     reader.GetFieldValue<byte[]>(8), (BatchWindowState)reader.GetInt32(9), (BatchWindowState)reader.GetInt32(10)));
             }
@@ -53,7 +53,6 @@ public sealed class SqlBatchStore(string? sql) : IBatchStore
             command.Parameters.Add("@ReviewStart", SqlDbType.DateTime2).Value = settings.ReviewStart;
             command.Parameters.Add("@ReviewEnd", SqlDbType.DateTime2).Value = settings.ReviewEnd;
             command.Parameters.Add("@WishLimit", SqlDbType.Int).Value = settings.WishLimit;
-            command.Parameters.Add("@ConfirmZero", SqlDbType.Bit).Value = settings.ConfirmZero;
         }, cancellationToken);
 
     public Task SetRegistrationAsync(SessionKey actor, long id, byte[] version, bool open,

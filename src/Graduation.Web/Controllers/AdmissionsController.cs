@@ -39,7 +39,7 @@ public sealed class AdmissionsController(IApplicationStore store) : Controller
         try
         {
             await store.CorrectAdmissionAsync(Actor, id, rv, confirmed, value, token);
-            TempData["AdmissionCorrectionMessage"] = "录取已更正，释放 1 个名额；原通过记录保留，该生仍不能再次报名。";
+            TempData["AdmissionCorrectionMessage"] = "录取已更正，释放 1 个名额；原通过记录保留，符合条件的志愿已恢复。";
             Response.Headers.Location = Url.Action(nameof(Index),
                 new { status = filter.Status, q = filter.Q, page = filter.Page, pageSize = filter.PageSize });
             return StatusCode(303);

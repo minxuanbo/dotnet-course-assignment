@@ -43,15 +43,15 @@ BEGIN
         IF @BatchId IS NULL THROW 51502, 'Topic unavailable.', 1;
         IF @Window <> 2 THROW 51503, 'Registration closed.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
-                   WHERE a.StudentId=@UserId AND a.ApprovedAt IS NOT NULL AND b.ResultMode='AfterReview'
+                   WHERE a.StudentId=@UserId AND a.State='Approved' AND b.ResultMode='AfterReview'
                      AND b.ResultsPublishedAt IS NULL)
             THROW 51510, 'Result not published.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
+        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
             THROW 51504, 'Already admitted.', 1;
         IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = @TopicId)
             THROW 51505, 'Duplicate application.', 1;
         IF (SELECT COUNT_BIG(*) FROM dbo.Application a JOIN dbo.Topic t ON t.Id = a.TopicId
-            WHERE a.StudentId = @UserId AND t.BatchId = @BatchId AND a.State = 'Pending') >= @Limit - 1
+            WHERE a.StudentId = @UserId AND t.BatchId = @BatchId AND a.State = 'Pending') >= @Limit
             THROW 51506, 'Wish limit reached.', 1;
         IF EXISTS (SELECT 1 FROM dbo.TopicCounts WHERE TopicId = @TopicId AND Approved >= @Quota)
             THROW 51507, 'Topic full.', 1;
@@ -87,14 +87,14 @@ BEGIN
         ) THROW 51500, 'Student access denied.', 1;
 
         DECLARE @Now datetime2(7) = SYSUTCDATETIME(), @Admitted bit = 0;
-        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
+        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
             SET @Admitted = 1;
 
         -- Quotas count all pending choices in each batch, independent of the page and filters.
         SELECT b.SchoolYear, COUNT(CASE WHEN a.State = 'Pending' THEN 1 END) AS Pending,
-               b.WishLimit - 1 AS MaxPending, w.RegistrationState,
+               b.WishLimit AS MaxPending, w.RegistrationState,
                CONVERT(bit, CASE WHEN @Admitted=1 AND NOT EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
-                   WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL) THEN 1 ELSE 0 END) AS ReapplyBlocked,
+                   WHERE x.StudentId=@UserId AND x.State='Approved' AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL) THEN 1 ELSE 0 END) AS ReapplyBlocked,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId
                    WHERE x.StudentId=@UserId AND xt.BatchId=b.Id AND
                      (x.State IN ('Approved','Rejected','Exited') OR (x.State='Invalidated' AND x.CloseCode='OTHER_ACCEPTED')) AND EXISTS

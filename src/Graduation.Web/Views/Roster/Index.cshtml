@@ -97,7 +97,7 @@
                 {
                     <form method="post" asp-action="Approve" asp-route-topicId="@Model.TopicId" asp-route-applicationId="@row.Id"
                           asp-route-state="@f.State" asp-route-q="@f.Q" asp-route-page="@f.Page" asp-route-pageSize="@f.PageSize"
-                          data-confirm="确认通过 @row.Name（@row.StudentNo）对《@Model.Title》的报名？该生的其他待审报名将失效，此后不能再报名。">
+                          data-confirm="确认通过 @row.Name（@row.StudentNo）对《@Model.Title》的报名？该生的其他待审报名将失效，录取有效期间不能再报名。">
                         <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
                         <div class="topic-actions"><button type="submit">审核通过</button></div>
                     </form>
@@ -131,7 +131,7 @@
                         <h2 id="confirm-@row.Id">确认办理退出</h2>
                         <p>请确认已与 @row.Name（@row.StudentNo）线下沟通，同意退出《@Model.Title》。</p>
                         <p>退出理由：<strong></strong></p>
-                        <p>将释放 1 个名额。原志愿不会恢复，该生今后也不能再报名。</p>
+                        <p>将释放 1 个名额。本次录取导致失效且仍可审核的志愿将恢复为待审核。</p>
                         <div class="topic-actions">
                             <button type="button" autofocus>取消</button>
                             <button type="submit" name="Confirmed" value="true">确认办理退出</button>

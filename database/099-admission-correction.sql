@@ -186,6 +186,7 @@ BEGIN
         WHERE Id = @ApplicationId AND State = 'Approved' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51601, 'Application changed.', 1;
 
+        EXEC dbo.RestoreInvalidatedWishes @ApplicationId;
         INSERT dbo.AdmissionCorrection
             (ApplicationId, OriginalState, OriginalApprovedAt, CorrectedBy, CorrectedAt, Reason)
         VALUES (@ApplicationId, @OriginalState, @ApprovedAt, @UserId, @Now, @Reason);
@@ -216,13 +217,13 @@ BEGIN
         ) THROW 51500, 'Student access denied.', 1;
 
         DECLARE @Now datetime2(7) = SYSUTCDATETIME(), @Admitted bit = 0;
-        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
+        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
             SET @Admitted = 1;
 
         SELECT b.SchoolYear, COUNT(CASE WHEN a.State = 'Pending' THEN 1 END) AS Pending,
-               b.WishLimit - 1 AS MaxPending, w.RegistrationState,
+               b.WishLimit AS MaxPending, w.RegistrationState,
                CONVERT(bit, CASE WHEN @Admitted=1 AND NOT EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
-                   WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL) THEN 1 ELSE 0 END) AS ReapplyBlocked,
+                   WHERE x.StudentId=@UserId AND x.State='Approved' AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL) THEN 1 ELSE 0 END) AS ReapplyBlocked,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId
                    WHERE x.StudentId=@UserId AND xt.BatchId=b.Id AND
                      (x.State IN ('Approved','Rejected','Exited','Corrected') OR (x.State='Invalidated' AND x.CloseCode='OTHER_ACCEPTED')) AND EXISTS

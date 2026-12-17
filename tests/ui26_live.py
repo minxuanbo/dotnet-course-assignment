@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 from browser_ui import ROOT, OUTPUT, measure
-from ui26_fixture import plan, prepare
+from ui26_fixture import begin_review, plan, prepare
 
 
 def confirm(page, button, wording, status=303):
@@ -111,9 +111,10 @@ def verify(admin, group, base, folder, checkpoint=None, majors=None):
     apply(first, a)
     apply(first, b)
     apply(second, a)
+    begin_review(admin, base, group.year)
     first.locator("select[name=year]").select_option(str(group.year))
     first.get_by_role("button", name="查询").click()
-    check(first, "P09-double", a, b, "待审核 2 / 2")
+    check(first, "P09-double", a, b, "待审核 2 / 3")
     assert first.locator("article .Pending").count() == 2
     for teacher in (lead, joint):
         detail(teacher, a)
@@ -157,8 +158,9 @@ def verify(admin, group, base, folder, checkpoint=None, majors=None):
     check(joint, "P10-released", "已退出", "剩余 1 人")
     first.reload()
     assert "已退出" in article(first, a).inner_text()
-    assert "失效" in article(first, b).inner_text()
-    check(first, "P09-after-exit", "已退出", "失效", "已被其他课题录取")
+    assert "待审核" in article(first, b).inner_text()
+    assert "已被其他课题录取" not in article(first, b).inner_text()
+    check(first, "P09-after-exit", "已退出", "待审核 1 / 3")
     first.goto(base + "/me/result")
     check(first, "P11-exited", "已退出，当前没有归属课题")
     if checkpoint:

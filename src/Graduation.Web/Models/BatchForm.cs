@@ -14,9 +14,9 @@ public sealed class BatchForm
     [Range(1, 9998, ErrorMessage = "学年起始年必须为 1 至 9998 之间的整数。")]
     public short? SchoolYear { get; set; }
 
-    [Display(Name = "志愿数 L")]
-    [Required(ErrorMessage = "请输入志愿数 L。")]
-    [Range(1, int.MaxValue, ErrorMessage = "志愿数 L 必须为正整数。")]
+    [Display(Name = "志愿上限")]
+    [Required(ErrorMessage = "请输入志愿上限。")]
+    [Range(1, int.MaxValue, ErrorMessage = "志愿上限 必须为正整数。")]
     public int? WishLimit { get; set; }
 
     [Display(Name = "报名开始")]
@@ -31,7 +31,6 @@ public sealed class BatchForm
     [Display(Name = "审核结束")]
     public string? ReviewEnd { get; set; }
 
-    public bool ConfirmZero { get; set; }
     public string? Version { get; set; }
     public long? Id { get; set; }
 
@@ -47,12 +46,10 @@ public sealed class BatchForm
             errors.AddModelError(nameof(ReviewStart), "审核开始不得早于报名结束。");
         if (reviewStart >= reviewEnd)
             errors.AddModelError(nameof(ReviewEnd), "审核结束须晚于审核开始。");
-        if (WishLimit is 1 && !ConfirmZero)
-            errors.AddModelError(nameof(ConfirmZero), "设置为 1 时学生可报 0 份，请确认后保存。");
 
         return errors.IsValid
             ? new BatchSettings(SchoolYear!.Value, regStart!.Value, regEnd!.Value, reviewStart!.Value,
-                reviewEnd!.Value, WishLimit!.Value, ConfirmZero)
+                reviewEnd!.Value, WishLimit!.Value)
             : null;
     }
 

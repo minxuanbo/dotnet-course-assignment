@@ -37,7 +37,7 @@ internal static class BatchHttpTests
             CancellationToken cancellationToken)
         {
             var start = new DateTime(2030, 6, 1);
-            var settings = new BatchSettings(2030, start, start.AddHours(1), start.AddMinutes(59), start.AddHours(2), 3, false);
+            var settings = new BatchSettings(2030, start, start.AddHours(1), start.AddMinutes(59), start.AddHours(2), 3);
             var batch = new Batch(1, settings, false, BitConverter.GetBytes(1L), BatchWindowState.Closed, BatchWindowState.NotStarted);
             return Task.FromResult(schoolYear is 2031 ? new BatchPage(0, [], 2030) : new BatchPage(1, [batch], 2030));
         }
@@ -203,15 +203,10 @@ internal static class BatchHttpTests
             ["ReviewStart"] = "2000-01-03T08:30",
             ["ReviewEnd"] = "2099-01-01T08:30"
         };
-        using var confirm = await PostAsync(admin, "/batches", formToken, values);
-        Require(confirm.StatusCode == HttpStatusCode.BadRequest && (await HtmlAsync(confirm)).Contains("可报 0 份"),
-            "L=1 需明确确认。");
-
         values["WishLimit"] = "0";
         using var invalidLimit = await PostAsync(admin, "/batches", formToken, values);
         Require(invalidLimit.StatusCode == HttpStatusCode.BadRequest, "必须拒绝非正 L。");
         values["WishLimit"] = "1";
-        values["ConfirmZero"] = "true";
         var reviewStart = values["ReviewStart"];
         values["ReviewStart"] = "2000-01-01T08:30";
         using var overlap = await PostAsync(admin, "/batches", formToken, values);
@@ -230,7 +225,7 @@ internal static class BatchHttpTests
         Require(invalidReview.StatusCode == HttpStatusCode.BadRequest, "必须拒绝倒置的审核区间。");
         values["ReviewEnd"] = reviewEnd;
         using var created = await PostAsync(admin, "/batches", formToken, values);
-        Require(created.StatusCode == HttpStatusCode.SeeOther, "明确确认后可创建重叠窗口的 L=1 批次。");
+        Require(created.StatusCode == HttpStatusCode.SeeOther, "应允许直接创建上限为 1 的批次。");
         using var duplicate = await PostAsync(admin, "/batches", formToken, values);
         Require(duplicate.StatusCode == HttpStatusCode.Conflict, "重复学年应返回冲突。");
 
@@ -251,7 +246,7 @@ internal static class BatchHttpTests
 
         using var afterEdit = await admin.GetAsync($"/batches?year={year}");
         var updated = await HtmlAsync(afterEdit);
-        Require(updated.Contains("<td>2</td>"), "L=3 在列表显示实际可报 2 份。");
+        Require(updated.Contains("<td>3</td>"), "上限为 3 时列表显示 3 份。");
 
         using var staleOpen = await PostAsync(admin, basePath + "/open", formToken, new() { ["Version"] = stale });
         Require(staleOpen.StatusCode == HttpStatusCode.Conflict, "旧版本不能打开报名。");
@@ -265,7 +260,7 @@ internal static class BatchHttpTests
         using var closedPage = await admin.GetAsync($"/batches?year={year}");
         var closedHtml = await HtmlAsync(closedPage);
         Require(closedHtml.Contains("已关闭") && closedHtml.Contains("可审核"), "关闭报名不关闭审核。");
-        Console.WriteLine("PASS 批次 HTTP 授权、创建编辑、筛选、北京时间、L=1 确认、版本冲突和报名开关");
+        Console.WriteLine("PASS 批次 HTTP 授权、创建编辑、筛选、北京时间、上限为 1、版本冲突和报名开关");
     }
 
     private static async Task<int> FindUnusedYearAsync(HttpClient client)

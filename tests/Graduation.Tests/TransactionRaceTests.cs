@@ -111,7 +111,7 @@ internal sealed partial class TransactionRaceTests(SqlConnection left, SqlConnec
     {
         var start = await Read(n);
         var s = start.Students;
-        Require(s.Length == 5 && start.Topics.Length == 7 && start.Topics.All(t => t.WishLimit == 3
+        Require(s.Length == 5 && start.Topics.Length == 7 && start.Topics.All(t => t.WishLimit == 2
             && t.SchoolYear == (followup ? 8533 : 2223) && t.Quota == 1 && t.Apps.All(a => a.State == "Pending"))
             && start["C"].Invites.Single().State == "Accepted" && s[3].Pending == 0 && s[4].Pending == 1,
             $"第 {n} 轮需要全新夹具。");
@@ -285,7 +285,7 @@ internal sealed partial class TransactionRaceTests(SqlConnection left, SqlConnec
             && Linked(accepted, admitted["D"].Apps.Single()), "跨年失效或满额拒绝异常。");
 
         var exits = await Race(Exit(c, start.Lead), Exit(c, start.Joint));
-        var blocked = await Call(left, Apply(s[1], start["E"]));
+        var reapplied = await Call(left, Apply(s[1], start["E"]));
         var released = await Read(0);
         var exited = released["C"].Apps.Single();
         using var result = new SqlCommand("EXEC dbo.MyResult @student,1", left);
@@ -294,11 +294,11 @@ internal sealed partial class TransactionRaceTests(SqlConnection left, SqlConnec
         using (var reader = await result.ExecuteReaderAsync())
             noTopic = await reader.ReadAsync() && reader.GetString(0) == "Exited" && reader.IsDBNull(1)
                 && reader.IsDBNull(2) && reader.IsDBNull(3) && !await reader.ReadAsync();
-        Save(new { test = "X06-exit", exits, blocked, noTopic, released });
+        Save(new { test = "X06-exit", exits, reapplied, noTopic, released });
         Require(Won(exits, 51601) && exited.State == "Exited" && exited.ApprovedAt == accepted.ApprovedAt
             && exited.ExitedAt != null && exited.ExitedBy == (exits[0] == 0 ? start.Lead : start.Joint)
-            && exited.History == 1 && released["D"].Apps.Single() == admitted["D"].Apps.Single()
-            && released["E"].Apps.Length == 0 && blocked == 51504 && noTopic, "重复退出或历史禁报异常。");
+            && exited.History == 1 && released["D"].Apps.Single() is { State: "Pending", TriggerId: null, ClosedAt: null, CloseReason: null }
+            && released["E"].Apps.Single().State == "Pending" && reapplied == 0 && noTopic, "退出恢复或跨年再报异常。");
 
         var reopen = await Call(left, Apply(s[2], c));
         var old = await Call(left, Exit(start["F"], start.Lead));
@@ -318,7 +318,7 @@ internal sealed partial class TransactionRaceTests(SqlConnection left, SqlConnec
             Save(new { test = "V17-repeat", repeat, before = end["F"], after = afterRepeat["F"] });
             Console.WriteLine("PASS V17 已退出记录以最新版本重复退出 51601，审核与退出字段保持");
         }
-        Console.WriteLine("PASS X06/X07 跨年失效、重复退出、G1、禁报、满额与截止");
+        Console.WriteLine("PASS X06/X07 跨年失效、重复退出、G1、恢复再报、满额与截止");
     }
 
     private static FormattableString Cancel(Topic t) =>

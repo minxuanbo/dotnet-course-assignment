@@ -117,7 +117,7 @@ public sealed class BatchesController(IBatchStore store) : Controller
             var affected = await store.SaveAsync(Actor, id, version, settings, HttpContext.RequestAborted);
             if (affected > 0)
             {
-                ModelState.AddModelError(nameof(form.WishLimit), $"有 {affected} 名学生的待审份数超过新上限，请调整志愿数。");
+                ModelState.AddModelError(nameof(form.WishLimit), $"有 {affected} 名学生的待审份数超过新上限（含可恢复的志愿），请调整志愿数。");
                 return FormError(form, StatusCodes.Status409Conflict, year, page, pageSize);
             }
             return Saved("已保存批次。", year, page, pageSize);

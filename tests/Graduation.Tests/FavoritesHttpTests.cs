@@ -210,10 +210,10 @@ internal static class FavoritesHttpTests
         var start = new DateTime(2020, 1, 1);
         var regEnd = new DateTime(2099, 1, 1);
         await batches.SaveAsync(adminKey, null, null,
-            new BatchSettings(year, start, regEnd, regEnd, new DateTime(2099, 12, 31), 2, false), default);
+            new BatchSettings(year, start, regEnd, regEnd, new DateTime(2099, 12, 31), 1), default);
         var batch = (await batches.ReadAsync(adminKey, null, year, 0, 10, default)).Batches.Single();
         await batches.SetRegistrationAsync(adminKey, batch.Id, batch.Version, true, default);
-        Console.WriteLine($"#38 独立学年 {year}，批次 {batch.Id}，WishLimit=2，报名已开启。");
+        Console.WriteLine($"#38 独立学年 {year}，批次 {batch.Id}，WishLimit=1，报名已开启。");
 
         var marker = "fixture38-" + Guid.NewGuid().ToString("N")[..12];
         var yearLabel = $"{year}–{year + 1} 学年";
@@ -286,10 +286,10 @@ internal static class FavoritesHttpTests
         Require(apply.StatusCode == HttpStatusCode.SeeOther && apply.Headers.Location?.OriginalString == "/me/applications",
             "收藏 12 题后仍可提交首份报名。");
         using var secondApply = await PostFormAsync(studentA, topics[1] + "/applications", tokenA,
-            ("Statement", "第二份应受 L=2 限制"));
+            ("Statement", "第二份应受 L=1 限制"));
         Require(secondApply.StatusCode == HttpStatusCode.Conflict
             && (await HtmlAsync(secondApply)).Contains("待审志愿已达上限"),
-            "L=2 时第二份报名仍应被志愿上限拒绝，证明收藏不占志愿。");
+            "L=1 时第二份报名仍应被志愿上限拒绝，证明收藏不占志愿。");
         var beforeCancel = (await applications.MineAsync(keyA,
             new ApplicationFilter(Year: year, Q: $"{marker}-01"), default)).Rows.Single();
         var countsBefore = await ReadAsync(studentA, topics[0]);

@@ -50,7 +50,7 @@ internal static class WithdrawalHttpTests
         var year = checked((short)Enumerable.Range(2500, 100).First(y => !options.Batches.Any(b => b.Year == y)));
         var start = new DateTime(2020, 1, 1);
         var end = new DateTime(2099, 1, 1);
-        var settings = new BatchSettings(year, start, end, start, end, 3, false);
+        var settings = new BatchSettings(year, start, end, end, end.AddDays(1), 2);
         await batches.SaveAsync(admin, null, null, settings, default);
         async Task<Batch> Current() => (await batches.ReadAsync(admin, null, year, 0, 1, default)).Batches.Single();
         var batch = await Current();
@@ -119,7 +119,7 @@ internal static class WithdrawalHttpTests
             && replacement.StatusCode == HttpStatusCode.SeeOther, "撤回后原题禁报，应可改报丙。");
         var current = await Current();
         var past = new DateTime(2021, 1, 1);
-        await batches.SaveAsync(admin, batch.Id, current.Version, settings with { RegEnd = past, ReviewEnd = past }, default);
+        await batches.SaveAsync(admin, batch.Id, current.Version, settings with { RegEnd = past, ReviewStart = past, ReviewEnd = past.AddDays(1) }, default);
         Require((await Current()).RegistrationState == BatchWindowState.Ended, "批次应已截止。");
         using var expiredPage = await student.GetAsync(list + "&q=乙");
         var expired = await HtmlAsync(expiredPage);
@@ -129,7 +129,7 @@ internal static class WithdrawalHttpTests
         Require(late.StatusCode == HttpStatusCode.SeeOther && final.Total == 3
             && final.Rows.Count(r => r.State == "Withdrawn") == 2
             && final.Rows.Single(r => r.State == "Pending").Title.EndsWith("丙"), "截止后乙仍可撤回，丙应保留待审。");
-        Console.WriteLine("PASS L=3 满额后撤甲，拒绝重报甲、允许改报丙，报名与审核截止后撤乙，最终仅丙待审");
+        Console.WriteLine("PASS L=2 满额后撤甲，拒绝重报甲、允许改报丙，报名与审核截止后撤乙，最终仅丙待审");
 
         using var approved = await Login("fixture12-approved");
         using var page = await approved.GetAsync("/me/applications?year=2312");

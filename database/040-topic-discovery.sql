@@ -16,6 +16,7 @@ BEGIN
         TopicId bigint NOT NULL CONSTRAINT FK_App_Topic REFERENCES dbo.Topic(Id),
         StudentId bigint NOT NULL CONSTRAINT FK_App_Student REFERENCES dbo.Student(UserId),
         Statement nvarchar(2000) NOT NULL,
+        PdfKey uniqueidentifier NULL,
         State varchar(16) COLLATE Latin1_General_100_BIN2 NOT NULL,
         SubmittedAt datetime2(3) NOT NULL,
         WithdrawnAt datetime2(3) NULL,
@@ -61,10 +62,14 @@ BEGIN
               AND LEN(TRIM(NCHAR(9)+NCHAR(10)+NCHAR(13)+NCHAR(32)+NCHAR(160)+NCHAR(12288) FROM ExitReason)) > 0)
              OR (State <> 'Exited' AND ExitedBy IS NULL AND ExitedAt IS NULL AND ExitReason IS NULL))
     );
-    CREATE UNIQUE INDEX UX_Application_EverApproved ON dbo.Application (StudentId) WHERE ApprovedAt IS NOT NULL;
     CREATE INDEX IX_App_TopicState ON dbo.Application (TopicId, State, SubmittedAt, Id) INCLUDE (StudentId);
     CREATE INDEX IX_App_StudentState ON dbo.Application (StudentId, State, TopicId) INCLUDE (SubmittedAt);
 END;
+-- Install the replacement before dropping the historical constraint, under the deployment lock.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Application')
+               AND name = N'UX_Application_CurrentApproval')
+    CREATE UNIQUE INDEX UX_Application_CurrentApproval ON dbo.Application (StudentId) WHERE State = 'Approved';
+DROP INDEX IF EXISTS UX_Application_EverApproved ON dbo.Application;
 GO
 -- Management scope only. Callers also check the relevant action permission.
 CREATE OR ALTER FUNCTION dbo.TopicScope (@TeacherId bigint)
@@ -198,14 +203,14 @@ BEGIN
                      WHEN NOT EXISTS (SELECT 1 FROM dbo.EffectivePermission WHERE UserId = @UserId
                                       AND PermissionCode = 'application.submit') THEN N'没有报名权限'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application x JOIN dbo.Topic xt ON xt.Id=x.TopicId JOIN dbo.Batch xb ON xb.Id=xt.BatchId
-                                  WHERE x.StudentId=@UserId AND x.ApprovedAt IS NOT NULL AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)
+                                  WHERE x.StudentId=@UserId AND x.State='Approved' AND xb.ResultMode='AfterReview' AND xb.ResultsPublishedAt IS NULL)
                         THEN N'结果尚未公布，暂不能再次报名'
-                     WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND ApprovedAt IS NOT NULL)
-                        THEN N'已有通过记录，不能再次报名'
+                     WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND State = 'Approved')
+                        THEN N'已有有效录取，不能再次报名'
                      WHEN EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @UserId AND TopicId = t.Id)
                         THEN N'已报过该课题，不能重复报名'
                      WHEN (SELECT COUNT(*) FROM dbo.Application x JOIN dbo.Topic y ON y.Id = x.TopicId
-                           WHERE x.StudentId = @UserId AND x.State = 'Pending' AND y.BatchId = b.Id) >= b.WishLimit - 1
+                           WHERE x.StudentId = @UserId AND x.State = 'Pending' AND y.BatchId = b.Id) >= b.WishLimit
                         THEN N'本批次待审志愿已达上限' END AS Restriction,
                 CASE WHEN t.LeadId = @UserId AND t.State = 'Published' THEN t.RV END AS LeadVersion,
                 CASE WHEN @Teacher = 1 THEN t.WithdrawnAt END AS WithdrawnAt,

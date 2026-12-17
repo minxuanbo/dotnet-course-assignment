@@ -142,11 +142,11 @@ internal static class ExitHttpTests
         var nextPage = await Page(student, next);
         using var retry = await Submit(student, next);
         Require(list.Contains(">已退出</span>") && list.Contains("线下确认退出") && !list.Contains("/exit")
-            && !list.Contains(">已通过</span>") && !list.Contains(">待审核</span>") && list.Contains("已被其他课题录取")
-            && nextPage.Contains("已有通过记录") && !nextPage.Contains("提交报名")
-            && retry.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(retry)).Contains("已有通过记录"),
-            "学生退出后必须保留失效历史及跨学年禁报。");
-        Console.WriteLine("PASS 重放 409，学生已退出、原志愿失效、跨年新题无入口且直报 409");
+            && !list.Contains(">已通过</span>") && list.Contains(">待审核</span>") && !list.Contains("已被其他课题录取")
+            && !nextPage.Contains("已有有效录取") && nextPage.Contains("提交报名")
+            && retry.StatusCode == HttpStatusCode.SeeOther,
+            "退出后应恢复关联志愿，允许跨学年报名新题。");
+        Console.WriteLine("PASS 重放 409，学生已退出、关联志愿恢复、跨年新题提交 303");
 
         if (waiting.State == "Pending")
         {

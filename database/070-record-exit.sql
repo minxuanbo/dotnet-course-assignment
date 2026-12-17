@@ -1,4 +1,21 @@
--- After 065. Deploy both GO batches in one transaction, @AppLogin only in the last batch.
+-- Internal only. Both callers already hold Graduation.Write.v1 inside their transaction.
+-- A closed intake does not prevent review of an existing application.
+CREATE OR ALTER PROCEDURE dbo.RestoreInvalidatedWishes
+    @ApplicationId bigint
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE other
+    SET State = 'Pending', ClosedAt = NULL, CloseCode = NULL, CloseReason = NULL, TriggerId = NULL
+    FROM dbo.Application other
+    JOIN dbo.Application winner ON winner.Id = other.TriggerId AND winner.StudentId = other.StudentId
+    JOIN dbo.Topic t ON t.Id = other.TopicId
+    JOIN dbo.Batch b ON b.Id = t.BatchId
+    WHERE winner.Id = @ApplicationId AND winner.State IN ('Exited', 'Corrected')
+      AND other.State = 'Invalidated' AND other.CloseCode = 'OTHER_ACCEPTED'
+      AND t.State = 'Published' AND b.ResultsPublishedAt IS NULL AND b.ReviewEnd > SYSUTCDATETIME();
+END;
+GO
 CREATE OR ALTER PROCEDURE dbo.RecordExit
     @UserId bigint, @SessionVersion int, @TopicId bigint, @ApplicationId bigint,
     @Version varbinary(8), @Confirmed bit, @Reason nvarchar(max)
@@ -28,11 +45,12 @@ BEGIN
         IF ISNULL(@Confirmed, 0) = 0 OR @Reason IS NULL OR DATALENGTH(@Reason) NOT BETWEEN 2 AND 1000
             THROW 51603, 'Confirmation and reason required.', 1;
 
-        -- Exit is independent of both windows. ApprovedAt remains the permanent admission marker.
+        -- Exit is independent of both windows. ApprovedAt is retained for audit only.
         UPDATE dbo.Application
         SET State = 'Exited', ExitedBy = @UserId, ExitedAt = SYSUTCDATETIME(), ExitReason = @Reason
         WHERE Id = @ApplicationId AND TopicId = @TopicId AND State = 'Approved' AND RV = @Version;
         IF @@ROWCOUNT <> 1 THROW 51601, 'Application changed.', 1;
+        EXEC dbo.RestoreInvalidatedWishes @ApplicationId;
         INSERT dbo.AuditLog (OperatorId, ActionCode, ObjectType, ObjectId)
         VALUES (@UserId, 'application.exit', 'application', @ApplicationId);
         COMMIT TRANSACTION;

@@ -273,9 +273,9 @@ internal static class AdmissionCorrectionHttpTests
             $"真实学生我的报名应返回 200，实际状态：{(int)mine.StatusCode} {mine.StatusCode}。");
         var mineHtml = await HtmlAsync(mine);
         Require(mineHtml.Contains(">已更正</span>") && mineHtml.Contains("fixture43 异常更正")
-            && mineHtml.Contains("已被其他课题录取") && !mineHtml.Contains(">已退出</span>")
-            && !mineHtml.Contains("/exit") && !mineHtml.Contains("撤回报名"),
-            "学生历史应保留更正理由及原失效志愿，且没有自行退出入口。");
+            && mineHtml.Contains(">待审核</span>") && !mineHtml.Contains(">已退出</span>")
+            && !mineHtml.Contains("/exit") && mineHtml.Contains("撤回报名"),
+            "学生历史应保留更正理由并恢复关联志愿，且没有自行退出入口。");
 
         using var rosterPage = await teacher.GetAsync(topicUrl + "/applications?q=fixture43&pageSize=10");
         var rosterHtml = await HtmlAsync(rosterPage);
@@ -292,18 +292,17 @@ internal static class AdmissionCorrectionHttpTests
 
         var newTopicUrl = await FindTopicAsync(teacher, "更正验收新题");
         var studentDetails = await DiscoveryHttpTests.ReadAsync(student, newTopicUrl);
-        Require(studentDetails.Contains("已有通过记录，不能再次报名") && !studentDetails.Contains("提交报名"),
-            "曾通过但已更正的学生跨批次仍不得再报名。");
+        Require(!studentDetails.Contains("已有有效录取") && studentDetails.Contains("提交报名"),
+            "已更正学生可跨批次报名。");
         using var workspace = await student.GetAsync("/workspace");
         var studentToken = await TokenAsync(workspace);
         using var crossBatch = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["Statement"] = "更正后禁报", ["__RequestVerificationToken"] = studentToken
+            ["Statement"] = "更正后再报", ["__RequestVerificationToken"] = studentToken
         });
-        using var blocked = await student.PostAsync(newTopicUrl + "/applications", crossBatch);
-        Require(blocked.StatusCode == HttpStatusCode.Conflict
-            && (await HtmlAsync(blocked)).Contains("已有通过记录"),
-            "已更正学生跨批次直接提交报名必须 409。");
+        using var reapplied = await student.PostAsync(newTopicUrl + "/applications", crossBatch);
+        Require(reapplied.StatusCode == HttpStatusCode.SeeOther,
+            "已更正学生可提交新报名。");
 
         using var teacherWorkspace = await teacher.GetAsync("/workspace");
         var teacherToken = await TokenAsync(teacherWorkspace);
@@ -320,7 +319,7 @@ internal static class AdmissionCorrectionHttpTests
             && finalRoster.Rows.Single(row => row.StudentNo == "fixture43-pending").State == "Approved"
             && finalRoster.Rows.Single(row => row.StudentNo == "fixture43-student").State == "Corrected",
             "更正释放的名额应允许教师补录原待审学生，且已更正历史保持已更正。");
-        Console.WriteLine("PASS #43 学生与教师页面区分更正/退出；R5 跨批次禁报、R7 仅释放一次并可补录");
+        Console.WriteLine("PASS #43 学生与教师页面区分更正/退出；更正后可跨批次报名、R7 仅释放一次并可补录");
     }
 
     private static async Task ViewsDistinguishAsync(HttpClient student, HttpClient teacher)

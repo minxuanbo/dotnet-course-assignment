@@ -60,7 +60,6 @@ CREATE OR ALTER PROCEDURE dbo.BatchSave
     @ReviewStart datetime2(7) = NULL,
     @ReviewEnd datetime2(7) = NULL,
     @WishLimit int = NULL,
-    @ConfirmZero bit = 0,
     @Open bit = NULL
 WITH EXECUTE AS OWNER
 AS
@@ -108,7 +107,6 @@ BEGIN
                 OR @RegStart IS NULL OR @RegEnd IS NULL OR @RegStart >= @RegEnd
                 OR @ReviewStart IS NULL OR @ReviewEnd IS NULL OR @ReviewStart >= @ReviewEnd
                 OR @WishLimit IS NULL OR @WishLimit < 1
-                OR (@WishLimit = 1 AND ISNULL(@ConfirmZero, 0) = 0)
                 THROW 51203, 'Invalid batch settings.', 1;
 
             IF @ReviewStart < @RegEnd

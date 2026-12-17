@@ -56,8 +56,8 @@ BEGIN TRY
     IF OBJECT_ID(N'dbo.Topic', N'U') IS NOT NULL OR OBJECT_ID(N'dbo.Application', N'U') IS NOT NULL
         THROW 51303, 'Topic or Application already exists. Recheck the guard through #12 fixtures.', 1;
 
-    CREATE TABLE dbo.Topic (Id bigint PRIMARY KEY, BatchId bigint NOT NULL);
-    CREATE TABLE dbo.Application (TopicId bigint NOT NULL, StudentId bigint NOT NULL, State varchar(16) NOT NULL);
+    CREATE TABLE dbo.Topic (Id bigint PRIMARY KEY, BatchId bigint NOT NULL, State varchar(16) DEFAULT 'Published');
+    CREATE TABLE dbo.Application (Id bigint IDENTITY, TriggerId bigint, CloseCode varchar(24), TopicId bigint NOT NULL, StudentId bigint NOT NULL, State varchar(16) NOT NULL);
     INSERT dbo.Topic (Id, BatchId) VALUES (1, 100), (2, 100), (3, 200);
     INSERT dbo.Application (TopicId, StudentId, State)
     VALUES (1, 10, 'Pending'), (2, 10, 'Pending'),
@@ -69,9 +69,9 @@ BEGIN TRY
     EXEC dbo.BatchCountPendingConflicts 100, 3, @Affected OUTPUT;
     IF @Affected <> 0 THROW 51304, 'Two pending are permitted at L=3.', 1;
     EXEC dbo.BatchCountPendingConflicts 100, 2, @Affected OUTPUT;
-    IF @Affected <> 2 THROW 51305, 'Two students with two pending must block lowering to L=2.', 1;
+    IF @Affected <> 0 THROW 51305, 'Two pending fit the configured limit of 2.', 1;
     EXEC dbo.BatchCountPendingConflicts 100, 1, @Affected OUTPUT;
-    IF @Affected <> 3 THROW 51306, 'Only pending students within the target batch count at L=1.', 1;
+    IF @Affected <> 2 THROW 51306, 'Only two students exceed the limit of 1.', 1;
     ROLLBACK TRANSACTION;
     PRINT N'PASS 两组区间边界、开关隔离、锁内权限和会话版本、降低 L 的受影响人数；fixture 已回滚。';
 END TRY

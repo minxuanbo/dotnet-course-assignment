@@ -1,6 +1,6 @@
 # 毕设报名管理系统
 
-基于 .NET 10、ASP.NET Core MVC、Razor 和 SQL Server 2022 的本科毕业设计师生双选系统。
+基于 .NET 10、ASP.NET Core MVC、Razor 和 SQL Server 的本科毕业设计师生双选系统。
 
 教师可以发布和指导课题，学生可以报名和查看结果，教师完成审核与退出办理。
 
@@ -47,38 +47,82 @@
 └── README.md
 ```
 
+## 报名与退出规则
+
+- 志愿上限按课堂示例执行。配置 1 可同时报 1 题，配置 3 可同时报 3 题。提交前检查本批次待审核数是否小于上限。同一学生同一课题只允许一条报名记录，撤回后可以改报其他课题。
+- 同一学生跨批次最多有一条有效录取。审核通过后，其余待审报名自动失效，原因是“已被其他课题录取”。只要录取仍有效，就不能再报名。
+- 学生不能自行退出。指导教师核实后办理退出，或由管理员更正异常录取。系统在同一事务内释放名额、保留办理记录，并恢复由本次录取触发的失效志愿。只恢复课题仍在发布、审核尚未截止且结果尚未公布的记录。已拒绝、主动撤回和课题撤回的志愿不恢复。
+- 恢复后需要指导教师重新审核。学生也可以在开放期申请其他课题。降低志愿上限时，系统会同时核对待审和可能恢复的志愿，防止恢复后超限。
+
 ## 运行
 
-需要 .NET 10 SDK、SQL Server 2022 和受信任的 HTTPS 证书。
-首次使用 HTTPS 时执行：
+以下步骤适用于 Windows、PowerShell 7、.NET 10 SDK 和启用混合身份验证的 SQL Server 2022 或 2025。命令均从仓库根目录执行。已发布的 `output/` 依赖 ASP.NET Core 10 共享运行时。
+
+### 1. 编译和 HTTPS
 
 ```powershell
-dotnet dev-certs https --trust
+dotnet restore Graduation.sln --locked-mode
+dotnet build Graduation.sln -c Release --no-restore
+dotnet dev-certs https --check --trust
 ```
 
-### 1. 准备运行程序
+开发证书未受信任时，可运行 `dotnet dev-certs https --trust` 并核对系统提示。浏览器和本机 HTTPS 回归测试都要使用此证书。SQL Server 使用独立的服务器证书。
 
-`output/` 已包含可直接运行的程序，需要重新生成时执行：
+### 2. 首次建库
 
-```powershell
-dotnet publish src/Graduation.Web -c Release -o output -p:DebugType=None
+在 SSMS 中以有建库和创建登录权限的身份连接目标实例，在 master 中执行下列脚本。脚本检测同名对象后会停止。先把示例密码替换为随机强密码，不要将密码写进仓库。
+
+```sql
+USE master;
+IF DB_ID(N'Graduation_Demo') IS NOT NULL OR SUSER_ID(N'GraduationDemoWeb') IS NOT NULL
+    THROW 50001, 'Database or login already exists.', 1;
+CREATE DATABASE [Graduation_Demo];
+ALTER DATABASE [Graduation_Demo] SET ALLOW_SNAPSHOT_ISOLATION ON;
+CREATE LOGIN [GraduationDemoWeb] WITH PASSWORD = N'<替换为随机强密码>',
+    DEFAULT_DATABASE = [Graduation_Demo], CHECK_POLICY = ON;
 ```
 
-### 2. 初始化数据库
+- 部署身份需要在目标库内创建表、过程、索引和用户，能查看该 SQL 登录并授予执行权限。应用登录的默认数据库必须是目标库，不能是 `sa` 或 `sysadmin`。初始化脚本负责创建应用数据库用户并授权。
+- 使用受信任且名称匹配的 SQL Server 证书。若本地实例使用自签证书，可从可信渠道取得并核对**该实例的公开证书**，在两个连接串中都加上 `Server Certificate=C:\certs\sql.cer;` 进行精确匹配。证书变更后需要重新核对。项目拒绝 `TrustServerCertificate=True` 和未加密连接。
+- 两个连接串的服务器名和库名必须一致。命名实例需把 `localhost` 改为实际实例名。部署连接串示例为 `Server=localhost;Database=Graduation_Demo;Integrated Security=True;Encrypt=True;`。应用连接串示例为 `Server=localhost;Database=Graduation_Demo;User ID=GraduationDemoWeb;Password=<实际密码>;Encrypt=True;`。
 
-只在空数据库首次使用时执行。
+### 3. 初始化或升级
+
+在 PowerShell 中隐藏输入应用连接串，避免密码进入命令历史。随后按提示输入部署连接串。
+
 ```powershell
-$env:ConnectionStrings__Graduation = '<数据库应用连接串>'
+$env:ConnectionStrings__Graduation = Read-Host '应用连接串' -MaskInput
+# 仅对首次安装的空库运行
 ./Initialize-AuthDatabase.ps1 -Interactive
 ```
 
-### 3. 启动程序
+**从 `8eda4ae` 完整旧库升级**时，先备份数据库、停止站点并完成第 1 步的重新编译。使用已有应用登录和部署身份，跳过建库及上面的空库初始化命令，改用以下命令。
 
 ```powershell
-$env:ConnectionStrings__Graduation = '<数据库应用连接串>'
-$env:ASPNETCORE_URLS = 'https://localhost:7141'
-.\output\Graduation.Web.exe
+$env:ConnectionStrings__Graduation = Read-Host '原应用连接串' -MaskInput
+./Initialize-AuthDatabase.ps1 -Interactive -UpgradeRules
 ```
+
+升级在事务内替换有效录取唯一索引和相关存储过程，保留用户、密码、批次及历史报名。旧数据中的志愿配置值保持原数值，实际可报上限从 L−1 变为 L。升级不会追溯重开以前已办理退出的记录。交互脚本会显示本机受限配置目录，不要将目录中的连接信息上传或分享。
+
+### 4. 启动站点
+
+```powershell
+# 新开终端时需重新输入应用连接串
+if (-not $env:ConnectionStrings__Graduation) {
+    $env:ConnectionStrings__Graduation = Read-Host '应用连接串' -MaskInput
+}
+$env:ASPNETCORE_URLS = 'https://localhost:7141'
+dotnet run --project src/Graduation.Web -c Release --no-build --no-launch-profile
+```
+
+访问 [本机登录页](https://localhost:7141/login)。首次登录需要修改密码。演示库的种子批次报名窗口在初始化约 24 小时后结束，随后进入审核期。现场演示前请在批次管理页检查时间。要重新生成发布目录，可运行 `dotnet publish src/Graduation.Web -c Release -o output -p:DebugType=None`，再在 `output` 目录中运行 `dotnet Graduation.Web.dll`。
+
+### 5. 验证
+
+- 离线回归使用 `dotnet tests/Graduation.Tests/bin/Release/net10.0/Graduation.Tests.dll`。数据库部署计划用 `./tests/Test-DeploymentPlan.ps1` 检查。
+- 真实数据库测试应单独创建 `Graduation_Test`，将建库语句和两条连接串中的库名、应用登录分别替换为 `Graduation_Test`、`GraduationTestWeb`，使用独立密码。仅对空测试库执行 `./Initialize-AuthDatabase.ps1 -Interactive -ReadyTestAccounts`。此模式不加载演示课题。
+- 测试库部署后，以部署身份在 SSMS 打开 [志愿回归脚本](tests/Graduation.Tests/Sql/WishRecoveryFixture.sql)，选中 `Graduation_Test` 执行。它核对上限 1 和 3、调低上限、退出恢复、撤题排除、重新录取、当前归属和管理员更正，最后回滚测试记录。
 
 ## 默认账号
 
@@ -114,4 +158,4 @@ $env:ASPNETCORE_URLS = 'https://localhost:7141'
 
 ## AI 使用声明
 
-本项目由 Codex 作为辅助工具，参与架构与数据库设计草案、ASP.NET Core MVC 页面、自动化测试。
+本项目使用 OpenAI Codex 辅助需求分析、架构和数据库设计、SQL 存储过程、ASP.NET Core MVC 页面与服务端逻辑、部署工具、自动化测试、缺陷修复和交付文档编写。

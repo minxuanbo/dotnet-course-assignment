@@ -8,6 +8,9 @@ param(
     [Parameter(ParameterSetName='Deploy')]
     [Parameter(ParameterSetName='Interactive')]
     [switch] $ReadyTestAccounts,
+    [Parameter(ParameterSetName='Deploy')]
+    [Parameter(ParameterSetName='Interactive')]
+    [switch] $UpgradeRules,
     [Parameter(ValueFromPipeline, ParameterSetName='Deploy')][string] $DeploymentInput
 )
 
@@ -83,7 +86,9 @@ end {
         dotnet $runner --deployment-plan $database $Plan
     } else {
         $arguments = @('--deploy-auth', $database, $DeploymentSecretPath, $AppSecretPath)
+        if ($UpgradeRules -and $ReadyTestAccounts) { throw '升级不能重置测试账号。' }
         if ($ReadyTestAccounts) { $arguments += '--ready-test-accounts' }
+        if ($UpgradeRules) { $arguments += '--upgrade-rules' }
         if ($DeploymentSecretPath -eq '-') {
             $stdinJson | dotnet $runner @arguments
         } else {
@@ -94,6 +99,6 @@ end {
     if ($Interactive) {
         Write-Host '数据库初始化完成。'
         Write-Host "本机连接配置目录：$secretDir"
-        Write-Host '默认账号：admin / dotnetadmin，其他测试账号 / dotnetuser'
+        if (-not $UpgradeRules) { Write-Host '默认账号：admin / dotnetadmin，其他测试账号 / dotnetuser' }
     }
 }

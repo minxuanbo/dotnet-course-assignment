@@ -5,7 +5,7 @@ namespace Graduation.Application.Batches;
 public enum BatchWindowState { Closed, NotStarted, Active, Ended }
 
 public sealed record BatchSettings(short SchoolYear, DateTime RegStart, DateTime RegEnd,
-    DateTime ReviewStart, DateTime ReviewEnd, int WishLimit, bool ConfirmZero);
+    DateTime ReviewStart, DateTime ReviewEnd, int WishLimit);
 
 public sealed record Batch(long Id, BatchSettings Settings, bool RegistrationEnabled, byte[] Version,
     BatchWindowState RegistrationState, BatchWindowState ReviewState);

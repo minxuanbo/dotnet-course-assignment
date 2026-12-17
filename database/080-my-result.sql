@@ -15,8 +15,11 @@ BEGIN
               AND a.SessionVersion = @SessionVersion AND p.PermissionCode = 'result.mine'
         ) THROW 51500, 'Student access denied.', 1;
 
-        -- UX_Application_EverApproved guarantees at most one row. Exited has no current topic.
-        IF EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
+        -- A current published match takes priority over earlier, still hidden outcomes.
+        IF NOT EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
+                       WHERE a.StudentId=@UserId AND a.State='Approved'
+                         AND (b.ResultMode='Immediate' OR b.ResultsPublishedAt IS NOT NULL))
+           AND EXISTS (SELECT 1 FROM dbo.Application a JOIN dbo.Topic t ON t.Id=a.TopicId JOIN dbo.Batch b ON b.Id=t.BatchId
                    WHERE a.StudentId=@UserId AND
                      (a.ApprovedAt IS NOT NULL OR a.State='Rejected' OR (a.State='Invalidated' AND a.CloseCode='OTHER_ACCEPTED'))
                      AND b.ResultMode='AfterReview'
@@ -26,7 +29,7 @@ BEGIN
             COMMIT TRANSACTION;
             RETURN;
         END;
-        SELECT a.State, t.Title, l.DisplayName AS LeadName,
+        SELECT TOP (1) a.State, t.Title, l.DisplayName AS LeadName,
                (SELECT STRING_AGG(CONVERT(nvarchar(max),g.DisplayName), N'、')
                        WITHIN GROUP (ORDER BY g.DisplayName,g.Id)
                 FROM dbo.Invitation i JOIN dbo.Account g ON g.Id = i.InviteeId
@@ -34,7 +37,8 @@ BEGIN
         FROM dbo.Application a
         LEFT JOIN dbo.Topic t ON t.Id = a.TopicId AND a.State = 'Approved'
         LEFT JOIN dbo.Account l ON l.Id = t.LeadId
-        WHERE a.StudentId = @UserId AND a.ApprovedAt IS NOT NULL;
+        WHERE a.StudentId = @UserId AND a.ApprovedAt IS NOT NULL
+        ORDER BY CASE WHEN a.State = 'Approved' THEN 0 ELSE 1 END, a.ApprovedAt DESC, a.Id DESC;
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

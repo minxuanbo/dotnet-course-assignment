@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="~/css/applications.css">
 <section class="topic-panel catalog">
     <h1>管理员录取更正</h1>
-    <p>仅可更正当前有效的已通过录取。更正会释放 1 个名额，但原通过记录保留，该生仍不能再次报名，已失效志愿不会恢复。</p>
+    <p>仅可更正当前有效的已通过录取。更正会释放 1 个名额，但原通过记录保留，仍可审核的关联志愿将恢复为待审核。</p>
     @if (TempData["AdmissionCorrectionMessage"] is string message)
     {
         <p role="status">@message</p>
@@ -98,7 +98,7 @@
                                                 <h2 id="correction-confirm-@row.Id">确认更正录取</h2>
                                                 <p>确认更正 @row.StudentName（@row.StudentNo）对《@row.TopicTitle》的录取？</p>
                                                 <p>更正理由：<strong></strong></p>
-                                                <p>将释放 1 个名额。原通过记录保留，该生仍不能再次报名，已失效志愿不恢复。</p>
+                                                <p>将释放 1 个名额。原通过记录保留，仍可审核的关联志愿将恢复为待审核。</p>
                                                 <div class="topic-actions">
                                                     <button type="button" autofocus>取消</button>
                                                     <button type="submit" name="Confirmed" value="true">确认更正</button>

@@ -105,9 +105,13 @@ BEGIN
         SELECT a.StudentId
         FROM dbo.Application AS a
         INNER JOIN dbo.Topic AS t ON t.Id = a.TopicId
-        WHERE t.BatchId = @Id AND a.State = 'Pending'
+        LEFT JOIN dbo.Application winner ON winner.Id = a.TriggerId
+        WHERE t.BatchId = @Id AND (a.State = 'Pending'
+            -- A later exit can reactivate these wishes without a fresh submission.
+            OR (a.State = 'Invalidated' AND a.CloseCode = 'OTHER_ACCEPTED'
+                AND winner.State = 'Approved' AND t.State = 'Published'))
         GROUP BY a.StudentId
-        HAVING COUNT_BIG(*) >= @WishLimit
+        HAVING COUNT_BIG(*) > @WishLimit
     ) AS students;
 END;
 GO
@@ -122,7 +126,6 @@ CREATE OR ALTER PROCEDURE dbo.BatchSave
     @ReviewStart datetime2(7) = NULL,
     @ReviewEnd datetime2(7) = NULL,
     @WishLimit int = NULL,
-    @ConfirmZero bit = 0,
     @Open bit = NULL
 WITH EXECUTE AS OWNER
 AS
@@ -168,7 +171,6 @@ BEGIN
                 OR @RegStart IS NULL OR @RegEnd IS NULL OR @RegStart >= @RegEnd
                 OR @ReviewStart IS NULL OR @ReviewEnd IS NULL OR @ReviewStart >= @ReviewEnd
                 OR @WishLimit IS NULL OR @WishLimit < 1
-                OR (@WishLimit = 1 AND ISNULL(@ConfirmZero, 0) = 0)
                 THROW 51203, 'Invalid batch settings.', 1;
 
             IF EXISTS (SELECT 1 FROM dbo.Batch WHERE SchoolYear = @SchoolYear AND (@Id IS NULL OR Id <> @Id))

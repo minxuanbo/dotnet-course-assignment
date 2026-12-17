@@ -51,8 +51,7 @@
 }
 
 .batch-actions button,
-.batch-filters button,
-.batch-check input {
+.batch-filters button {
     width: auto;
 }
 
@@ -121,10 +120,4 @@ fieldset.batch-fields {
 
 .batch-editor input[type="checkbox"] {
     height: auto;
-}
-
-.batch-check {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
 }

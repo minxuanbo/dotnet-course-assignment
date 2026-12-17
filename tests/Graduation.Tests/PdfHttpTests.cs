@@ -62,7 +62,7 @@ internal static class PdfHttpTests
         Require(majorIds.Length == 2, "缺少 #12/#14 测试专业。");
         var year = (short)Enumerable.Range(3550, 15).First(y => !options.Batches.Any(b => b.Year == y));
         var settings = new BatchSettings(year, new(2020, 1, 1), new(2099, 1, 1),
-            new(2020, 1, 1), new(2099, 1, 1), 3, false);
+            new(2099, 1, 1), new(2099, 1, 2), 2);
         await batches.SaveAsync(adminKey, null, null, settings, default);
         var batch = (await batches.ReadAsync(adminKey, null, year, 0, 1, default)).Batches.Single();
         await batches.SetRegistrationAsync(adminKey, batch.Id, batch.Version, true, default);

@@ -21,7 +21,7 @@ BEGIN
         IF @Ready = 0 THROW 51601, 'Application changed.', 1;
         DECLARE @Now datetime2(7) = SYSUTCDATETIME();
         IF @Now < @Start OR @Now >= @End THROW 51602, 'Review window closed.', 1;
-        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @StudentId AND ApprovedAt IS NOT NULL)
+        IF EXISTS (SELECT 1 FROM dbo.Application WHERE StudentId = @StudentId AND State = 'Approved')
             THROW 51504, 'Student already admitted.', 1;
         IF @Quota <= 0 OR EXISTS (SELECT 1 FROM dbo.TopicCounts WHERE TopicId = @TopicId AND Approved >= @Quota)
             THROW 51507, 'Topic full.', 1;

@@ -27,15 +27,11 @@
                 <span asp-validation-for="SchoolYear" id="school-year-error" class="field-error"></span>
             </div>
             <div class="field">
-                <label asp-for="WishLimit">志愿数 L <span aria-hidden="true">*</span></label>
+                <label asp-for="WishLimit">志愿上限 <span aria-hidden="true">*</span></label>
                 <input asp-for="WishLimit" type="number" min="1" max="2147483647" required aria-describedby="wish-capacity wish-limit-error">
                 <span asp-validation-for="WishLimit" id="wish-limit-error" class="field-error"></span>
-                <output id="wish-capacity" for="WishLimit" aria-live="polite">实际可报 @(Model.WishLimit is > 0 ? (Model.WishLimit - 1).ToString() : "—") 份</output>
+                <span id="wish-capacity">每名学生在本批次可同时保留的待审核志愿数。</span>
             </div>
-        </div>
-        <div id="zero-wishes">
-            <label asp-for="ConfirmZero" class="batch-check"><input asp-for="ConfirmZero" aria-describedby="confirm-zero-error"> 确认将实际可报份数设为 0</label>
-            <span asp-validation-for="ConfirmZero" id="confirm-zero-error" class="field-error"></span>
         </div>
         <fieldset class="batch-fields">
             <legend>报名时段（北京时间）</legend>

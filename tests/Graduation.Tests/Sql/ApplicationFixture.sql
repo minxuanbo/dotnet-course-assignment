@@ -38,7 +38,7 @@ BEGIN TRY
             r.Name = CASE p.N WHEN 0 THEN N'报名批次验收' WHEN 1 THEN N'报名发布验收' ELSE N'报名学生验收' END;
 
     INSERT dbo.Batch (SchoolYear,RegStart,RegEnd,ReviewStart,ReviewEnd,RegistrationEnabled,WishLimit)
-        VALUES (2312,'20200101','20990101','20200101','20990201',1,3),
+        VALUES (2312,'20200101','20990101','20200101','20990201',1,2),
                (2313,'20200101','20200501','20200501','20200601',1,3);
     DECLARE @Lead bigint = (SELECT UserId FROM @People WHERE N = 1),
             @Student bigint = (SELECT UserId FROM @People WHERE N = 2);

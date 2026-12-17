@@ -48,9 +48,9 @@ internal static class ApprovalHttpTests
         var leadToken = await Token(lead);
         var jointToken = await Token(joint);
         using var previous = await Approve(lead, history, await Row(history, 7), token: leadToken);
-        Require(previous.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(previous)).Contains("已有通过记录"),
-            $"已退出仍须明确提示已有通过记录，实际 HTTP {(int)previous.StatusCode}。");
-        Console.WriteLine("PASS 跨批次退出历史阻止通过 409");
+        Require(previous.StatusCode == HttpStatusCode.SeeOther,
+            $"曾退出但当前无归属的学生可重新录取，实际 HTTP {(int)previous.StatusCode}。");
+        Console.WriteLine("PASS 跨批次退出后可重新录取 303");
         if (exclusive)
         {
             // One round per fresh fixture, only while Graduation_Test is reserved for this test.
@@ -149,7 +149,7 @@ internal static class ApprovalHttpTests
         Require(denied.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(denied)).Contains("名额已满"), "满额禁报。");
         var mine = await Page(student, "/me/applications?q=录取验收");
         Require(mine.Contains(">已通过</span>") && mine.Contains(">已撤回</span>") && mine.Contains(">不通过</span>")
-            && Regex.Matches(mine, "已被其他课题录取").Count == 2 && mine.Contains("已有通过记录"),
+            && Regex.Matches(mine, "已被其他课题录取").Count == 2 && mine.Contains("已有有效录取"),
             "学生应见一份通过、两份失效、撤回与不通过历史。");
         var second = await Page(other, await Topic(other, "乙") + "/applications");
         Require(second.Contains("已被其他课题录取") && !second.Contains("录取验收甲") && !second.Contains("甲陈述3")

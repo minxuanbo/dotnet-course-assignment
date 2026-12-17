@@ -71,8 +71,7 @@
                         <th scope="col">学年</th>
                         <th scope="col">报名时段</th>
                         <th scope="col">审核时段</th>
-                        <th scope="col">志愿数 L</th>
-                        <th scope="col">实际可报份数</th>
+                        <th scope="col">志愿上限</th>
                         <th scope="col">操作</th>
                     </tr>
                 </thead>
@@ -99,7 +98,6 @@
                                 }
                             </td>
                             <td>@settings.WishLimit</td>
-                            <td>@(settings.WishLimit - 1)</td>
                             <td>
                                 <div class="batch-actions">
                                     <a asp-action="Edit" asp-route-id="@batch.Id"

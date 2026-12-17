@@ -7,7 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from browser_ui import measure
-from ui26_fixture import Group, prepare
+from ui26_fixture import Group, begin_review, prepare
 from ui26_live import confirm, run
 
 
@@ -28,6 +28,7 @@ def quota_order(admin, group, base, folder, checkpoint, majors):
     def row(page, student):
         return page.locator("article").filter(has_text=group.accounts[student])
 
+    begin_review(admin, base, group.year)
     joint.goto(roster)
     reject = row(joint, "S03").locator('form[action*="/reject"]')
     reject.locator("textarea").fill("课题方向暂不匹配。")

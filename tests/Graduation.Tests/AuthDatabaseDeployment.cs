@@ -42,7 +42,7 @@ internal static class AuthDatabaseDeployment
         }
     }
 
-    public static async Task RunAsync(string directory, string deploymentSecretPath, string appSecretPath, bool readyTestAccounts)
+    public static async Task RunAsync(string directory, string deploymentSecretPath, string appSecretPath, bool readyTestAccounts, bool upgradeRules)
     {
         var deployment = GraduationSqlConnection.ForCourseDatabase(AuthSecrets.Read(deploymentSecretPath, allowStandardInput: true).ConnectionString);
         var appSecrets = AuthSecrets.Read(appSecretPath);
@@ -54,10 +54,15 @@ internal static class AuthDatabaseDeployment
             || (readyTestAccounts && app.InitialCatalog != "Graduation_Test"))
             throw new InvalidOperationException("部署和应用必须匹配同一作业库。预完成改密仅允许用于 Graduation_Test。");
 
-        var scripts = Plan(directory, app.InitialCatalog).ToArray();
+        // Upgrade the complete 8eda4ae schema without replaying account, grant or demo seeds.
+        string[] rules = ["020", "040", "065", "070", "080", "091", "098", "099"];
+        var scripts = Plan(directory, app.InitialCatalog)
+            .Where(s => !upgradeRules || rules.Contains(s.Name.Split('-')[0])).ToArray();
+        if (upgradeRules && !scripts.Select(s => s.Name.Split('-')[0]).SequenceEqual(rules))
+            throw new InvalidOperationException("升级脚本缺失或顺序错误。");
         string stage = "验证输入";
         var hashes = new Dictionary<string, string>();
-        foreach (var login in Accounts)
+        foreach (var login in upgradeRules ? Array.Empty<string>() : Accounts)
         {
             if (!appSecrets.Passwords.TryGetValue(login, out var password) || !AccountPasswords.HasValidLength(password))
                 throw new InvalidOperationException("种子配置必须为全部九个账号提供有效密码。");
@@ -86,6 +91,17 @@ internal static class AuthDatabaseDeployment
                 """, connection, transaction))
                 await gate.ExecuteNonQueryAsync();
 
+            if (upgradeRules)
+            {
+                stage = "检查升级前提";
+                await using var preflight = new SqlCommand("""
+                    IF OBJECT_ID('dbo.LeadTransferHistory', 'U') IS NULL OR COL_LENGTH('dbo.Application','PdfKey') IS NULL
+                       OR USER_ID(@Login) IS NULL OR NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = @Login AND sid = SUSER_SID(@Login))
+                        THROW 52905, 'Expected an existing installation and its application login.', 1;
+                    """, connection, transaction);
+                preflight.Parameters.Add("@Login", SqlDbType.NVarChar, 128).Value = app.UserID;
+                await preflight.ExecuteNonQueryAsync();
+            }
             foreach (var (script, batches) in scripts)
             {
                 stage = script;

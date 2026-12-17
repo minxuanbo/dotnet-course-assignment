@@ -218,7 +218,7 @@ internal static class ResultReleaseHttpTests
         using var minePage = await client.GetAsync("/me/applications?year=2030");
         var mineToken = await TokenAsync(minePage);
         var mine = await HtmlAsync(minePage);
-        Require(mine.Contains("结果尚未公布，暂不能再次报名。") && !mine.Contains("已有通过记录")
+        Require(mine.Contains("本批次结果尚未公布。") && !mine.Contains("已有有效录取")
             && mine.Contains("已撤回") && mine.Contains("课题已撤回") && !mine.Contains("已被其他课题录取"),
             "待公布报名页应给出中性限制，并保留主动撤回和课题撤回事实。");
         var hidden = Article(mine, "待公布题目甲");
@@ -236,16 +236,16 @@ internal static class ResultReleaseHttpTests
             new Dictionary<string, string> { ["Statement"] = "待公布期间再次报名" });
         var deniedHtml = await HtmlAsync(denied);
         Require(denied.StatusCode == HttpStatusCode.Conflict && deniedHtml.Contains("结果尚未公布，暂不能再次报名")
-            && !deniedHtml.Contains("已有通过记录"),
-            "待公布期间报名拒绝提示不得写已有通过记录。");
+            && !deniedHtml.Contains("已有有效录取"),
+            "待公布期间报名拒绝提示不得写已有有效录取。");
         Console.WriteLine("PASS #44 离线我的毕设无差异提示与报名拒绝中性文案");
 
         store.Visible = true;
         var visibleMine = await GetOkAsync(client, "/me/applications?year=2030");
         Require(visibleMine.Contains(">已通过</span>") && visibleMine.Contains(">不通过</span>")
-            && visibleMine.Contains("方向不符") && visibleMine.Contains("已有通过记录")
+            && visibleMine.Contains("方向不符") && visibleMine.Contains("已有有效录取")
             && !visibleMine.Contains("结果尚未公布"),
-            "即时或已公布时应恢复真实状态、原因与已有通过记录提示。");
+            "即时或已公布时应恢复真实状态、原因与已有有效录取提示。");
         var visibleResult = await GetOkAsync(client, "/me/result");
         Require(visibleResult.Contains("已通过") && visibleResult.Contains("公开题目甲")
             && visibleResult.Contains("公开导师") && visibleResult.Contains("联合导师")
@@ -350,7 +350,7 @@ internal static class ResultReleaseHttpTests
 
         var afterReviewYear = NewYear();
         var submitSettings = new BatchSettings(afterReviewYear, now.AddHours(-3), now.AddHours(2),
-            now.AddHours(2), now.AddHours(4), 3, false);
+            now.AddHours(2), now.AddHours(4), 3);
         var afterReviewBatch = await CreateBatchAsync(afterReviewYear, submitSettings);
         var defaultMode = (await release.ReadAsync(admin, afterReviewYear, 0, 20, default)).Batches.Single();
         Require(defaultMode.ResultMode == ResultModes.Immediate && !defaultMode.IsPublished,
@@ -370,7 +370,7 @@ internal static class ResultReleaseHttpTests
 
         var immediateYear = NewYear();
         var immediateBatch = await CreateBatchAsync(immediateYear, new BatchSettings(immediateYear,
-            now.AddHours(-1), now.AddHours(2), now.AddHours(2), now.AddHours(4), 3, false));
+            now.AddHours(-1), now.AddHours(2), now.AddHours(2), now.AddHours(4), 3));
         var immediateMode = (await release.ReadAsync(admin, immediateYear, 0, 20, default)).Batches.Single();
         Require(immediateMode.ResultMode == ResultModes.Immediate && !immediateMode.IsPublished
             && !immediateMode.CanPublish, "即时显示批次不得提供公布动作。");
@@ -403,7 +403,7 @@ internal static class ResultReleaseHttpTests
 
         var reviewStart = now.AddHours(-2);
         afterReviewBatch = await UpdateBatchAsync(afterReviewBatch, new BatchSettings(afterReviewYear,
-            now.AddHours(-3), reviewStart, reviewStart, now.AddHours(2), 3, false));
+            now.AddHours(-3), reviewStart, reviewStart, now.AddHours(2), 3));
         var approvedA = await RowAsync(tA1, "a");
         await applications.ApproveAsync(teacher, tA1, approvedA.Id, approvedA.Version, default);
         var approvedE = await RowAsync(tE, "e");
@@ -435,7 +435,7 @@ internal static class ResultReleaseHttpTests
             && !sectionA.Contains(marker) && !sectionA.Contains("公布验收教师"),
             "未公布时我的毕设不得因是否录取或退出而泄露差异、归属和指导组。");
         var hiddenMineA = await GetOkAsync(httpA, $"/me/applications?year={afterReviewYear}");
-        Require(hiddenMineA.Contains("结果尚未公布，暂不能再次报名。") && !hiddenMineA.Contains("已有通过记录")
+        Require(hiddenMineA.Contains("本批次结果尚未公布。") && !hiddenMineA.Contains("已有有效录取")
             && !hiddenMineA.Contains("已被其他课题录取"),
             "待公布学生的我的报名不得返回失效原因或已有通过提示。");
         foreach (var suffix in new[] { "甲一", "甲二" })
@@ -481,7 +481,7 @@ internal static class ResultReleaseHttpTests
         Console.WriteLine("PASS #44 待公布课题目录隐藏报名数、通过数及派生状态");
 
         var openDetailA = await GetOkAsync(httpA, $"/topics/{tOpen}");
-        Require(openDetailA.Contains("结果尚未公布，暂不能再次报名") && !openDetailA.Contains("已有通过记录")
+        Require(openDetailA.Contains("结果尚未公布，暂不能再次报名") && !openDetailA.Contains("已有有效录取")
             && !openDetailA.Contains("id=\"apply\""),
             "待公布时课题详情的限制提示应中性且不提供报名表单。");
         using var aTokenPage = await httpA.GetAsync($"/me/applications?year={afterReviewYear}");
@@ -490,16 +490,14 @@ internal static class ResultReleaseHttpTests
             new Dictionary<string, string> { ["Statement"] = "隐藏期间跨批次再报" });
         var blockedHtml = await HtmlAsync(blockedByHidden);
         Require(blockedByHidden.StatusCode == HttpStatusCode.Conflict
-            && blockedHtml.Contains("结果尚未公布，暂不能再次报名") && !blockedHtml.Contains("已有通过记录"),
-            "待公布期间报名拒绝信息不得泄露已有通过记录。");
+            && blockedHtml.Contains("结果尚未公布，暂不能再次报名") && !blockedHtml.Contains("已有有效录取"),
+            "待公布期间报名拒绝信息不得泄露已有有效录取。");
         await ExpectRegistrationFailureAsync(
             () => applications.SubmitAsync(studentA, tOpen, "隐藏期间再报", null, default),
             ApplicationFailure.Unpublished, "R5 禁报在待公布期间仍须由数据库拒绝并映射为中性错误。");
-        await ExpectRegistrationFailureAsync(
-            () => applications.SubmitAsync(studentE, tOpen, "退出后隐藏再报", null, default),
-            ApplicationFailure.Unpublished, "退出后仍保留的历史禁报在待公布期间不得泄露结论。");
+        await applications.SubmitAsync(studentE, tOpen, "退出后跨批次新报", null, default);
         var openRoster = await applications.RosterAsync(teacher, tOpen, new(PageSize: 50), default);
-        Require(openRoster.Total == 0 && openRoster.Rows.Count == 0, "待公布期间被拒报名不应写入。");
+        Require(openRoster.Total == 1 && openRoster.Rows.Count == 1, "仅已退出学生的新报名写入。");
         Console.WriteLine("PASS #44 待公布期间 R5 保持禁报，详情与拒绝文案均不泄露通过结论");
 
         using var earlyPage = await adminHttp.GetAsync("/results");
@@ -519,7 +517,7 @@ internal static class ResultReleaseHttpTests
         Console.WriteLine("PASS #44 审核结束前拒绝公布，权限边界正确");
 
         afterReviewBatch = await UpdateBatchAsync(afterReviewBatch, new BatchSettings(afterReviewYear,
-            now.AddHours(-3), reviewStart, reviewStart, now.AddMinutes(-5), 3, false));
+            now.AddHours(-3), reviewStart, reviewStart, now.AddMinutes(-5), 3));
         var endedInfo = (await release.ReadAsync(admin, afterReviewYear, 0, 20, default)).Batches.Single();
         Require(endedInfo.ReviewState == BatchWindowState.Ended && endedInfo.CanPublish && !endedInfo.IsPublished
             && Section(await GetOkAsync(httpA, "/me/result")) == sectionA,
@@ -582,7 +580,7 @@ internal static class ResultReleaseHttpTests
         var visibleMineA = await GetOkAsync(httpA, $"/me/applications?year={afterReviewYear}");
         Require(Article(visibleMineA, Title(marker, "甲一")).Contains("已通过")
             && Article(visibleMineA, Title(marker, "甲二")).Contains("已被其他课题录取")
-            && visibleMineA.Contains("已有通过记录")
+            && visibleMineA.Contains("已有有效录取")
             && (await GetOkAsync(httpA, $"/me/applications?year={afterReviewYear}&state=Approved")).Contains("共 1 条"),
             "公布后学生应恢复通过及跨题失效的真实结果与原因。");
         var visibleResultB = await GetOkAsync(httpB, "/me/result");
@@ -605,8 +603,8 @@ internal static class ResultReleaseHttpTests
         Console.WriteLine("PASS #44 公布后恢复通过、不通过、退出、指导组、失效原因与保留待审");
 
         var visibleOpenDetail = await GetOkAsync(httpA, $"/topics/{tOpen}");
-        Require(visibleOpenDetail.Contains("已有通过记录，不能再次报名"),
-            "公布后课题详情应恢复已有通过记录限制提示。");
+        Require(visibleOpenDetail.Contains("已有有效录取，不能再次报名"),
+            "公布后课题详情应恢复已有有效录取限制提示。");
         var visibleCatalog = await topics.BrowseAsync(studentA, new(Year: afterReviewYear), default);
         var visibleTopic = visibleCatalog.Rows.Single(row => row.Id == tA1);
         Require(visibleTopic.Registered == 2 && visibleTopic.Approved == 1,
@@ -614,7 +612,7 @@ internal static class ResultReleaseHttpTests
         using var blockedVisible = await PostAsync(httpA, $"/topics/{tOpen}/applications", aToken,
             new Dictionary<string, string> { ["Statement"] = "公布后跨批次再报" });
         Require(blockedVisible.StatusCode == HttpStatusCode.Conflict
-            && (await HtmlAsync(blockedVisible)).Contains("已有通过记录"),
+            && (await HtmlAsync(blockedVisible)).Contains("已有有效录取"),
             "公布后 R5 仍禁报且提示恢复真实结论。");
         await ExpectRegistrationFailureAsync(
             () => applications.ApproveAsync(teacher, tA1, waitingB.Id, waitingB.Version, default),
@@ -630,7 +628,7 @@ internal static class ResultReleaseHttpTests
         var immediateReviewNow = await ServerNowAsync(db);
         immediateBatch = await UpdateBatchAsync(immediateBatch, new BatchSettings(immediateYear,
             immediateReviewNow.AddHours(-2), immediateReviewNow.AddMinutes(-1),
-            immediateReviewNow.AddMinutes(-1), immediateReviewNow.AddHours(2), 3, false));
+            immediateReviewNow.AddMinutes(-1), immediateReviewNow.AddHours(2), 3));
         var cRow = await RowAsync(tC1, "c");
         await applications.ApproveAsync(teacher, tC1, cRow.Id, cRow.Version, default);
         var immediateResult = await GetOkAsync(httpC, "/me/result");
@@ -639,7 +637,7 @@ internal static class ResultReleaseHttpTests
             && immediateResult.Contains("公布验收教师")
             && Article(immediateMine, Title(marker, "即时甲")).Contains("已通过")
             && Article(immediateMine, Title(marker, "即时乙")).Contains("已被其他课题录取")
-            && immediateMine.Contains("已有通过记录"),
+            && immediateMine.Contains("已有有效录取"),
             "Immediate 模式应在审核结束前即时显示真实结果。");
         var immediateInfo = (await release.ReadAsync(admin, immediateYear, 0, 20, default)).Batches.Single();
         using var immediatePublish = await PostAsync(adminHttp, $"/results/{immediateBatch.Id}/publish", resultToken,
@@ -657,7 +655,7 @@ internal static class ResultReleaseHttpTests
         var immediateCounts = await SnapshotTopicCountsAsync(topics, teacher, immediateYear);
         Require(immediateCounts.Any(row => row.StartsWith($"{tC1}|1|1|1"))
             && immediateCounts.Any(row => row.StartsWith($"{tC2}|1|0|0"))
-            && immediateCounts.Any(row => row.StartsWith($"{tOpen}|1|0|0")),
+            && immediateCounts.Any(row => row.StartsWith($"{tOpen}|1|1|0")),
             "Immediate 模式通过后名额和报名计数应保持准确。");
         Console.WriteLine("PASS #44 Immediate 即时可见与公布拒绝分别验证");
     }

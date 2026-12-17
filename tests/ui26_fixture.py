@@ -32,10 +32,20 @@ def fill_batch(page, year):
     now = datetime.now(timezone(timedelta(hours=8)))
     page.locator("#SchoolYear").fill(str(year))
     page.locator("#WishLimit").fill("3")
-    for period in ("Reg", "Review"):
-        for suffix, days in (("Start", -1), ("End", 1)):
-            value = (now + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M")
-            page.locator(f"#{period}{suffix}").fill(value)
+    for field, days in (("RegStart", -1), ("RegEnd", 1), ("ReviewStart", 1), ("ReviewEnd", 2)):
+        value = (now + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M")
+        page.locator(f"#{field}").fill(value)
+
+
+def begin_review(admin, base, year):
+    admin.goto(f"{base}/batches?year={year}")
+    admin.get_by_text("编辑批次", exact=True).click()
+    now = datetime.now(timezone(timedelta(hours=8)))
+    transition = (now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
+    admin.locator("#RegEnd").fill(transition)
+    admin.locator("#ReviewStart").fill(transition)
+    admin.get_by_role("button", name="保存批次").click()
+    admin.get_by_text("已保存批次。").wait_for()
 
 
 def fill_user(page, account, role):

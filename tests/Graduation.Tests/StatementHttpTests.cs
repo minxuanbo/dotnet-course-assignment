@@ -39,7 +39,7 @@ internal static class StatementHttpTests
         var applications = new SqlApplicationStore(connection);
         var options = await topics.OptionsAsync(lead, default);
         var year = (short)Enumerable.Range(3535, 15).First(y => !options.Batches.Any(b => b.Year == y));
-        var settings = new BatchSettings(year, new(2020, 1, 1), new(2099, 1, 1), new(2020, 1, 1), new(2099, 1, 1), 2, false);
+        var settings = new BatchSettings(year, new(2020, 1, 1), new(2099, 1, 1), new(2099, 1, 1), new(2099, 1, 2), 1);
         await batches.SaveAsync(admin, null, null, settings, default);
         async Task<Batch> Batch() => (await batches.ReadAsync(admin, null, year, 0, 1, default)).Batches.Single();
         var batch = await Batch();

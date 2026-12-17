@@ -92,7 +92,7 @@ internal static class ApplicationHttpTests
         var year = checked((short)Enumerable.Range(2400, 100).First(y => !options.Batches.Any(b => b.Year == y)));
         var start = new DateTime(2020, 1, 1);
         var end = new DateTime(2099, 1, 1);
-        var settings = new BatchSettings(year, start, end, start, end, 3, false);
+        var settings = new BatchSettings(year, start, end, end, end.AddDays(1), 2);
         await batches.SaveAsync(adminKey, null, null, settings, default);
         async Task<Batch> Current() => (await batches.ReadAsync(adminKey, null, year, 0, 1, default)).Batches.Single();
         var batch = await Current();
@@ -109,14 +109,14 @@ internal static class ApplicationHttpTests
             using var former = await Login(suffix);
             using var historyPage = await former.GetAsync("/me/applications?year=2312");
             var personal = await HtmlAsync(historyPage);
-            Require(personal.Contains("共 1 条") && personal.Contains(state) && personal.Contains("剩余可报 0 份")
+            Require(personal.Contains("共 1 条") && personal.Contains(state) && personal.Contains(suffix == "approved" ? "剩余可报 0 份" : "剩余可报 2 份")
                 && !personal.Contains("我的陈述"), "已通过和已退出各自仅见本人结果。");
             using var rejected = await Post(former, $"/topics/{a}/applications", await TokenAsync(historyPage),
                 new() { ["Statement"] = "跨批次再报" });
-            Require(rejected.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(rejected)).Contains("已有通过记录"),
-                "通过或退出后跨批次不得再报。");
+            Require(rejected.StatusCode == (suffix == "approved" ? HttpStatusCode.Conflict : HttpStatusCode.SeeOther),
+                "仅当前有效录取阻止跨批次报名。");
         }
-        Console.WriteLine("PASS 已通过及已退出的历史和跨批次禁报");
+        Console.WriteLine("PASS 当前录取阻止再报，退出后可报新题");
         var studentKey = await Key("student");
         await DeniedAsync(connection, $"EXEC dbo.SubmitApplication {studentKey.UserId}, 0, {a}, N'失效版本'");
         await DeniedAsync(connection, $"EXEC dbo.SubmitApplication {adminKey.UserId}, {adminKey.Version}, {a}, N'越权'");
@@ -138,7 +138,7 @@ internal static class ApplicationHttpTests
         var race = await Task.WhenAll(Apply(b), Apply(c));
         using var winner = race.Single(r => r.StatusCode == HttpStatusCode.SeeOther);
         using var loser = race.Single(r => r.StatusCode == HttpStatusCode.Conflict);
-        Require((await HtmlAsync(loser)).Contains("待审志愿已达上限"), "另一份必须因 L=3 被拒。");
+        Require((await HtmlAsync(loser)).Contains("待审志愿已达上限"), "另一份必须因 L=2 被拒。");
         using var before = await student.GetAsync($"/me/applications?year={year}");
         var two = await HtmlAsync(before);
         Require(two.Contains("共 2 条") && two.Contains("剩余可报 0 份")
@@ -155,9 +155,9 @@ internal static class ApplicationHttpTests
         var original = await Current();
         using var reduced = await Post(admin, $"/batches/{batch.Id}/edit", await TokenAsync(edit), new()
         {
-            ["Version"] = Convert.ToHexString(original.Version), ["SchoolYear"] = year.ToString(), ["WishLimit"] = "2",
+            ["Version"] = Convert.ToHexString(original.Version), ["SchoolYear"] = year.ToString(), ["WishLimit"] = "1",
             ["RegStart"] = "2020-01-01T08:00", ["RegEnd"] = "2099-01-01T08:00",
-            ["ReviewStart"] = "2020-01-01T08:00", ["ReviewEnd"] = "2099-01-01T08:00"
+            ["ReviewStart"] = "2099-01-01T08:00", ["ReviewEnd"] = "2099-01-02T08:00"
         });
         Require(reduced.StatusCode == HttpStatusCode.Conflict && (await HtmlAsync(reduced)).Contains("有 1 名学生"),
             $"降 L 应拒绝并提示影响 1 名学生，实际 {(int)reduced.StatusCode}。");
