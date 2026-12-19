@@ -6,3 +6,5 @@ TestResults/
 *.pdb
 appsettings*.json
 /本机云端工具/
+~$*.pptx
+/毕设报名管理系统-课程提交包.zip
