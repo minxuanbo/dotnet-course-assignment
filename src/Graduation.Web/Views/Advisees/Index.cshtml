@@ -5,7 +5,7 @@
     string? PageUrl(int page) => Url.Action("Index", "Advisees", f with { Page = page });
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>我指导的学生</h1>
     <form action="/me/advisees" method="get" class="catalog-filters">

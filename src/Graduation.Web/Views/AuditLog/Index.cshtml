@@ -21,7 +21,7 @@
     };
     string ActionLabel(string code) => actions.GetValueOrDefault(code, code);
 }
-<link rel="stylesheet" href="~/css/users.css">
+<link rel="stylesheet" href="~/css/users.css" asp-append-version="true">
 <section class="login-panel users" aria-labelledby="audit-title">
     <h1 id="audit-title">操作日志</h1>
     <form method="get" action="/audit-log" class="filters">

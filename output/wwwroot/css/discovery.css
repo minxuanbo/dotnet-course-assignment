@@ -1,12 +1,24 @@
 .catalog table { min-width: 820px; }
 .catalog td { white-space: nowrap; }
 .catalog td:nth-child(-n+3) { white-space: normal; min-width: 100px; max-width: 24em; }
-.catalog table:not([aria-label]) :is(th,td):nth-child(n+4):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
+.topics-table :is(th,td):nth-child(n+4):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
 .catalog details[open] { white-space: normal; min-width: 220px; }
-.catalog .favorites-table :is(th,td):nth-child(n+4) { text-align: left; }
-.favorite-actions button { min-height: 34px; padding: 0 10px; }
+.favorites-table :is(th,td):last-child { width: 1%; white-space: nowrap; }
+.favorite-actions { flex-wrap: nowrap; }
+.favorite-actions > span { flex: 1; color: var(--muted); }
+.detail-actions { margin-top: 20px; }
+.detail-actions .icon { width: 17px; height: 17px; }
+.detail-actions .back-icon { transform: rotate(180deg); }
+.detail-actions .is-favorite { fill: currentColor; }
+
 .Withdrawn { color: var(--muted); font-weight: 600; }
 .catalog nav a:last-child { margin-inline-start: auto; }
+
+@media (max-width: 600px) {
+    .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .detail-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .detail-actions :is(a,button) { padding-inline: 6px; min-height: 44px; }
+}
 
 @media (min-width: 601px) {
     .catalog-filters:has(#discovery-q) .field { flex-basis: 137px; }

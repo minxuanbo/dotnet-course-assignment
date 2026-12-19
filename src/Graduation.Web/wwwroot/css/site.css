@@ -21,8 +21,8 @@
 [hidden], .validation-summary-valid, .field-error:empty { display: none; }
 body { margin: 0; min-height: 100vh; }
 a { color: var(--primary); text-decoration: none; }
-a[href]:hover { text-decoration: underline; text-underline-offset: 4px; }
-button, a { transition: color .16s, background-color .16s, box-shadow .16s, transform .16s; }
+:where(a[href]):hover { text-decoration: underline; text-underline-offset: 4px; }
+button, a, summary { transition: border-color .16s, color .16s, background-color .16s, box-shadow .16s, transform .16s; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .icon {
     width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
@@ -50,10 +50,10 @@ code { overflow-wrap: anywhere; }
 .account-menu { position: relative; }
 .account-menu summary {
     display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer;
-    color: var(--muted); border-radius: 12px; list-style: none;
+    color: var(--muted); border-radius: 10px; list-style: none;
 }
 .account-menu summary::-webkit-details-marker { display: none; }
-.account-menu[open] summary, .account-menu summary:hover { color: var(--primary); background: var(--lavender); }
+.account-menu[open] summary, .account-menu summary:hover, .account-menu summary:focus-visible { color: var(--primary); background: var(--lavender); }
 .account-actions {
     position: absolute; z-index: 6; inset: calc(100% + 6px) 0 auto auto;
     width: 164px; padding: 6px; border-radius: 15px; border: 1px solid var(--border);
@@ -63,16 +63,15 @@ code { overflow-wrap: anywhere; }
 .account-actions::before { content: ""; position: absolute; inset: -8px 0 100%; }
 .account-actions a, .account-actions button {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px;
-    border-radius: 9px; padding: 8px 14px; font-weight: 400; color: var(--text); background: transparent;
+    border-radius: 10px; padding: 8px 14px; font-weight: 400; color: var(--text); background: transparent; justify-content: flex-start; border: 0;
 }
 .account-actions .icon { width: 18px; height: 18px; }
 .account-actions a + form { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
 .account-actions a:hover, .account-actions a:focus-visible { text-decoration: none; background: var(--lavender); color: var(--primary); }
 .account-actions button { color: var(--danger); }
 .account-actions button:hover, .account-actions button:focus-visible { background: #fff0ee; }
-#menu { color: var(--muted); padding: 0 10px; background: transparent; font-weight: 400; gap: 6px; }
-#menu:hover { background: white; color: var(--primary); }
-#menu { display: none; }
+#menu { display: none; width: 40px; color: var(--muted); padding: 0; background: transparent; }
+#menu:hover, #menu:focus-visible { background: var(--lavender); color: var(--primary); }
 #navigation {
     position: fixed; z-index: 5; inset: 0 auto 0 0; width: var(--rail); overflow-y: auto;
     background: var(--ink); color: white; padding: 0 16px 24px; scrollbar-width: thin;
@@ -131,34 +130,87 @@ label, small, dt { color: var(--muted); }
 label span, .field-error, .field-validation-error, .login-error { color: var(--danger); }
 .field-error, .field-validation-error { font-size: 12px; line-height: 18px; }
 .login-error ul { margin: 0; padding: 0; list-style: none; }
-input, select, textarea, button, .batch-primary {
+input, select, textarea {
     max-width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border-radius: 10px;
     border: 1px solid #cdd0df; color: inherit; background: white; font: inherit;
 }
 input, textarea, .field select { width: 100%; }
 input[type=checkbox], input[type=radio] { width: 16px; height: 16px; min-height: 0; accent-color: var(--primary); vertical-align: middle; }
-input[type=file]::file-selector-button { border: 0; color: var(--primary); background: var(--lavender); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+input[type=file] { padding: 4px; }
+input[type=file]::file-selector-button {
+    min-height: 40px; padding: 8px 14px; margin-inline-end: 10px; border: 0; border-radius: 10px;
+    font: inherit; font-weight: 600; color: var(--primary); background: var(--lavender); cursor: pointer;
+}
+input[type=file]::file-selector-button:hover { background: #e2dcff; color: #4633b0; }
 select { cursor: pointer; padding-right: 20px; }
 select[multiple] { min-height: 118px; }
 textarea { resize: vertical; }
 [aria-invalid=true], .input-validation-error { border-color: var(--danger); }
-button, .batch-primary {
-    border: 0; background: var(--primary); color: white; cursor: pointer;
-    padding-inline: 18px; font-weight: 600; white-space: nowrap;
+/* Preserve the layout of sidebar links, dashboard cards and topic rows. */
+button, :where(main details) > summary,
+a:where(.button, main > section:not(.dashboard) a, .hero a, .section-title a, .spotlight a, .warning a) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    max-width: 100%; min-height: 40px; padding: 8px 14px; vertical-align: middle;
+    border: 1px solid var(--action-border, #d8daea); border-radius: 10px;
+    background: var(--action-bg, var(--surface)); color: var(--action-color, #484962);
+    font: inherit; font-weight: 600; line-height: 22px; white-space: nowrap;
+    cursor: pointer; text-decoration: none;
+    &:hover:where(:not(:disabled, a:not([href]))), &:focus-visible {
+        color: var(--action-hover-color, #4633b0); background: var(--action-hover-bg, var(--lavender));
+        border-color: var(--action-hover-border, #bcb3f4); text-decoration: none;
+    }
+    &:active:where(:not(:disabled, a:not([href]))) { transform: translateY(1px); }
 }
-button:hover, .batch-primary:hover { background: #4633b0; }
-button:active { transform: translateY(1px); }
+:where(button, .button) {
+    --action-bg: var(--primary); --action-hover-bg: #4633b0;
+    --action-color: white; --action-hover-color: white;
+    --action-border: transparent; --action-hover-border: transparent;
+}
+:where(main td a, main td button, main details > summary, .section-title a) {
+    --action-bg: var(--lavender); --action-hover-bg: #e2dcff;
+    --action-color: var(--primary); --action-hover-color: #4633b0;
+    --action-border: transparent; --action-hover-border: transparent;
+}
+td :where(a, button) { padding-inline: 12px; }
+:where(.secondary-action, dialog button[autofocus]) {
+    --action-bg: var(--surface); --action-hover-bg: var(--lavender);
+    --action-color: #484962; --action-hover-color: #4633b0;
+    --action-border: #d8daea; --action-hover-border: #bcb3f4;
+}
+:where(form[data-confirm]:not([data-confirm=""]) button:not(.approve,.publish), button.danger, button[aria-haspopup=dialog]) {
+    --action-bg: #fff1ef; --action-hover-bg: #ffe3df;
+    --action-color: var(--danger); --action-hover-color: #901b13;
+    --action-border: transparent; --action-hover-border: transparent;
+}
+:where(.confirm-action:not(.approve,.publish), dialog button[type=submit]) {
+    --action-bg: var(--danger); --action-hover-bg: #901b13;
+    --action-color: white; --action-hover-color: white;
+}
+button.approve {
+    --action-bg: #147153; --action-hover-bg: #0c593f;
+    --action-color: white; --action-hover-color: white;
+}
 button:disabled, [aria-busy=true] button { cursor: wait; opacity: .65; }
+main nav a:not([href]) { color: var(--muted); background: var(--page); border-color: transparent; cursor: default; }
+main details > summary { list-style: none; }
+main details > summary::-webkit-details-marker { display: none; }
+main details > summary::after {
+    content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg); margin-left: 4px;
+}
+main details[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+main details[open] > summary + form { margin-top: 12px; }
 .secret { position: relative; }
 .secret input { padding-right: 46px; }
 .secret button { position: absolute; right: 2px; top: 50%; translate: 0 -50%; padding: 0 10px; min-height: 36px; background: transparent; color: var(--muted); }
-.secret button:hover { color: var(--primary); background: var(--lavender); }
+.secret button:hover, .secret button:focus-visible { color: var(--primary); background: var(--lavender); }
 .counter { justify-self: end; font-variant-numeric: tabular-nums; }
 fieldset { min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
 form[method=get], .topic-actions, .batch-actions, main nav, .summary, .actions, .favorite-actions {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
 form[method=get] {
+    row-gap: 12px;
     background: #f7f8fc; border-radius: 16px; padding: 18px; margin: 16px 0 22px; align-items: end;
 }
 form[method=get] .field { flex: 1 1 155px; max-width: 320px; }
@@ -171,12 +223,8 @@ form[method=get] .field:has(select[name=pageSize]) { max-width: 130px; }
     #navigation small { margin-block: 18px 8px; }
 }
 form[method=get] > input { width: 190px; }
-form[method=get] > a, form[method=get] > label:not(.field) { line-height: 40px; }
-form[method=get] > a, .topic-actions a { padding-inline: 4px; }
-.topic-actions, .batch-actions, .actions { gap: 8px; }
+form[method=get] > label:not(.field) { line-height: 40px; }
 main nav { color: var(--muted); margin-top: 20px; }
-main nav a, .summary a { padding: 6px 12px; border-radius: 9px; background: var(--lavender); }
-a:not([href]) { color: var(--muted); background: var(--page); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 14px 12px; border-bottom: 1px solid var(--border); text-align: start; }
 thead th { background: #f5f6fb; font-size: 13px; color: #545870; white-space: nowrap; }
@@ -184,7 +232,15 @@ thead th:first-child { border-radius: 10px 0 0 10px; }
 thead th:last-child { border-radius: 0 10px 10px 0; }
 tbody tr:hover { background: #f9f8ff; }
 tbody td:first-child { font-weight: 600; }
-td a + a { margin-left: 8px; }
+/* Only action columns are centered. Count and date columns keep their own alignment. */
+table:has(tbody td:last-child :is(a,button,summary)) :is(th,td):last-child { text-align: center; }
+td :is(.actions, .batch-actions, .favorite-actions) { justify-content: center; }
+td > form > button { justify-self: center; }
+td > form + form { margin-top: 12px; }
+td > details { text-align: start; }
+td > details:not([open]) { text-align: center; }
+main > section > a + a { margin-inline-start: 4px; }
+:is(.actions, .batch-actions, .topic-actions, .favorite-actions) > form { min-width: max-content; }
 .table-wrap, .catalog-table, .batch-table, .statistics-table { overflow-x: auto; margin-block: 16px; }
 .tag, .application h2 span { display: inline-block; border-radius: 20px; padding: 3px 10px; font-size: 12px; line-height: 20px; background: #eef0f5; color: var(--muted); white-space: nowrap; font-weight: 600; }
 .tag[data-state="可报名"], .application .Approved { color: #166534; background: #e1f8ea; }
@@ -202,9 +258,6 @@ dialog { width: min(460px,92vw); max-height: 85dvh; padding: 26px; border: none;
 dialog::backdrop { background: #19182b80; backdrop-filter: blur(4px); }
 dialog p { color: var(--muted); }
 dialog .topic-actions { margin-top: 24px; justify-content: end; }
-dialog button[type=button]:first-child { color: var(--text); background: var(--page); }
-.confirm-action, dialog button[type=submit], .withdraw-topic button { background: var(--danger); }
-.confirm-action:hover, dialog button[type=submit]:hover, .withdraw-topic button:hover { background: #901b13; }
 @media (max-width: 959px) {
     .signed-in { padding: 0; }
     .site-header { height: 68px; }
@@ -234,12 +287,11 @@ dialog button[type=button]:first-child { color: var(--text); background: var(--p
     h1 { font-size: 22px; line-height: 30px; }
     .home { font-size: 15px; gap: 4px; }
     .home .icon { display: none; }
-    form[method=get] { padding: 12px; gap: 10px; }
+    form[method=get] { padding: 12px; row-gap: 10px; }
     form[method=get] .field { flex-basis: 122px; }
     form[method=get] > input { width: 100%; }
     form[method=get] > label:not(.field) { line-height: 22px; width: 100%; }
-    main nav { gap: 8px; }
-    main nav a { padding: 5px 8px; }
+    main nav a { padding-inline: 10px; }
     .entry .brand { font-size: 15px; }
 }
 @media (max-width: 380px) {

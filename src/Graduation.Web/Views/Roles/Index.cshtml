@@ -24,7 +24,7 @@
 
     @if (Model.CanManage)
     {
-        <p><a href="/roles/new">新增角色</a></p>
+        <p><a class="button" href="/roles/new">新增角色</a></p>
     }
 
     @if (Model.Result.Roles.Count == 0)
@@ -49,14 +49,16 @@
                         <th scope="row">@role.Name</th>
                         <td>@(role.Enabled ? "启用" : "停用")</td>
                         <td>
-                            @if (Model.CanManage)
-                            {
-                                <a asp-action="Edit" asp-route-id="@role.Id">编辑</a>
-                            }
-                            @if (Model.CanGrant)
-                            {
-                                <a asp-action="Permissions" asp-route-id="@role.Id">配置权限</a>
-                            }
+                            <div class="actions">
+                                @if (Model.CanManage)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@role.Id">编辑</a>
+                                }
+                                @if (Model.CanGrant)
+                                {
+                                    <a asp-action="Permissions" asp-route-id="@role.Id">配置权限</a>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }

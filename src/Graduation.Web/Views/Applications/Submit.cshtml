@@ -1,6 +1,7 @@
 @model long
 @{ var editing = ViewData["Version"] is byte[]; }
 <link rel="stylesheet" href="~/css/topics.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
 <section class="topic-panel">
     <h1>@(editing ? "修改个人陈述" : "提交报名")</h1>
     @if (ViewData["Conflict"] is string conflict)
@@ -8,22 +9,28 @@
         <p role="alert" class="login-error">@conflict</p>
         <label for="draft">个人陈述</label>
         <textarea id="draft" rows="5" readonly>@ViewData["Statement"]</textarea>
-        @if (!editing && Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("application.mine"))
-        {
-            <a href="/me/applications">查看我的报名</a>
-        }
     }
     else
     {
         <partial name="_Statement" model="Model" />
         <script src="~/js/apply.js" defer></script>
     }
-    @if (editing)
-    {
-        <a href="@($"/me/applications{Context.Request.QueryString}")">刷新我的报名</a>
-    }
-    else
-    {
-        <a href="@($"/topics/{Model}{Context.Request.QueryString}")">返回课题详情</a>
-    }
+    <div class="topic-actions detail-actions">
+        @if (editing)
+        {
+            <a href="@($"/me/applications{Context.Request.QueryString}")">刷新我的报名</a>
+        }
+        else
+        {
+            @if (ViewData["Conflict"] is not string)
+            {
+                <button type="submit" form="apply"><svg class="icon" aria-hidden="true"><use href="/icons.svg#send"/></svg>提交报名</button>
+            }
+            else if (Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions.Contains("application.mine"))
+            {
+                <a href="/me/applications">查看我的报名</a>
+            }
+            <a href="@($"/topics/{Model}{Context.Request.QueryString}")">返回课题详情</a>
+        }
+    </div>
 </section>

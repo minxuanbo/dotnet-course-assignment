@@ -7,7 +7,7 @@
     var listPageSize = ViewData["ListPageSize"] as int?;
 }
 
-<link rel="stylesheet" href="~/css/batches.css">
+<link rel="stylesheet" href="~/css/batches.css" asp-append-version="true">
 
 <section class="batch-panel batch-editor" aria-labelledby="batch-title">
     <a asp-action="Index" asp-route-year="@listYear" asp-route-page="@listPage" asp-route-pageSize="@listPageSize">返回批次列表</a>

@@ -13,14 +13,8 @@
     width: min(240px, 100%);
 }
 
-#invitations button,
 #invitations td {
     white-space: nowrap;
-}
-
-#invitations button:disabled {
-    opacity: .65;
-    cursor: wait;
 }
 
 #invitations [role=status] {

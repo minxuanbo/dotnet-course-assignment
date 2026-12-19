@@ -26,5 +26,8 @@
         </small>
         <span class="field-error" id="@(field)-pdf-error" role="alert">@ViewData["PdfError"]</span>
     </div>
-    <div class="topic-actions"><button type="submit">@(version == null ? "提交报名" : "保存修改")</button></div>
+    @if (version != null)
+    {
+        <div class="topic-actions"><button type="submit">保存修改</button></div>
+    }
 </form>

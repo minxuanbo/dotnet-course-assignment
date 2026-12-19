@@ -1,9 +1,11 @@
 @model Graduation.Application.Topics.TopicDetails
 @{
     var topic = Model.Topic;
+    var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions;
+    var canApply = topic.Status == "可报名" && Model.Restriction is null && permissions.Contains("application.submit");
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
 <section class="topic-panel" aria-labelledby="detail-title">
     <h1 id="detail-title">课题详情 / @topic.Title</h1>
     @if (TempData["FavoriteMessage"] is string message)
@@ -45,33 +47,38 @@
     {
         <p>@Model.Restriction。</p>
     }
-    @{ var permissions = Context.Features.Get<Graduation.Application.Authentication.AccountSession>()!.Permissions; }
-    @if (topic.Status == "可报名" && Model.Restriction is null && permissions.Contains("application.submit"))
+    @if (canApply)
     {
         <partial name="~/Views/Applications/_Statement.cshtml" model="topic.Id" />
         <script src="~/js/apply.js" defer></script>
     }
-    <div class="topic-actions">
-        <a href="@($"/topics{Context.Request.QueryString}")">返回列表</a>
+    <div class="topic-actions detail-actions">
+        @if (canApply)
+        {
+            <button type="submit" form="apply"><svg class="icon" aria-hidden="true"><use href="/icons.svg#send"/></svg>提交报名</button>
+        }
         @if (permissions.Contains("favorite.manage") && Model.WithdrawnAt is null)
         {
             <form method="post" asp-antiforgery="true"
                   action="@(Model.IsFavorite ? $"/topics/{topic.Id}/unfavorite{Context.Request.QueryString}" : $"/topics/{topic.Id}/favorite{Context.Request.QueryString}")">
-                <button type="submit">@(Model.IsFavorite ? "取消收藏" : "收藏课题")</button>
+                <button type="submit" class="secondary-action">
+                    <svg class="icon @(Model.IsFavorite ? "is-favorite" : null)" aria-hidden="true"><use href="/icons.svg#star"/></svg>@(Model.IsFavorite ? "取消收藏" : "收藏课题")
+                </button>
             </form>
         }
         @if (Model.LeadVersion is not null && topic.Approved == 0 && permissions.Contains("topic.edit"))
         {
-            <a asp-controller="Topics" asp-action="Edit" asp-route-id="@topic.Id">编辑课题</a>
+            <a asp-controller="Topics" asp-action="Edit" asp-route-id="@topic.Id"><svg class="icon" aria-hidden="true"><use href="/icons.svg#edit"/></svg>编辑课题</a>
         }
         @if (permissions.Contains("roster.read") && permissions.Contains("topic.participating"))
         {
-            <a href="/topics/@topic.Id/applications">报名名单</a>
+            <a href="/topics/@topic.Id/applications"><svg class="icon" aria-hidden="true"><use href="/icons.svg#people"/></svg>报名名单</a>
         }
         @if (permissions.Contains("application.mine"))
         {
-            <a href="/me/applications">我的报名</a>
+            <a href="/me/applications"><svg class="icon" aria-hidden="true"><use href="/icons.svg#file"/></svg>我的报名</a>
         }
+        <a href="@($"/topics{Context.Request.QueryString}")"><svg class="icon back-icon" aria-hidden="true"><use href="/icons.svg#arrow"/></svg>返回列表</a>
     </div>
     @if (Model.LeadVersion is { } closeVersion && Model.ClosedAt is null && permissions.Contains("topic.edit"))
     {

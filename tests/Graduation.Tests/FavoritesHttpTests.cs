@@ -78,6 +78,8 @@ internal static class FavoritesHttpTests
         Require(detailResponse.StatusCode == HttpStatusCode.OK && detail.Contains("收藏课题")
             && detail.Contains("action=\"/topics/101/favorite\"") && detail.Contains("已报名 0 人 · 已通过 0 / 1 · 剩余 1 人"),
             "课题详情应提供收藏入口且初始报名人数不变。");
+        Require(!detail.Contains("id=\"apply\"") && !detail.Contains("form=\"apply\""),
+            "没有报名权限时不应渲染报名表单或对应的提交按钮。");
         using var noToken = await student.PostAsync("/topics/101/favorite", null);
         Require(noToken.StatusCode == HttpStatusCode.BadRequest && favorites.Count(1, 101) == 0,
             "缺少防伪令牌不能写入收藏。");

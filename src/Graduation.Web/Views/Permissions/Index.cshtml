@@ -19,7 +19,7 @@
         <a href="/permissions">重置</a>
     </form>
     <p id="loading" role="status" hidden>正在加载…</p>
-    <p><a asp-action="New">新增权限点</a></p>
+    <p><a class="button" asp-action="New">新增权限点</a></p>
     @if (Model.Total == 0)
     {
         <p>没有符合条件的记录。<a href="/permissions">清空筛选</a></p>

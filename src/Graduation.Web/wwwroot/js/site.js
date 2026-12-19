@@ -120,6 +120,8 @@ function ask(form, button) {
     confirmation.querySelector("h2").textContent = "确认" + label;
     confirmation.querySelector("p").textContent = form.dataset.confirm;
     confirmAction.textContent = label;
+    for (const intent of ["approve", "publish"])
+        confirmAction.classList.toggle(intent, button?.classList.contains(intent) ?? false);
     confirmAction.onclick = () => {
         confirmation.close();
         // Re-run normal validation and keep the original submitter's name and value.

@@ -4,7 +4,7 @@
     string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>课题目录</h1>
     <form action="/topics" method="get" class="catalog-filters">
@@ -75,7 +75,7 @@
     {
         <small class="scroll-tip">左右滑动表格，查看专业、名额和报名状态。</small>
         <div class="catalog-table" role="region" aria-label="课题列表" tabindex="0">
-            <table>
+            <table class="topics-table">
                 <thead><tr>
                     <th>题名</th><th>主指导</th><th>面向专业</th><th>已报名</th>
                     <th>已通过/名额</th><th>剩余</th><th>状态</th><th>操作</th>

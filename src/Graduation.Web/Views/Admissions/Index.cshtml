@@ -5,8 +5,8 @@
     string? PageUrl(int page) => Url.Action("Index", new { status = f.Status, q = f.Q, page, pageSize = f.PageSize });
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
-<link rel="stylesheet" href="~/css/applications.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/applications.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>管理员录取更正</h1>
     <p>仅可更正当前有效的已通过录取。更正会释放 1 个名额，但原通过记录保留，仍可审核的关联志愿将恢复为待审核。</p>

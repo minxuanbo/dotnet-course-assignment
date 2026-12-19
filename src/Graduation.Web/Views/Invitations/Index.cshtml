@@ -6,8 +6,8 @@
     var pageNumber = filter.Page > 1 ? filter.Page : (int?)null;
     var pageLimit = filter.PageSize == 20 ? (int?)null : filter.PageSize;
 }
-<link rel="stylesheet" href="~/css/batches.css">
-<link rel="stylesheet" href="~/css/invitations.css">
+<link rel="stylesheet" href="~/css/batches.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/invitations.css" asp-append-version="true">
 <script src="~/js/invitations.js" defer></script>
 <section class="batch-panel" aria-labelledby="heading" id="invitations">
     <h1 id="heading">联合指导 · @Model.Title</h1>
@@ -81,13 +81,13 @@
                                                   asp-route-pageSize="@pageLimit">
                                                 <input type="hidden" name="Version" value="@Convert.ToHexString(row.Version)">
                                                 <label for="confirm-remove-@row.Id"><input id="confirm-remove-@row.Id" type="checkbox" name="Confirmed" value="true" required> 确认移除该联指</label>
-                                                <button type="submit">移除联指</button>
+                                                <button type="submit" class="danger">移除联指</button>
                                             </form>
                                             <form method="post" asp-action="Transfer" asp-route-id="@filter.TopicId" asp-route-invitationId="@row.Id">
                                                 <input type="hidden" name="InvitationVersion" value="@Convert.ToHexString(row.Version)">
                                                 <input type="hidden" name="TopicVersion" value="@Convert.ToHexString(Model.TopicVersion)">
                                                 <label for="confirm-transfer-@row.Id"><input id="confirm-transfer-@row.Id" type="checkbox" name="Confirmed" value="true" required> 确认将主指导移交给 @row.Name</label>
-                                                <button type="submit">移交主指导</button>
+                                                <button type="submit" class="danger">移交主指导</button>
                                             </form>
                                         }
                                     </td>

@@ -5,7 +5,7 @@
     static string Text(DateTime utc) => Graduation.Web.Models.BeijingTime.Format(utc);
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/applications.css">
+<link rel="stylesheet" href="~/css/applications.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>结果公布</h1>
     <form method="get" action="/results">
@@ -36,7 +36,7 @@
             else if (batch.CanPublish)
             {
                 <p>待公布，可立即统一公布</p>
-                <form method="post" data-confirm="确认公布 @batch.SchoolYear 学年录取结果？公布后显示模式将锁定。" action="/results/@batch.Id/publish?@tailQuery" asp-antiforgery="true"><input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)"><button>公布结果</button></form>
+                <form method="post" data-confirm="确认公布 @batch.SchoolYear 学年录取结果？公布后显示模式将锁定。" action="/results/@batch.Id/publish?@tailQuery" asp-antiforgery="true"><input type="hidden" name="version" value="@Convert.ToHexString(batch.Version)"><button class="publish">公布结果</button></form>
             }
             else { <p>未公布（审核结束后可公布）</p> }
             @if (!batch.IsPublished)

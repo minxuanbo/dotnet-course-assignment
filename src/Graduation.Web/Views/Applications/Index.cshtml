@@ -7,8 +7,8 @@
     string? PageUrl(int page) => Url.Action("Index", f with { Page = page });
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
-<link rel="stylesheet" href="~/css/applications.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/applications.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>我的报名</h1>
     @if (TempData["ApplicationMessage"] is string message)

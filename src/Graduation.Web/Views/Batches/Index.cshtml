@@ -11,7 +11,7 @@
     };
 }
 
-<link rel="stylesheet" href="~/css/batches.css">
+<link rel="stylesheet" href="~/css/batches.css" asp-append-version="true">
 
 <section class="batch-panel" aria-labelledby="batch-title">
     <h1 id="batch-title">批次管理</h1>
@@ -45,7 +45,7 @@
     <p id="loading" role="status" hidden>正在加载…</p>
 
     <div class="batch-actions">
-        <a class="batch-primary" asp-action="New"
+        <a class="button" asp-action="New"
            asp-route-year="@Model.Year"
            asp-route-page="@(Model.Page > 1 ? Model.Page : null)"
            asp-route-pageSize="@(Model.PageSize == 20 ? null : Model.PageSize)">新增批次</a>

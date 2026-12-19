@@ -5,7 +5,7 @@
     string? PageUrl(int page) => Url.Action("Index", "Favorites", f with { Page = page });
 }
 <link rel="stylesheet" href="~/css/topics.css">
-<link rel="stylesheet" href="~/css/discovery.css">
+<link rel="stylesheet" href="~/css/discovery.css" asp-append-version="true">
 <section class="topic-panel catalog">
     <h1>我的收藏</h1>
     @if (TempData["FavoriteMessage"] is string message)
@@ -68,7 +68,7 @@
                                     }
                                     <form action="/topics/@row.TopicId/unfavorite" method="post" asp-antiforgery="true">
                                         <input type="hidden" name="returnTo" value="favorites">
-                                        <button type="submit">取消收藏</button>
+                                        <button type="submit" class="secondary-action">取消收藏</button>
                                     </form>
                                 </div>
                             </td>

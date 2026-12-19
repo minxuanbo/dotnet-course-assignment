@@ -4,5 +4,5 @@
 <section class="login-panel roles-panel" aria-labelledby="role-error-title">
     <h1 id="role-error-title">角色操作未完成</h1>
     <p role="alert">@Model.Message</p>
-    <p><a href="@Model.ReturnUrl">@Model.LinkText</a> · <a href="/roles">角色列表</a></p>
+    <div class="actions"><a href="@Model.ReturnUrl">@Model.LinkText</a><a href="/roles">角色列表</a></div>
 </section>

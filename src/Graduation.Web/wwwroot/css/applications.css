@@ -1,9 +1,6 @@
 .application { border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-top: 18px; }
 .application h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
 .application p { color: var(--muted); }
-.application form { margin-top: 16px; }
+.application > form { margin-top: 16px; }
 .application button { justify-self: start; }
-.application form[data-confirm] button, .application form[action*="/reject"] button { background: var(--danger); }
-.application form[action*="/approve"] button { background: #147153; }
-summary { color: var(--primary); cursor: pointer; }
 @media (max-width: 600px) { .application { padding: 12px; } }

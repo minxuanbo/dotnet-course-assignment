@@ -5,8 +5,11 @@
 .hero h1, .hero p { max-width: 58%; }
 .hero p { margin: 6px 0 20px; }
 .hero a, .section-title a, .spotlight a { display: inline-flex; gap: 8px; align-items: center; }
-.hero a { background: var(--ink); color: white; padding: 11px 18px; border-radius: 12px; font-weight: 600; gap: 20px; }
-.hero a:hover { background: #10111b; text-decoration: none; }
+.hero a {
+    --action-bg: var(--ink); --action-hover-bg: #10111b;
+    --action-color: white; --action-hover-color: white;
+    --action-border: transparent; --action-hover-border: transparent;
+}
 .hero a .icon { color: var(--lime); }
 .metrics { grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); }
 .metrics a, .topic-row, .section-title { display: flex; gap: 16px; align-items: center; }
@@ -34,7 +37,11 @@
 .spotlight { background: radial-gradient(circle at 100% 0,#483d7d,transparent 56%),var(--ink); color: white; display: flex; flex-direction: column; align-items: start; }
 .spotlight p, .spotlight small { color: #d1d0e3; }
 .spotlight strong { color: var(--lime); font-size: 40px; line-height: 60px; margin: 0 6px; }
-.spotlight a { color: var(--lime); margin-top: auto; padding-top: 16px; }
+.spotlight a {
+    margin-top: auto;
+    --action-color: var(--lime); --action-bg: transparent; --action-border: #def88b80;
+    --action-hover-color: var(--ink); --action-hover-bg: var(--lime); --action-hover-border: var(--lime);
+}
 .spotlight ul { list-style: none; margin: 12px 0; padding: 0; width: 100%; }
 .spotlight li { position: relative; padding: 0 0 16px 22px; }
 .spotlight li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #b5a4ff; position: absolute; left: 0; top: 7px; }

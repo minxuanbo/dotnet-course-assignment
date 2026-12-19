@@ -1,6 +1,6 @@
 @model Graduation.Web.Models.UserForm
 @{ var options = Model.Options!; }
-<link rel="stylesheet" href="~/css/users.css">
+<link rel="stylesheet" href="~/css/users.css" asp-append-version="true">
 <section class="login-panel user-editor">
     <h1>新建用户</h1>
     <form method="post" asp-action="Create">

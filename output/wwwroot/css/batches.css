@@ -1,7 +1,5 @@
 .batch-editor { max-width: 760px; }
 .batch-editor h1 { margin-top: 16px; }
-.batch-actions form[data-confirm] button { background: var(--danger); }
-.batch-primary { display: inline-flex; align-items: center; }
 .batch-table table { min-width: 760px; }
 .batch-table td, .batch-table th { vertical-align: top; }
 .batch-time { display: block; white-space: nowrap; }
