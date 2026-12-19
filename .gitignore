@@ -5,3 +5,4 @@ TestResults/
 *.user
 *.pdb
 appsettings*.json
+/本机云端工具/
